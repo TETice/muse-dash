@@ -91,6 +91,8 @@ async function main() {
     setWeatherLocation: (args) => action("setweatherlocation", args),
     fetchLedger: (args) => action("getledger", args),
     updateEntryCategory: (args) => action("updateentrycategory", args),
+    saveLedgerCategory: (args) => action("saveledgercategory", args),
+    saveLedgerExpense: (args) => action("saveledgerexpense", args),
     linkRefund: (args) => action("linkrefund", args),
     hideSubscription: (args) => action("hidesubscription", args),
     setMerchantAlias: (args) => action("setmerchantalias", args),

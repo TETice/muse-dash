@@ -193,7 +193,17 @@ function farmRerender(){
   if(target && app.contains(target)) target.focus({preventScroll:true});
 }
 const farm = createFarm({ storeGet, storeSet, esc, toast: (m) => toast(m), rerender: farmRerender });
-const ledger = createLedger({ esc, fetchLedger: (args) => bridge.fetchLedger(args), updateCategory: (args) => bridge.updateEntryCategory(args), linkRefund: (args) => bridge.linkRefund(args), hideSubscription: (args) => bridge.hideSubscription(args), setAlias: (args) => bridge.setMerchantAlias(args), dismissHint: (args) => bridge.dismissLedgerHint(args), ackAnomaly: (args) => bridge.ackLedgerAnomaly(args), exportCsv: (args) => bridge.exportLedgerCsv(args), toast: (m) => toast(m), rerender: () => render(true) });
+const ledger = createLedger({
+  esc,
+  fetchLedger: (args) => bridge.fetchLedger(args),
+  updateCategory: (args) => bridge.updateEntryCategory(args),
+  saveCategory: (args) => bridge.saveLedgerCategory(args),
+  saveExpense: (args) => bridge.saveLedgerExpense(args),
+  linkRefund: (args) => bridge.linkRefund(args),
+  exportCsv: (args) => bridge.exportLedgerCsv(args),
+  toast: (m) => toast(m),
+  rerender: () => render(true),
+});
 const aquarium = createAquarium({ storeGet, storeSet, esc, toast: (m) => toast(m), rerender: () => render(true),
   weather: () => {
     const i = forecast?.time?.indexOf(calendarToday()) ?? -1;

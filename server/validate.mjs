@@ -81,6 +81,14 @@ function screen(v) {
   });
 }
 const MONTH = /^\d{4}-\d{2}$/;
+const LEDGER_DAY = /^\d{4}-\d{2}-\d{2}$/;
+/** 校验上海日期键，拒绝会被 Date 自动进位的日期。 */
+function ledgerDay(value, name) {
+  str(value, name, { min: 10, max: 10 });
+  const date = new Date(value + "T00:00:00Z");
+  if (!LEDGER_DAY.test(value) || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value)
+    bad(name + " 要有效的 YYYY-MM-DD 日期");
+}
 
 const CHECKS = {
   getDash: () => ({}),
@@ -140,7 +148,14 @@ const CHECKS = {
   },
   getLedger(args) {
     if (args.month !== undefined && !MONTH.test(args.month)) bad("month 要 YYYY-MM");
-    if (args.category !== undefined) oneOf(args.category, CATEGORIES, "category");
+    if (args.period !== undefined) oneOf(args.period, ["recent", "month"], "period");
+    if (args.compact !== undefined && typeof args.compact !== "boolean") bad("compact 要布尔值");
+    if (args.category !== undefined) str(args.category, "category", { min: 1, max: 40 });
+    if (args.from !== undefined || args.to !== undefined) {
+      ledgerDay(args.from, "开始日期");
+      ledgerDay(args.to, "结束日期");
+      if (args.from > args.to) bad("开始日期不能晚于结束日期");
+    }
     if (args.basis !== undefined) oneOf(args.basis, ["net", "gross"], "basis");
     if (args.q !== undefined) str(args.q, "q", { max: 80 });
     for (const k of ["minCents", "maxCents"]) if (args[k] !== undefined) int(args[k], k, { min: 0 });
@@ -151,6 +166,20 @@ const CHECKS = {
     };
   },
   updateEntryCategory(args) { int(args.id, "id", { min: 1 }); return args; },
+  saveLedgerCategory(args) {
+    str(args.name, "分类名称", { min: 1, max: 20 });
+    if (args.id !== undefined) str(args.id, "分类编号", { min: 1, max: 40 });
+    return args;
+  },
+  saveLedgerExpense(args) {
+    int(args.amountCents, "金额（分）", { min: 1, max: 100000000 });
+    ledgerDay(args.date, "消费日期");
+    str(args.category, "分类", { min: 1, max: 40 });
+    str(args.note ?? "", "备注", { max: 80 });
+    if (args.id !== undefined) int(args.id, "id", { min: 1 });
+    else str(args.requestId, "本次请求编号", { min: 16, max: 80 });
+    return args;
+  },
   linkRefund(args) {
     int(args.refundId, "refundId", { min: 1 });
     if (args.entryId !== undefined) int(args.entryId, "entryId", { min: 1 });

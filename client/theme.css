@@ -1424,212 +1424,107 @@ button.farm-slot:hover{filter:brightness(1.07)}
 .aq2.inHall nav:has(#feed[aria-pressed=true]) #add{color:#e6f2ef}
 .aq2.inHall #feedCross{background:#0d2c3a;border:1px solid #9fd8d233;color:#bfe6e2}
 
-/* ---------- 记账板块 ---------- */
-.led{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
-.led-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
-.led-head h1{font-size:24px;margin:0}
-.led-sync{margin:0 0 0 auto;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-sync-failed{color:#B5524A}
-.led-scope{margin:-8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
-.led-metrics{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.led-metric{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:16px 18px;text-align:left;width:100%}
-.led-metric.active{box-shadow:0 0 0 2px var(--brand),var(--shadow-card)}
-.led-metric-title{font-size:14px;font-weight:720;display:flex;align-items:center;gap:7px}
-.led-dot-main{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
-.led-metric-sub{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-metric-amount{font-size:32px;font-weight:780;color:var(--brand);font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
-.led-metric-aux{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
-.led-metric-scope{font-size:11px;color:var(--faint);margin-top:6px}
-.led-skeleton{min-height:132px;opacity:.55}
-.led-mid{display:grid;grid-template-columns:55fr 45fr;gap:16px;align-items:start}
-.led-card{padding:16px 18px}
-.led-card-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
-.led-card-head h2{font-size:16px;margin:0}
-.led-head-note{margin-left:auto;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-switch{margin-left:auto;display:flex;gap:2px;background:var(--surface-2);border-radius:9px;padding:2px}
-.led-switch button{min-height:36px;padding:0 13px;border-radius:7px;font-size:13px;font-weight:650;color:var(--muted)}
-.led-switch button.active{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px rgba(32,37,34,.14)}
-.led-clear{font-size:12.5px;color:var(--brand);font-weight:650;min-height:36px}
-.led-cat{display:grid;grid-template-columns:118px 1fr auto;align-items:center;gap:12px;width:100%;min-height:46px;padding:4px 8px;border-radius:10px;text-align:left}
-.led-cat:hover{background:var(--surface-2)}
-.led-cat.selected{background:var(--brand-tint)}
-.led-cat.dimmed{opacity:.45}
-.led-cat-name{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650;flex-wrap:wrap}
-.led-cat-name i{width:8px;height:8px;border-radius:50%;flex:none}
-.led-cat-name small{font-size:11px;color:var(--faint);font-weight:500;width:100%;padding-left:15px}
-.led-bar{height:10px;border-radius:5px;background:var(--surface-3);overflow:hidden;display:block}
-.led-bar i{display:block;height:100%;border-radius:5px;transition:width .2s ease}
-.led-bar-unknown{background:repeating-linear-gradient(45deg,#C4C0B8 0 5px,#B3AEA4 5px 7px)}
-.led-cat-amount{font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink2)}
-.led-total{margin:10px 0 0;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-none{color:var(--muted);font-size:14px;margin:8px 0}
-.led-trend{position:relative;display:flex;gap:2px;height:142px;border-bottom:1px solid var(--line)}
-.led-col{flex:1;position:relative;min-width:0;padding:0}
-.led-col i{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(9px,80%);border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--brand) 60%,transparent)}
-.led-col.today i{background:var(--brand)}
-.led-col.selected i{background:#B87316}
-.led-col-amount{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--brand);font-weight:720;white-space:nowrap;font-variant-numeric:tabular-nums}
-.led-payday{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #B87316}
-.led-avg-line{position:absolute;left:0;right:0;border-top:1px dashed #B87316;pointer-events:none}
-.led-avg-line small{position:absolute;right:0;top:-16px;font-size:10.5px;color:#B87316}
-.led-trend-note{margin:8px 0 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
-.led-compare{margin:4px 0 0;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-pager{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums}
-.led-pager button{width:40px;height:40px;border-radius:9px;font-size:18px;color:var(--brand)}
-.led-pager button:disabled{color:var(--line-2);cursor:default}
-.led-chip{background:var(--brand-tint);color:var(--brand);border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:700;min-height:36px}
-.led-history{margin:0 0 8px;font-size:12.5px;color:var(--faint)}
-.led-day{position:sticky;top:64px;z-index:2;background:var(--surface-2);margin:12px -18px 2px;padding:6px 18px;font-size:12.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
-.led-entry{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:4px;border-bottom:1px solid var(--line);cursor:pointer}
-.led-entry:hover{background:var(--surface-2)}
-.led-entry-open{flex:1;min-width:0;display:flex;align-items:center;text-align:left;padding:0;min-height:44px}
-.led-entry-main{flex:1;min-width:0;display:flex;flex-direction:column}
-.led-tag{flex:none;display:flex;align-items:center;min-height:44px;padding:0 2px}
-.led-tag.pending{opacity:.45}
-.led-tag-pill{position:relative;display:inline-flex;align-items:center;gap:5px;background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:5px 9px;font-size:12.5px;font-weight:650;color:var(--ink2);white-space:nowrap}
-.led-tag:hover .led-tag-pill{border-color:var(--line-2);color:var(--ink)}
-.led-tag-pill i{width:8px;height:8px;border-radius:50%;flex:none}
-.led-tag-pill svg{color:var(--faint)}
-.led-tag-manual{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--surface)}
-.led-picker-wrap{position:fixed;inset:0;z-index:70;background:var(--scrim)}
-.led-picker{position:fixed;width:348px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;background:linear-gradient(180deg,var(--sheen),transparent 64px),var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-pop);padding:16px}
-.led-picker-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
-.led-picker-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.led-picker-title b{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led-picker-title small{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-picker-x{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:9px;color:var(--muted)}
-.led-picker-x:hover{background:var(--surface-2)}
-.led-picker-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.led-pick{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 12px;border-radius:12px;background:var(--surface-2);font-size:14px;font-weight:650;text-align:left}
-.led-pick:hover{background:var(--surface-3)}
-.led-pick i{width:9px;height:9px;border-radius:50%;flex:none}
-.led-pick.current{background:var(--brand-tint);box-shadow:inset 0 0 0 2px var(--brand);color:var(--ink)}
-.led-pick-check{margin-left:auto;color:var(--brand);flex:none}
-.led-picker-rule{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;margin-top:10px;padding:6px 4px;font-size:13.5px;font-weight:600;color:var(--ink2);text-align:left}
-.led-check{flex:none;width:21px;height:21px;border-radius:6px;border:1.5px solid var(--line-2);display:grid;place-items:center;color:var(--on-brand)}
-.led-check.on{background:var(--brand);border-color:var(--brand)}
-.led-picker-revert{display:block;min-height:40px;padding:4px;font-size:13px;color:var(--muted);font-weight:600}
-.led-picker-revert:hover{color:var(--brand)}
-.led-entry-name{font-size:15px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led-entry-name.unknown{color:var(--faint);font-style:italic}
-.led-entry-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-entry-amount{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.led-entry-amount.big{font-weight:780}
-.led-raw{background:var(--surface-2);border-radius:10px;padding:11px 13px;margin:4px 0 8px}
-.led-raw p{margin:0;font-size:13px;line-height:1.65;color:var(--ink2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
-.led-raw small{display:block;margin-top:6px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-end{text-align:center;font-size:12px;color:var(--faint);margin:14px 0 2px}
-.led-empty{text-align:center;padding:34px 20px}
-.led-empty p{margin:0 0 8px;font-size:15px;color:var(--ink2)}
-.led-empty small{font-size:12px;color:var(--faint)}
-.led-rhythm-row{display:grid;grid-template-columns:44px 1fr 76px;align-items:center;gap:12px;min-height:34px}
-.led-rhythm-label{font-size:13.5px;font-weight:650;color:var(--ink2)}
-.led-rhythm-bar{height:12px;border-radius:6px}
-.led-rhythm-time{background:#B3AEA4}
-.led-rhythm-spent{background:var(--brand)}
-.led-rhythm-value{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.led-rhythm-note{margin:8px 0 0;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-unknown-note{margin:0 0 6px;font-size:13px;color:var(--muted);line-height:1.65}
-.led-unknown-toggle{display:block;min-height:44px;margin:6px auto 0;padding:4px 14px;font-size:13.5px;font-weight:700;color:var(--brand)}
-.led-big-badge{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#B87316 16%,transparent);color:#96600F;font-size:11px;font-weight:760;vertical-align:1px}
-.led-rank{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:760;color:var(--muted);font-variant-numeric:tabular-nums}
-.led-insights{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
-.led-merchant{display:grid;grid-template-columns:104px 1fr auto;align-items:center;gap:12px;min-height:46px;padding:4px 8px}
-.led-merchant-name{font-size:14px;font-weight:650;display:flex;flex-direction:column;min-width:0}
-.led-merchant-name small{font-size:11px;color:var(--faint);font-weight:500}
-.led-merchant-bar{background:color-mix(in srgb,var(--brand) 72%,transparent)}
-.led-basis{margin-left:0}
-.led-metric-refund{font-size:12.5px;color:#28805C;font-weight:650;font-variant-numeric:tabular-nums}
-.led-refund-note{margin:-8px 2px 0;font-size:12.5px;color:#96600F}
-.led-scope-tag{font-size:11.5px;color:var(--faint);background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-weight:650}
-.led-channel{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:650;vertical-align:1px;white-space:nowrap}
-.led-refund-badge{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#28805C 15%,transparent);color:#1E6B4B;font-size:11px;font-weight:760;vertical-align:1px;white-space:nowrap}
-.led-entry-refunded .led-entry-name{color:var(--faint)}
-.led-entry-amount.refunded{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1.5px}
-.led-raw-refund{color:#1E6B4B!important}
-.led-unlink{margin-left:10px;min-height:32px;padding:2px 6px;font-size:12px;font-weight:700;color:var(--muted)}
-.led-unlink:hover{color:#B5524A}
-.led-cat-pending{cursor:default}
-.led-cat-pending .led-bar{background:repeating-linear-gradient(45deg,color-mix(in srgb,#B87316 22%,transparent) 0 5px,transparent 5px 9px)}
-.led-cat-pending .led-cat-amount{color:#96600F;font-weight:700}
-.led-merchant-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led-refund{border-top:1px solid var(--line);padding:10px 2px 12px}
-.led-refund-head{display:flex;align-items:center;gap:12px}
-.led-refund-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.led-refund-main b{font-size:17px;color:#1E6B4B;font-variant-numeric:tabular-nums}
-.led-refund-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-refund-ignore{flex:none;min-height:40px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted)}
-.led-refund-ignore:hover{color:var(--ink);border-color:var(--line-2)}
-.led-refund-ask{margin:8px 0 8px;font-size:13px;color:var(--muted)}
-.led-refund-cands{display:flex;flex-wrap:wrap;gap:8px}
-.led-cand{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:52px;padding:8px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:left}
-.led-cand:hover{border-color:var(--brand);background:var(--brand-tint)}
-.led-cand b{font-size:14px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led-cand small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-subs{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}
-.led-subs h3{margin:0 0 4px;font-size:13.5px;color:var(--ink2)}
-.led-sub{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 2px}
-.led-sub-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
-.led-sub-main b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led-sub-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-search{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 10px}
-.led-search-box{flex:1 1 220px;display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px;color:var(--faint)}
-.led-search-box:focus-within{border-color:var(--brand)}
-.led-search-box input{flex:1;min-width:0;border:0;background:transparent;outline:0;font:inherit;font-size:14px;color:var(--ink);min-height:44px}
-.led-bands{display:flex;flex-wrap:wrap;gap:6px}
-.led-band{min-height:40px;padding:4px 13px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-.led-band.active{background:var(--brand-tint);border-color:var(--brand);color:var(--brand)}
-.led-band-clear{color:#B5524A}
-@media (max-width:900px){.led-mid,.led-insights{grid-template-columns:1fr}}
-@media (max-width:760px){
-  .led{gap:12px}
-  .led-metrics{grid-template-columns:1fr;gap:12px}
-  .led-metric-cycle{order:-1}
-  .led-metric-amount{font-size:30px}
-  .led-cat{grid-template-columns:96px 1fr auto;gap:9px;padding:4px 2px}
-  .led-merchant{grid-template-columns:88px 1fr auto;gap:9px;padding:4px 2px}
-  .led-rhythm-row{grid-template-columns:38px 1fr 68px;gap:9px}
-  .led-cat-amount{font-size:12.5px}
-  .led-day{top:56px}
-  .led-sync{margin-left:0}
-  .led-search-box{flex:1 1 100%}
-  .led-cand{flex:1 1 100%}
-  .led-cand b{max-width:100%}
-  .led-picker{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;border-radius:20px 20px 0 0;border-bottom:0;padding:18px 16px calc(16px + var(--bottom-padding,0px))}
+/* ---------- 记账 ---------- */
+.led{max-width:980px;margin:0 auto;display:grid;gap:14px;font-variant-numeric:tabular-nums}
+.led-head,.led-card-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.led-head h1{margin:0;font-size:clamp(27px,4vw,36px);letter-spacing:-.035em}
+.led-overview{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start;gap:14px}
+.led-overview-side{display:grid;gap:14px;min-width:0}
+.led-card{min-width:0;padding:16px 18px}
+.led-card-head{margin-bottom:11px}
+.led-card-head h2{margin:0;font-size:17px}
+.led-head-note,.led-inline-note,.led-none{font-size:13px;color:var(--muted)}
+.led-inline-note{margin:8px 0 0;line-height:1.6}
+.led-quiet{min-height:38px;padding:4px 7px;border-radius:8px;font-size:13px;color:var(--brand);font-weight:650}
+.led-quiet:hover{background:var(--brand-tint)}
+.led-quiet:disabled{color:var(--faint);cursor:default;background:none}
+.led-switch{display:inline-flex;flex-wrap:wrap;gap:3px;border-radius:10px;background:var(--surface-2);padding:3px;color:var(--muted)}
+.led-switch button{min-height:35px;padding:5px 10px;border-radius:8px;white-space:nowrap;font-size:12.5px}
+.led-switch .active{color:var(--brand);background:var(--surface);box-shadow:var(--shadow-card);font-weight:750}
+.led-ledger-total{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 10px;margin:11px 0 7px}
+.led-ledger-total b{font-size:clamp(24px,3.6vw,32px);letter-spacing:-.03em;line-height:1.15;overflow-wrap:anywhere}
+.led-ledger-total span,.led-chart-labels{color:var(--muted);font-size:12px}
+.led-category-period{margin:6px 0 2px;font-size:12px;color:var(--muted)}
+.led-category-row{display:grid;grid-template-columns:minmax(84px,1.1fr) minmax(24px,1fr) auto;align-items:center;gap:9px;
+  min-height:44px;width:100%;border-bottom:1px solid var(--line);text-align:left}
+.led-category-row:hover{background:var(--surface-2)}
+.led-category-name{display:flex;align-items:center;min-width:0;gap:7px;font-size:13px}
+.led-category-name b{overflow-wrap:anywhere;font-weight:650}
+.led-category-name i,.led-tag-pill i,.led-pick i{width:9px;height:9px;border-radius:50%;flex:none}
+.led-cat-track{height:5px;background:var(--surface-2);border-radius:9px;overflow:hidden}
+.led-cat-track i{height:100%;display:block;border-radius:9px}
+.led-cat-money{font-weight:650;font-size:13px;text-align:right;white-space:nowrap}
+.led-cat-money small{display:block;color:var(--muted);font-size:11px;font-weight:400}
+.led-30chart{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));height:124px;gap:2px;margin:16px 0 5px;border-bottom:1px solid var(--line)}
+.led-day-bar{position:relative;display:flex;align-items:end;width:100%;padding-inline:1px;border-radius:4px;color:var(--brand)}
+.led-day-bar.payday::after{content:"";position:absolute;bottom:-3px;left:calc(50% - 2px);width:4px;height:4px;border-radius:50%;background:var(--ink2)}
+.led-day-bar i{display:block;width:100%;border-radius:5px 5px 0 0;background:currentColor;opacity:.55}
+.led-day-bar.negative{color:#a46539}
+.led-day-bar:hover,.led-day-bar[aria-pressed=true]{background:var(--brand-tint)}
+.led-day-bar[aria-pressed=true] i,.led-day-bar:hover i{opacity:1}
+.led-chart-labels{display:flex;justify-content:space-between}
+.led-cycle-cells{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.led-cycle-cells>div{display:grid;gap:3px;min-width:0;background:var(--surface-2);border-radius:12px;padding:10px 12px}
+.led-cycle-cells small,.led-cycle-cells span{font-size:12px;color:var(--muted)}
+.led-cycle-cells strong{font-size:21px;letter-spacing:-.025em;overflow-wrap:anywhere}
+#ledgerEntries{scroll-margin-top:76px}
+.led-new{min-height:38px;font-size:13px}
+.led-search,.led-pager,.led-list-meta,.led-list-footer,.led-export{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.led-search-box{flex:1 1 200px;min-width:0}
+.led-search-box input,.led-form input,.led-form select{width:100%;min-width:0;min-height:42px;padding:7px 11px;border:1px solid var(--line-2);
+  border-radius:10px;background:var(--surface-2);color:var(--ink);font:inherit;font-size:14px}
+.led-pager button{min-width:32px;min-height:38px;border-radius:8px;color:var(--brand)}
+.led-pager button:disabled{opacity:.5;cursor:default}
+.led-list-meta,.led-list-footer{justify-content:space-between;color:var(--muted);font-size:12px;margin-top:7px}
+.led-day{margin:10px 0 0;padding:6px 8px;border-radius:7px;background:var(--surface-2);font-size:13px;color:var(--ink2)}
+.led-day small{margin-left:5px;color:var(--muted);font-size:12px;font-weight:500}
+.led-entry{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
+.led-entry-open{min-width:0;text-align:left;padding:7px 3px}
+.led-entry-main{display:grid;min-width:0;gap:1px}
+.led-entry-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:680}
+.led-entry-main small,.led-raw small{font-size:12px;color:var(--muted)}
+.led-tag{display:flex;align-items:center;justify-content:end;min-height:44px}
+.led-tag-pill{display:flex;align-items:center;gap:5px;max-width:140px;padding:4px 7px;border-radius:7px;
+  background:var(--surface-2);font-size:12px;text-align:left;overflow-wrap:anywhere}
+.led-entry-amount{color:var(--ink);white-space:nowrap;text-align:right;font-size:14px;font-weight:750}
+.led-raw,.led-more{background:var(--surface-2);padding:9px 11px;border-radius:9px;font-size:13px;overflow-wrap:anywhere;margin:5px 0}
+.led-raw p{margin:0 0 4px}
+.led-raw-refund{display:block}
+.led-unlink,.led-refund-ignore{min-height:35px;padding:4px 7px;color:var(--brand);font-weight:650}
+.led-refund{padding:6px 0;border-top:1px solid var(--line)}
+.led-refund-head{display:flex;justify-content:space-between;align-items:center;gap:7px}
+.led-refund-main{display:grid;overflow-wrap:anywhere}
+.led-refund-main b{color:var(--ok,#39745d)}
+.led-refund-ask{margin:4px 0;color:var(--muted)}
+.led-refund-cands{display:grid;gap:4px}
+.led-cand{min-height:42px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:5px 8px;text-align:left}
+.led-cand small{display:block;color:var(--muted)}
+.led-sheet{width:min(430px,calc(100% - 28px));max-height:85dvh;overflow:auto;padding:17px;border:1px solid var(--line);border-radius:16px;
+  background:var(--surface);color:var(--ink);box-shadow:var(--shadow-pop)}
+.led-sheet::backdrop{background:var(--scrim)}
+.led-form,.led-form label{display:grid;gap:5px}
+.led-form{gap:10px}
+.led-form label{font-size:13px;color:var(--ink2)}
+.led-form-actions,.led-custom-list>div{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.led-custom-list{margin-top:10px}
+.led-custom-list>div{padding:3px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.led-form-error{color:var(--err,#b75262);font-size:13px;margin:0}
+.led-picker-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:9px 0}
+.led-pick{display:flex;align-items:center;gap:8px;min-height:42px;padding:6px 8px;border:1px solid var(--line);
+  border-radius:8px;background:var(--surface-2);font-size:13px;text-align:left;overflow-wrap:anywhere}
+.led-pick.current{border-color:var(--brand);color:var(--brand);background:var(--brand-tint)}
+.led-remember{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+@media(max-width:760px){
+  .led-overview{grid-template-columns:1fr;gap:10px}
+  .led-overview-side{gap:10px}
+  .led{gap:10px}.led-card{padding:12px}.led-card-head{margin-bottom:7px}
+  .led-30chart{height:100px}
+  .led-tag-pill{max-width:88px}
+  #ledgerEntries{scroll-margin-top:64px}
 }
-@media (prefers-reduced-motion:reduce){.led-bar i{transition:none}}
-:root[data-dark="true"] .led-metric-refund,:root[data-dark="true"] .led-refund-main b,:root[data-dark="true"] .led-raw-refund{color:#7FD1A8!important}
-:root[data-dark="true"] .led-refund-badge{color:#7FD1A8}
-:root[data-dark="true"] .led-refund-note,:root[data-dark="true"] .led-cat-pending .led-cat-amount,:root[data-dark="true"] .led-big-badge{color:#F0C078}
-
-/* 记账第三轮 #10–#16 */
-.led-forecast{margin:6px 0 0;font-size:13px;font-weight:650;color:var(--ink2);font-variant-numeric:tabular-nums}
-.led-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 4px 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--brand) 7%,transparent)}
-.led-hint-text{flex:1 1 200px;font-size:12.5px;color:var(--muted);line-height:1.55}
-.led-hint-yes{min-height:40px;padding:4px 14px;border-radius:99px;background:var(--brand);color:var(--on-brand);font-size:12.5px;font-weight:750}
-.led-hint-no{min-height:40px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:650;color:var(--faint)}
-.led-hint-no:hover{color:var(--ink)}
-.led-anomaly{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 2px}
-.led-anomaly-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.led-anomaly-main b{font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.led-anomaly-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
-.led-anomaly-reason{font-size:12.5px;color:#96600F;font-weight:650}
-.led-summary-total{margin:2px 0 4px;font-size:24px;font-weight:780;font-variant-numeric:tabular-nums}
-.led-summary-total small{font-size:12.5px;font-weight:500;color:var(--faint)}
-.led-summary-detail h3{margin:14px 0 4px;font-size:13px;color:var(--ink2)}
-.led-summary-line{display:flex;align-items:center;gap:12px;min-height:36px;border-top:1px solid var(--line);padding:4px 2px}
-.led-summary-line span{flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
-.led-summary-line span i{width:8px;height:8px;border-radius:50%;flex:none}
-.led-summary-line small{font-size:11.5px;color:var(--faint);font-weight:500}
-.led-summary-line b{font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
-.led-empty-cats{display:block;width:100%;min-height:44px;margin-top:4px;padding:6px 8px;text-align:left;font-size:12.5px;font-weight:600;color:var(--faint)}
-.led-empty-cats:hover{color:var(--brand)}
-.led-cat-empty{cursor:default;opacity:.55}
-.led-alias-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
-.led-alias-edit label{flex:1 1 220px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);min-width:0}
-.led-alias-edit input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:4px 12px;font:inherit;font-size:14px;color:var(--ink)}
-.led-alias-edit input:focus{border-color:var(--brand);outline:0}
-.led-export{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
-.led-export>span{font-size:12.5px;font-weight:700;color:var(--muted)}
-.led-export small{font-size:11.5px;color:var(--faint)}
-:root[data-dark="true"] .led-anomaly-reason{color:#F0C078}
+@media(max-width:360px){
+  .led-entry{gap:5px}
+  .led-tag-pill{max-width:64px;font-size:11px}
+  .led-entry-amount{font-size:13px}
+  .led-cycle-cells>div{padding:8px}
+}

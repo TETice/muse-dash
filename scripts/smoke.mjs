@@ -41,7 +41,7 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const health = await (await fetch(`${base}/api/health`)).json();
-  check("health", health.ok && health.actions.length === 18, `${health.actions.length} 个接口`);
+  check("health", health.ok && health.actions.length === 20, `${health.actions.length} 个接口`);
 
   const dash = await action("getdash");
   const tasks = dash.data.groups.flatMap((g) => g.items);
@@ -82,6 +82,20 @@ try {
   check("updateentrycategory 恢复自动",
     (await action("updateentrycategory", { id: someEntry.id, revertToAuto: true })).entry.categoryOrigin === "auto");
 
+  const customCategory = (await action("saveledgercategory", { name: "工作餐" })).category;
+  const manualArgs = { requestId: "smoke-manual-entry-0001", amountCents: 1875,
+    date: ledger.today, category: customCategory.id, note: "公司楼下" };
+  const manual = (await action("saveledgerexpense", manualArgs)).entry;
+  check("手工支出重试幂等", (await action("saveledgerexpense", manualArgs)).entry.id === manual.id);
+  await action("saveledgerexpense", { ...manualArgs, id: manual.id, amountCents: 1800 });
+  await action("saveledgercategory", { id: customCategory.id, name: "工作午餐" });
+  const recent = await action("getledger", { period: "recent", category: customCategory.id, q: "公司楼下", compact: true });
+  check("自定义分类、手工改账和近 30 天统计", recent.entries.length === 1 && recent.entries[0].netCents === 1800
+    && recent.customCategories.some((item) => item.id === customCategory.id && item.name === "工作午餐")
+    && recent.categorySummary.recent.some((item) => item.category === customCategory.id && item.totalCents === 1800));
+  const day = await action("getledger", { from: ledger.today, to: ledger.today, category: customCategory.id });
+  check("分类明细按指定日期过滤", day.entriesTotal === 1 && day.entries[0].date === ledger.today);
+
   const pending = (await action("getledger", { limit: 5, offset: 0 })).pendingRefunds.find((r) => r.candidates.length);
   const linked = await action("linkrefund", { refundId: pending.id, entryId: pending.candidates[0].id });
   check("linkrefund 手动配对", linked.matchStatus === "matched" && linked.deductedCents > 0);
@@ -92,7 +106,7 @@ try {
   check("dismissledgerhint", (await action("dismissledgerhint", { key: "smoke-hint" })).ok);
   check("ackledgeranomaly", (await action("ackledgeranomaly", { entryId: someEntry.id })).ok);
   const csv = await action("exportledgercsv", { scope: "all" });
-  check("exportledgercsv", csv.csv.startsWith("﻿") && csv.rowCount > 50, `${csv.rowCount} 行`);
+  check("exportledgercsv", csv.csv.startsWith("﻿") && csv.rowCount > 50 && csv.csv.includes("工作午餐") && csv.csv.includes("公司楼下"), `${csv.rowCount} 行`);
 
   check("updatedailydata", (await action("updatedailydata", { updatedAt: dash.data.updatedAt })).ok);
   check("updatebasics", (await action("updatebasics", { basics: dash.data.basics, basicsPlace: dash.data.basicsPlace })).ok);
