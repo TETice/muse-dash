@@ -1,0 +1,1931 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>甜筒农场</title>
+<style>
+
+:root{
+  color-scheme:light;
+  --bg:#F7F6FC; --surface:#FFFFFF; --surface-2:#F3F1FA; --surface-3:#ECE9F6;
+  --ink:#252238; --ink2:#46425B; --muted:#67637B; --faint:#706A82;
+  --line:#E6E2F1; --line-2:#D6D0E6;
+  --brand:#7150B5; --brand-hover:#5F3D9E; --brand-tint:#EEE8FD; --on-brand:#FFFFFF;
+  --cal:#8663C6; --cal-fg:#FFFFFF; --focus:#7954BF; --scrim:rgba(30,24,55,.40);
+  --c-needs:#B87316; --c-needs-fg:#7E5007; --c-needs-bg:#F7E9D2;
+  --c-prog:#356AC3;  --c-prog-fg:#2A579E;  --c-prog-bg:#E0E9F7;
+  --c-watch:#8061B3; --c-watch-fg:#644A94; --c-watch-bg:#EBE4F6;
+  --c-wait:#7A837D;  --c-wait-fg:#525B55;  --c-wait-bg:#EAEBE9;
+  --c-done:#8365C2; --c-done-fg:#61459A; --c-done-bg:#EFE9FC;
+  --tint-blue-bg:#E0E9F7; --tint-blue-fg:#2A579E;
+  --tint-green-bg:#EFE8FF; --tint-green-fg:#6A45A9;
+  --tint-peach-bg:#F8E7D3; --tint-peach-fg:#8A5410;
+  --tint-purple-bg:#EBE4F6; --tint-purple-fg:#644A94;
+  --sheen:rgba(255,255,255,.85); --paper-edge:rgba(32,37,34,.05);
+  --shadow-card:0 1px 2px rgba(32,37,34,.05),0 8px 20px -12px rgba(32,37,34,.14);
+  --shadow-lift:0 2px 4px rgba(32,37,34,.06),0 14px 28px -12px rgba(32,37,34,.20);
+  --shadow-pop:0 24px 60px -12px rgba(24,30,26,.32);
+  --r-card:16px; --r-btn:10px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+}
+:root[data-dark="true"]{
+    color-scheme:dark;
+    --bg:#181622; --surface:#242131; --surface-2:#2C283B; --surface-3:#353048;
+    --ink:#F2EEFF; --ink2:#D9D3E8; --muted:#B6B0CA; --faint:#AAA3BF;
+    --line:#393449; --line-2:#514865;
+    --brand:#C5ACFF; --brand-hover:#DCCBFF; --brand-tint:#3C3156; --on-brand:#251B39;
+    --cal:#805BC0; --cal-fg:#FFFFFF; --focus:#C6A6FA; --scrim:rgba(10,6,21,.58);
+    --c-needs:#D99A3D; --c-needs-fg:#F0C078; --c-needs-bg:#3D2F16;
+    --c-prog:#7CA3E0;  --c-prog-fg:#A9C2F0;  --c-prog-bg:#26334C;
+    --c-watch:#AC8FD6; --c-watch-fg:#C6B0E8; --c-watch-bg:#322A48;
+    --c-wait:#98A29A;  --c-wait-fg:#BCC5BD;  --c-wait-bg:#2C332E;
+    --c-done:#AA8BE0; --c-done-fg:#D9C7FB; --c-done-bg:#41355A;
+    --tint-blue-bg:#26334C; --tint-blue-fg:#A9C2F0;
+    --tint-green-bg:#3E3359; --tint-green-fg:#D5BBFF;
+    --tint-peach-bg:#3D2C16; --tint-peach-fg:#EDBE85;
+    --tint-purple-bg:#322A48; --tint-purple-fg:#C6B0E8;
+    --sheen:rgba(255,255,255,.05); --paper-edge:rgba(0,0,0,.25);
+    --shadow-card:0 1px 2px rgba(0,0,0,.35);
+    --shadow-lift:0 10px 24px -10px rgba(0,0,0,.55);
+    --shadow-pop:0 24px 60px -12px rgba(0,0,0,.65);
+  }
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);background:var(--bg);font-family:var(--sans);
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+input,textarea{font:inherit;color:inherit}
+a{color:var(--focus)}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;
+  border-radius:var(--r-btn);background:linear-gradient(180deg,var(--sheen),transparent 55%),var(--surface);
+  border:1px solid var(--line-2);font-weight:650;font-size:14px;white-space:nowrap;color:var(--ink2);
+  box-shadow:0 1px 2px rgba(32,37,34,.06);transition:border-color .15s,color .15s,background .15s}
+.btn:hover{border-color:var(--muted);color:var(--ink)}
+.btn:active{transform:translateY(1px);box-shadow:none}
+.btn.primary{background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 55%),var(--brand);
+  border-color:var(--brand);color:var(--on-brand)}
+.btn.primary:hover{background:var(--brand-hover);color:var(--on-brand)}
+.paper{background:linear-gradient(180deg,var(--sheen),transparent 64px),var(--surface);
+  border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--bottom-padding,0px));
+  transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);border-radius:99px;
+  padding:8px 10px 8px 20px;font-size:14px;font-weight:650;z-index:80;opacity:0;pointer-events:none;
+  transition:opacity .18s,transform .18s,visibility .18s;visibility:hidden;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;
+  box-shadow:var(--shadow-pop)}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto;visibility:visible}
+.toast .undo{color:inherit;font-weight:800;background:rgba(127,127,127,.30);border-radius:99px;
+  min-height:36px;padding:0 16px;white-space:nowrap}
+.toast .msg{overflow-wrap:anywhere;line-height:1.5}
+.toast{border-radius:16px;width:max-content}
+/* ============ 甜筒农场：原创像素农场全景 + 木框羊皮纸游戏 UI ============ */
+.farm{--wood:#8a4b16;--wood-dark:#5a2d0c;--wood-mid:#b06a24;--wood-light:#d98e3a;
+  --parchment:#f7dc9f;--farm-ink:#4a2a10;--farm-dim:#7d5a34;
+  max-width:1120px;margin:0 auto;color:var(--farm-ink);
+  font-family:"Yuanti SC","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif}
+.farm-sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.farm-screen{background:linear-gradient(180deg,#7c4714,#63360d);border:3px solid #422207;border-radius:14px;
+  padding:8px;box-shadow:inset 0 0 0 2px #96662f,inset 0 2px 0 rgba(255,220,170,.35),var(--shadow-card)}
+.farm-stage{position:relative}
+.farm-viewport{overflow:auto;aspect-ratio:8/5;border-radius:8px;background:#3d6a2e;
+  border:2px solid #422207;scrollbar-width:thin;scrollbar-color:#96662f #4a2c0e;-webkit-overflow-scrolling:touch}
+.farm-world{position:relative;min-width:100%}
+.farm-world-svg{width:100%;height:auto;display:block}
+.farm-field{position:absolute;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(6,1fr)}
+.farm-tile{position:relative;padding:0;cursor:pointer;border-radius:2px}
+.farm-tile:hover{box-shadow:inset 0 0 0 3px rgba(255,250,230,.95),inset 0 0 0 5px rgba(90,45,12,.55);
+  background:rgba(255,250,220,.14)}
+.farm-tile:focus-visible{outline:3px solid #f7dc6f;outline-offset:-3px;z-index:3}
+.farm-tile.thirsty::after{content:"";position:absolute;top:5%;right:7%;width:9px;height:9px;
+  background:#4a90b8;border:1.5px solid #eaf6fc;border-radius:50% 50% 50% 2px;transform:rotate(-45deg)}
+.farm-floater{position:absolute;z-index:5;pointer-events:none;white-space:nowrap;font-weight:900;
+  font-size:clamp(13px,1.7vw,18px);color:#fff3b0;letter-spacing:.02em;
+  text-shadow:1.5px 0 0 #4a2a10,-1.5px 0 0 #4a2a10,0 1.5px 0 #4a2a10,0 -1.5px 0 #4a2a10,0 3px 4px rgba(40,24,8,.45);
+  animation:farm-float 1.7s ease-out forwards}
+@keyframes farm-float{0%{transform:translate(-50%,6px);opacity:0}12%{opacity:1}
+  100%{transform:translate(-50%,-38px);opacity:0}}
+.farm-crop-bob{animation:farm-bob 1.7s ease-in-out infinite}
+@keyframes farm-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1px)}}
+.farm-sparkles{animation:farm-twinkle 2.6s ease-in-out infinite}
+.farm-sparkle{animation:farm-twinkle 1.15s ease-in-out infinite}
+@keyframes farm-twinkle{0%,100%{opacity:.25}50%{opacity:1}}
+.farm-smoke{animation:farm-smoke 4.5s ease-in-out infinite}
+.farm-smoke-1{animation-delay:1.2s}.farm-smoke-2{animation-delay:2.4s}
+@keyframes farm-smoke{0%,100%{transform:translate(0,0);opacity:.75}50%{transform:translate(3px,-2px);opacity:1}}
+.farm-rain-tint{position:absolute;inset:0;background:rgba(46,66,108,.20);pointer-events:none;z-index:3;border-radius:8px}
+.farm-precip{position:absolute;inset:0;pointer-events:none;z-index:4;border-radius:8px}
+.farm-precip-rain{background-image:
+  repeating-linear-gradient(100deg,transparent 0 42px,rgba(190,225,250,.8) 42px 44px,transparent 44px 86px),
+  repeating-linear-gradient(100deg,transparent 0 27px,rgba(160,205,240,.55) 27px 28.5px,transparent 28.5px 61px);
+  background-size:220px 220px,170px 170px;animation:farm-rain .5s linear infinite}
+@keyframes farm-rain{from{background-position:0 -220px,40px -170px}to{background-position:-38px 0,12px 0}}
+.farm-precip-snow{background-image:
+  radial-gradient(circle 2.5px at 20px 20px,rgba(255,255,255,.95) 98%,transparent),
+  radial-gradient(circle 2px at 70px 60px,rgba(255,255,255,.85) 98%,transparent),
+  radial-gradient(circle 1.6px at 120px 30px,rgba(255,255,255,.75) 98%,transparent);
+  background-size:150px 150px,190px 190px,130px 130px;animation:farm-snow 5s linear infinite}
+@keyframes farm-snow{from{background-position:0 -150px,30px -190px,60px -130px}to{background-position:24px 0,6px 0,84px 0}}
+
+/* 木框羊皮纸面板（信息盒、弹窗、工具栏共用质感） */
+.farm-info,.farm-panel,.farm-tools{
+  background-color:var(--parchment);
+  background-image:radial-gradient(120% 90% at 50% 0%,rgba(255,244,210,.75),rgba(240,205,138,0) 60%),
+    repeating-linear-gradient(0deg,rgba(160,110,50,.055) 0 2px,transparent 2px 5px);
+  border:3px solid var(--wood-dark);border-radius:9px;
+  box-shadow:inset 0 0 0 3px var(--wood-light),inset 0 0 0 6px var(--wood-mid),inset 0 0 0 8px #7a3f14,
+    0 5px 12px rgba(36,20,6,.38)}
+.farm-info{position:absolute;right:10px;top:10px;z-index:6;pointer-events:none;min-width:204px;
+  padding:13px 15px 10px;font-variant-numeric:tabular-nums}
+.farm-info-top{display:flex;align-items:center;gap:10px}
+.farm-wx-box{flex:none;width:46px;height:46px;display:grid;place-items:center;border-radius:6px;
+  background:linear-gradient(180deg,#8ec9ec,#cdeaf7);border:2px solid var(--wood-dark);
+  box-shadow:inset 0 2px 5px rgba(40,80,120,.4),inset 0 0 0 2px rgba(255,240,200,.55)}
+.farm-wx{width:31px;height:auto}
+.farm-date{display:flex;flex-direction:column;line-height:1.25}
+.farm-date b{font-size:19px;font-weight:900;letter-spacing:.04em;text-shadow:1px 1px 0 rgba(160,110,50,.35)}
+.farm-date small{color:var(--farm-dim);font-size:12.5px;font-weight:700}
+.farm-info-bottom{display:flex;align-items:center;gap:10px;margin-top:8px;padding-top:7px;
+  border-top:2px dashed #d9ae66}
+.farm-gold{display:inline-flex;align-items:center;gap:5px;font-size:17px}
+.farm-gold b{font-weight:900;letter-spacing:.03em}
+.farm-coin{width:18px;height:auto;display:inline-block;vertical-align:-3px}
+.farm-tomorrow{margin-left:auto;display:inline-flex;align-items:center;gap:4px;color:var(--farm-dim);
+  font-size:12.5px;font-weight:700}
+.farm-wx-sm{width:18px;height:auto}
+
+.farm-side-btns{position:absolute;left:10px;top:10px;z-index:7;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.farm-back{min-height:36px;padding:0 13px;border-radius:8px;font-weight:850;font-size:13.5px;color:#f9e3b0;
+  background:linear-gradient(180deg,#8a5518,#6f3d12);border:2px solid #422207;
+  box-shadow:inset 0 1px 0 rgba(255,220,170,.45),0 3px 0 #422207}
+.farm-back:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,220,170,.45),0 1px 0 #422207}
+.farm-icon-btn{position:relative;width:56px;height:60px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:2px;border-radius:8px;color:var(--farm-ink);font-size:12px;font-weight:850;
+  background-color:var(--parchment);
+  background-image:radial-gradient(120% 90% at 50% 0%,rgba(255,244,210,.8),rgba(240,205,138,0) 65%);
+  border:3px solid var(--wood-dark);
+  box-shadow:inset 0 0 0 2px var(--wood-light),inset 0 0 0 4px var(--wood-mid),0 4px 8px rgba(36,20,6,.35)}
+.farm-icon-btn:hover{transform:translateY(-1px);filter:brightness(1.05)}
+.farm-icon-btn:active{transform:translateY(1px)}
+.farm-btn-sprite{width:30px;height:30px}
+.farm-sleep-btn{background-color:#3a4470;background-image:radial-gradient(120% 90% at 50% 0%,rgba(140,160,220,.55),rgba(58,68,112,0) 65%);
+  color:#f7dc6f}
+.farm-count{position:absolute;right:3px;top:1px;font-size:14px;font-weight:900;color:#fff;
+  font-variant-numeric:tabular-nums;
+  text-shadow:1.5px 0 0 #4a2a10,-1.5px 0 0 #4a2a10,0 1.5px 0 #4a2a10,0 -1.5px 0 #4a2a10}
+.farm-icon-btn .farm-count{top:-7px;right:-7px;min-width:22px;height:22px;padding:0 5px;border-radius:99px;
+  background:#c93b2e;border:2px solid var(--wood-dark);display:flex;align-items:center;justify-content:center;
+  font-size:12px;text-shadow:none}
+
+.farm-energy{position:absolute;right:12px;bottom:14px;z-index:6;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 6px 6px;border-radius:8px;
+  background-color:var(--parchment);border:3px solid var(--wood-dark);
+  box-shadow:inset 0 0 0 2px var(--wood-light),inset 0 0 0 4px var(--wood-mid),0 4px 8px rgba(36,20,6,.35)}
+.farm-energy-track{position:relative;width:17px;height:128px;border-radius:4px;overflow:hidden;
+  background:#4a2c0e;border:2px solid var(--wood-dark);box-shadow:inset 0 2px 5px rgba(0,0,0,.55)}
+.farm-energy-track i{position:absolute;left:0;right:0;bottom:0;display:block;
+  background:repeating-linear-gradient(0deg,#58c368 0 9px,#3f9a4a 9px 12px);
+  box-shadow:inset 3px 0 0 rgba(255,255,220,.45);transition:height .3s}
+.farm-energy-track i.low{background:repeating-linear-gradient(0deg,#e8a13e 0 9px,#c97a24 9px 12px)}
+.farm-energy-leaf{width:17px;height:auto}
+.farm-energy b{font-size:12.5px;font-weight:900;font-variant-numeric:tabular-nums;line-height:1}
+
+.farm-zoom{position:absolute;left:10px;bottom:12px;z-index:7;display:flex;gap:6px}
+.farm-zoom button{min-width:40px;height:40px;padding:0 8px;border-radius:8px;font-size:17px;font-weight:900;
+  color:var(--farm-ink);background-color:var(--parchment);border:3px solid var(--wood-dark);
+  box-shadow:inset 0 0 0 2px var(--wood-light),inset 0 0 0 4px var(--wood-mid),0 3px 6px rgba(36,20,6,.35)}
+.farm-zoom button.farm-zoom-fit{font-size:13px}
+.farm-zoom button:disabled{opacity:.45}
+.farm-zoom button:hover:not(:disabled){filter:brightness(1.06)}
+
+/* 底部居中工具栏：一排凹槽格子，选中红框抬起 */
+.farm-toolbar{margin-top:9px;display:flex;flex-direction:column;align-items:center}
+.farm-tools{display:flex;gap:4px;flex-wrap:wrap;justify-content:center;padding:11px 13px}
+.farm-slot{position:relative;width:59px;height:65px;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1px;border-radius:6px;font-size:11px;font-weight:850;color:var(--farm-ink);
+  background:linear-gradient(180deg,#d9ae66,#e9c37c);border:2px solid #7a3f14;
+  box-shadow:inset 0 3px 6px rgba(90,45,12,.5),inset 0 0 0 2px rgba(255,232,185,.45)}
+button.farm-slot:hover{filter:brightness(1.07)}
+.farm-slot.active{background:linear-gradient(180deg,#f9e3b0,#f2d28e);border-color:#a82c2c;
+  box-shadow:0 0 0 2.5px #e0523d,inset 0 0 0 2px rgba(255,240,200,.8),0 5px 8px rgba(36,20,6,.35);
+  transform:translateY(-4px)}
+.farm-slot-empty{opacity:.5}
+.farm-slot-sprite{width:38px;height:38px;filter:drop-shadow(0 2px 1px rgba(90,45,12,.4))}
+.farm-hint{margin:8px 4px 2px;font-size:13.5px;color:#f0cd8a;text-align:center;
+  text-shadow:0 1px 2px rgba(30,16,4,.6)}
+.farm-hint b{color:#fff0c8}
+
+/* 羊皮纸弹窗：商店 / 背包 / 手册 / 晨报 */
+.farm-scrim{position:fixed;inset:0;z-index:90;background:rgba(24,16,8,.58);display:grid;place-items:center;padding:16px}
+.farm-panel{width:min(490px,100%);max-height:calc(100dvh - 40px);overflow-y:auto;overscroll-behavior:contain;
+  padding:19px 21px 16px;color:var(--farm-ink);scrollbar-width:thin}
+.farm-panel-head{display:flex;align-items:center;margin-bottom:4px}
+.farm-panel-head h2{margin:0;font-size:21px;font-weight:900;letter-spacing:.06em;
+  text-shadow:1px 1px 0 rgba(160,110,50,.4)}
+.farm-close{margin-left:auto;flex:none;width:38px;height:38px;border-radius:7px;font-size:21px;font-weight:900;
+  line-height:1;color:#ffe9d2;background:linear-gradient(180deg,#d64541,#b52a35);border:2.5px solid var(--wood-dark);
+  box-shadow:inset 0 1px 0 rgba(255,220,200,.6),0 3px 0 var(--wood-dark)}
+.farm-close:hover{filter:brightness(1.1)}
+.farm-close:active{transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,220,200,.6),0 1px 0 var(--wood-dark)}
+.farm-panel-sub{margin:2px 0 6px;color:var(--farm-dim);font-size:13.5px;font-weight:700}
+.farm-shop-item{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:2px dashed #d9ae66}
+.farm-shop-item:last-child{border-bottom:none}
+.farm-item-slot{position:relative;flex:none;width:56px;height:56px;display:grid;place-items:center;border-radius:6px;
+  background:linear-gradient(180deg,#d9ae66,#e9c37c);border:2px solid #7a3f14;
+  box-shadow:inset 0 3px 6px rgba(90,45,12,.5),inset 0 0 0 2px rgba(255,232,185,.45)}
+.farm-shop-sprite{width:44px;height:44px;filter:drop-shadow(0 2px 1px rgba(90,45,12,.4))}
+.farm-shop-info{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.farm-shop-info b{font-size:15.5px;font-weight:850}
+.farm-shop-info small{color:var(--farm-dim);font-size:12.5px;line-height:1.45;font-weight:650}
+.farm-owned{color:#2f7a3d;font-size:12px;font-weight:850}
+.farm-late{color:#a82c2c!important;font-weight:800}
+.farm-buy{display:flex;gap:6px;flex:none}
+.farm-buy button{display:inline-flex;align-items:center;gap:4px;min-height:42px;padding:0 12px;border-radius:8px;
+  background:linear-gradient(180deg,#f0cd8a,#dfb26a);border:2.5px solid var(--wood-dark);
+  box-shadow:inset 0 1px 0 rgba(255,244,210,.8),0 3px 0 var(--wood-dark);
+  font-weight:900;font-size:13.5px;color:var(--farm-ink);font-variant-numeric:tabular-nums}
+.farm-buy button:hover:not(:disabled){filter:brightness(1.07)}
+.farm-buy button:active:not(:disabled){transform:translateY(2px);box-shadow:inset 0 1px 0 rgba(255,244,210,.8),0 1px 0 var(--wood-dark)}
+.farm-buy button:disabled{opacity:.42;box-shadow:none}
+.farm-sell-all,.farm-wake{min-height:48px;border-radius:9px;background:linear-gradient(180deg,#46a04a,#2f7a3d);
+  color:#eaf7e2;font-weight:900;font-size:15px;border:2.5px solid #1f4d2e;
+  box-shadow:inset 0 1px 0 rgba(220,255,210,.55),0 3px 0 #1f4d2e}
+.farm-sell-all{width:100%;margin-top:13px}
+.farm-sell-all:hover,.farm-wake:hover{filter:brightness(1.08)}
+.farm-empty{color:var(--farm-dim);font-size:14px;margin:12px 2px;line-height:1.7}
+.farm-stats{color:var(--farm-dim);font-size:12.5px;margin:13px 2px 2px;font-variant-numeric:tabular-nums;font-weight:700}
+.farm-help-body p{margin:9px 2px;font-size:14px;line-height:1.75;color:#5d4020}
+.farm-help-body b{color:var(--farm-ink)}
+.farm-reset-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border-top:2px dashed #d9ae66;padding-top:13px}
+.farm-reset-row button{min-height:40px;padding:0 14px;border-radius:8px;border:2.5px solid var(--wood-dark);
+  background:linear-gradient(180deg,#f0cd8a,#dfb26a);font-weight:850;font-size:13px;color:var(--farm-ink);
+  box-shadow:0 3px 0 var(--wood-dark)}
+.farm-report{max-width:390px;text-align:center;padding:26px 24px 20px}
+.farm-report-sun{width:46px;height:auto;margin:0 auto 8px}
+.farm-report h2{margin:0 0 11px;font-size:20px;font-weight:900;letter-spacing:.04em}
+.farm-report p{margin:6px 0;font-size:14.5px;color:#5d4020;line-height:1.65}
+.farm-wake{margin-top:17px;padding:0 24px}
+
+@media(max-width:760px){
+  .farm-screen{padding:6px;border-radius:12px}
+  .farm-viewport{aspect-ratio:auto;height:min(54dvh,520px)}
+  .farm-info{min-width:0;padding:10px 12px 8px;right:8px;top:8px}
+  .farm-wx-box{width:38px;height:38px}
+  .farm-wx{width:26px}
+  .farm-date b{font-size:16px}
+  .farm-date small{font-size:11px}
+  .farm-info-bottom{margin-top:6px;padding-top:5px}
+  .farm-gold{font-size:15px}
+  .farm-tomorrow{font-size:11.5px}
+  .farm-side-btns{left:8px;top:8px;gap:7px}
+  .farm-icon-btn{width:50px;height:54px;font-size:11px}
+  .farm-btn-sprite{width:26px;height:26px}
+  .farm-back{min-height:34px;padding:0 10px;font-size:12.5px}
+  .farm-energy{right:8px;bottom:10px;padding:7px 5px 5px}
+  .farm-energy-track{height:96px;width:15px}
+  .farm-zoom{left:8px;bottom:10px}
+  .farm-tools{padding:9px 8px;gap:4px}
+  .farm-slot{width:47px;height:57px}
+  .farm-slot-sprite{width:31px;height:31px}
+  .farm-hint{font-size:13px}
+  .farm-panel{padding:16px 16px 13px}
+  .farm-item-slot{width:50px;height:50px}
+  .farm-shop-sprite{width:40px;height:40px}
+}
+@media(max-width:380px){
+  .farm-tomorrow{display:none}
+  .farm-slot{width:48px}
+}
+@media(prefers-reduced-motion:reduce){
+  .farm-crop-bob,.farm-sparkles,.farm-sparkle,.farm-smoke,.farm-precip,.farm-floater{animation:none}
+  .farm-floater{opacity:0}
+}
+
+/* 独立页面的壳（动态版里这些由 Dash 主界面提供） */
+.page{max-width:1180px;margin:0 auto;padding:22px 20px 48px}
+@media(max-width:760px){.page{padding:14px 12px 40px}}
+.clean-note{max-width:1180px;margin:0 auto;padding:14px 20px 0;color:var(--muted);font-size:13px}
+.clean-note a{color:var(--focus)}
+
+</style>
+</head>
+<body>
+<p class="clean-note">Muse Dash 的农场小游戏，干净版独立页面：存档在浏览器 localStorage（键 <code>dash-farm-v1</code>），初始新档。架构说明见 <a href="../docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>。</p>
+<main class="page" id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+
+/* 独立页面的壳：动态版里 esc / toast / 点击委托 / 明暗模式由 Dash
+   主界面（legacy.js）提供，这里补一份等价的最小实现。 */
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+(function theme(){
+  const mq = matchMedia("(prefers-color-scheme:dark)");
+  const apply = () => { document.documentElement.dataset.dark = String(mq.matches); };
+  mq.addEventListener("change", apply); apply();
+})();
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.innerHTML = '<span class="msg">' + esc(msg) + "</span>";
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+/*
+ * 甜筒农场 —— Dash 里的农场小游戏（只有农场：开垦、播种、浇水、生长、收获、出售、
+ * 体力、睡觉推进日期、季节与天气）。全景像素农场场景与木框游戏 UI，美术全部原创
+ * 手绘（字符像素图 + 程序化逐像素场景），
+ * 不使用任何现成游戏的贴图、角色、音乐或商标素材；作物天数与价格参考经典农场游戏数值。
+ * 动态版存档经服务端 saveUserState 的独立键 dash-farm-v1 持久化，刷新、换设备都不丢，
+ * 不触碰 Dash 其他状态键；这个干净版独立页面把同一把键存进浏览器 localStorage。
+ */
+
+const FARM_KEY = "dash-farm-v1";
+const COLS = 8, ROWS = 6, SEASON_DAYS = 28, MAX_ENERGY = 100;
+const SEASONS = ["春季", "夏季", "秋季", "冬季"];
+const WEATHER_LABEL = { sun: "晴天", rain: "雨天", snow: "雪天" };
+
+/* 作物：seasons 可生长季节（0春1夏2秋3冬），days 成熟天数，regrow 收获后再次成熟天数，
+   seed 种子价，sell 单个售价，yield 每次收获个数，tint 种子包颜色。 */
+const CROPS = {
+  parsnip:     { name: "防风草", seasons: [0],    days: 4,  seed: 20,  sell: 35,  tint: "#e8d9ae" },
+  tulip:       { name: "郁金香", seasons: [0],    days: 6,  seed: 20,  sell: 30,  tint: "#e56b9f" },
+  potato:      { name: "土豆",   seasons: [0],    days: 6,  seed: 50,  sell: 80,  tint: "#c98f4e" },
+  strawberry:  { name: "草莓",   seasons: [0],    days: 8,  seed: 100, sell: 120, regrow: 4, tint: "#d64541" },
+  cauliflower: { name: "花椰菜", seasons: [0],    days: 12, seed: 80,  sell: 175, tint: "#f3eedd" },
+  pepper:      { name: "辣椒",   seasons: [1],    days: 5,  seed: 40,  sell: 40,  regrow: 3, tint: "#c93b2e" },
+  tomato:      { name: "番茄",   seasons: [1],    days: 11, seed: 50,  sell: 60,  regrow: 4, tint: "#e0523d" },
+  melon:       { name: "甜瓜",   seasons: [1],    days: 12, seed: 80,  sell: 250, tint: "#7ec850" },
+  blueberry:   { name: "蓝莓",   seasons: [1],    days: 13, seed: 80,  sell: 50,  regrow: 4, yield: 3, tint: "#4a5fc0" },
+  corn:        { name: "玉米",   seasons: [1, 2], days: 14, seed: 150, sell: 50,  regrow: 4, tint: "#f2c94c" },
+  wheat:       { name: "小麦",   seasons: [2],    days: 4,  seed: 10,  sell: 25,  tint: "#e3b959" },
+  eggplant:    { name: "茄子",   seasons: [2],    days: 5,  seed: 20,  sell: 60,  regrow: 5, tint: "#7d4fa6" },
+  cranberry:   { name: "蔓越莓", seasons: [2],    days: 7,  seed: 240, sell: 75,  regrow: 5, yield: 2, tint: "#b52a35" },
+  grape:       { name: "葡萄",   seasons: [2],    days: 10, seed: 60,  sell: 80,  regrow: 3, tint: "#6d4396" },
+  pumpkin:     { name: "南瓜",   seasons: [2],    days: 13, seed: 100, sell: 320, tint: "#e88b2e" },
+  crystal:     { name: "水晶果", seasons: [3],    days: 7,  seed: 60,  sell: 150, tint: "#7fc4dd", seedName: "冬季种子" },
+};
+const cropIds = Object.keys(CROPS);
+const seedLabel = id => CROPS[id].seedName || (CROPS[id].name + "种子");
+
+/* ============ 原创像素画 ============
+   每个字符是一个像素，. 为透明。渲染成 SVG 矩形，任意尺寸都保持像素锐利。 */
+const PALETTE = {
+  D: "#1f4d2e", G: "#2f7a3d", g: "#46a04a", L: "#7ec850", l: "#a8e063",
+  Y: "#f2c94c", y: "#f7dc6f", W: "#fff7e0", H: "#ffffff",
+  B: "#6b4423", b: "#8a5a2b", K: "#3a2a1a", a: "#d9a45b", A: "#b97f3c",
+  R: "#d64541", r: "#f0806e", X: "#a82c2c", P: "#7d4fa6", p: "#a678c9", V: "#54306e",
+  O: "#e88b2e", o: "#f5b041", x: "#c96a1b", C: "#f3e5c3", c: "#d9c08a", q: "#ddd5ba",
+  S: "#8d99a6", s: "#c7d0d8", Z: "#5d6a76", N: "#3b5bdb", n: "#8fa8f5", T: "#2b3a67",
+  M: "#e56b9f", m: "#f2a7c3", E: "#cdeef7", e: "#7fc4dd", F: "#4a90b8",
+  u: "#a9713d", U: "#7c4f24", i: "#e8cfa0", j: "#caa06a", t: "#b5522f", d: "#8f3d20",
+};
+
+const SPRITES = {
+  /* 生长阶段（通用） */
+  seedStage: [
+    "................",
+    "...C....C....C..",
+    "......C....C....",
+    "...C....C.......",
+  ],
+  sprout: [
+    ".....L....L.....",
+    "....LgG..GgL....",
+    ".....GGGGGG.....",
+    ".......GG.......",
+    ".......GG.......",
+    "......DGGD......",
+  ],
+  young: [
+    "....L..g..L.....",
+    "...LgGgGgGgL....",
+    "....GGGLGGG.....",
+    "..gGGGGGGGGg....",
+    "...DGGGGGGD.....",
+    ".....DGGD.......",
+    ".......GG.......",
+    "......DGGD......",
+  ],
+  bigPlant: [
+    ".....L.g.L......",
+    "...LgGgGgGgL....",
+    "..gGGGLLGGGg....",
+    "..GGGGGGGGGG....",
+    ".gGDGGGGGGDGg...",
+    "..DGGgGGgGGD....",
+    "...DDGGGGDD.....",
+    ".....DGGD.......",
+    "......GG........",
+    ".....DGGD.......",
+  ],
+  dead: [
+    "....A...A...A...",
+    "...A.A.A.A.A....",
+    "....A.AAA.A.....",
+    "..A..AAAAA..A...",
+    "......AAA.......",
+    ".....A.A.A......",
+    "....A..A..A.....",
+  ],
+
+  /* 成熟作物 */
+  parsnip: [
+    "....L...g...L...",
+    "...LgG.gGg.GgL..",
+    "....GgGLLGgG....",
+    "..g.GGGGGGGG.g..",
+    "....DGGGGGGD....",
+    ".....CCCCCC.....",
+    "....CWWCCCCc....",
+    "....CWWCCCCc....",
+    ".....CCCCcc.....",
+    ".....CCCCc......",
+    "......CCc.......",
+    ".......C........",
+  ],
+  tulip: [
+    "...M.....R......",
+    "..MmM...RrR..Y..",
+    "..MMM...RRR.YyY.",
+    "...M.....R..YYY.",
+    "...G.....G...Y..",
+    "..gG....gG...G..",
+    "...Gg...Gg..gG..",
+    "...GG...GG...G..",
+    "..gGGg.gGGg.Gg..",
+    "...DDDDDDDDDD...",
+  ],
+  potato: [
+    ".....L.g.L......",
+    "...LgGgGgGgL....",
+    "..gGGGLLGGGg....",
+    "..GGGGGGGGGG....",
+    ".gGDGGGGGGDGg...",
+    "..DGGGGGGGGD....",
+    "...DDGGGGDD.....",
+    "..aaa.aaa.aaa...",
+    ".aAaaaAaaaAaa...",
+    "..aaa.aaa.aaa...",
+  ],
+  strawberry: [
+    "....L..g..L.....",
+    "..LgGgGgGgGgL...",
+    "..GGGGGGGGGG....",
+    ".gGRRGGGGRRGGg..",
+    "..GRrRGGGRrRG...",
+    "..GGRRGGGGRRG...",
+    ".gGGGGRRGGGGGg..",
+    "..DGGGRrRGGGD...",
+    "...DDGGRRGDD....",
+    ".....DDDDDD.....",
+  ],
+  cauliflower: [
+    "....g.....g.....",
+    "...gGg...gGg....",
+    "..gGWWWWWWW Gg..".replace(" ", "G"),
+    "..GWWWWWWWWWG...",
+    ".gGWWqWWqWWGg...",
+    "..GWWWWWWWWWG...",
+    "..gGWWqWWqWGg...",
+    "...GGWWWWWGG....",
+    "..gGGGGGGGGGg...",
+    "...DDGGGGGDD....",
+  ],
+  pepper: [
+    ".....L.g.L......",
+    "...LgGgGgGgL....",
+    "..gGGGGGGGGGg...",
+    "..GGRGGGGRGGG...",
+    ".gGGRrGGGRrGGg..",
+    "..GGRGGGGRGG....",
+    "..GGrGGRGGrGG...",
+    "...DGGGRrGGD....",
+    "....DDGGRDD.....",
+    "......GG........",
+  ],
+  tomato: [
+    "....L..g..L.....",
+    "...LgGgGgGgL....",
+    "..gGGGGGGGGGg...",
+    "..GGRRRGGGGGG...",
+    ".gGRrRRRGGRRRg..",
+    "..GGRRRGGRrRRG..",
+    "..GGGGGGGGRRRG..",
+    "...DGRRRGGGD....",
+    "....GRrRRG......",
+    "....DGRRRD......",
+    "......GG........",
+    ".....DGGD.......",
+  ],
+  melon: [
+    "..g....g....g...",
+    ".gGg..gGg..gGg..",
+    "....G.GG.G......",
+    "...DDDDDDDDD....",
+    "..DggDggDggD....",
+    ".DgLggDggDgggD..",
+    ".DgLggDggDgggD..",
+    ".DgggDggDgggD...",
+    "..DggDggDggD....",
+    "...DDDDDDDD.....",
+  ],
+  blueberry: [
+    ".....L.g.L......",
+    "...LgGgGgGgL....",
+    "..gGGNNGGGNNg...",
+    "..GGNnNGGGNnG...",
+    ".gGGGGGGGGGGGg..",
+    "..GNNGGNNGGNNG..",
+    "..GNnGGNnGGnNG..",
+    "...DGGGGGGGGD...",
+    "....DDGGGGDD....",
+    "......B..B......",
+  ],
+  corn: [
+    ".......y........",
+    "......yYy.......",
+    "....g..Y..g.....",
+    "...gG..G..Gg....",
+    "....GG.G.GG.....",
+    "..g...GGG...g...",
+    ".gG..GGYYG..Gg..",
+    "..Gg.GGYyYG.gG..",
+    "....gGgYYGg.....",
+    ".....GGGGG......",
+    "..g...G.G...g...",
+    ".gG...G.G...Gg..",
+    "....GG..GG......",
+    "......GG........",
+    ".....DGGD.......",
+  ],
+  wheat: [
+    ".y....y....y....",
+    "yYy..yYy..yYy..y",
+    "YYy..YYy..YYy.yY",
+    "yYy..yYy..yYy..y",
+    ".Y....Y....Y....",
+    ".a..a.a..a.a..a.",
+    ".a.a..a.a..a.a..",
+    ".a....a....a....",
+    "AaA..AaA..AaA...",
+  ],
+  eggplant: [
+    ".....L.g.L......",
+    "...LgGgGgGgL....",
+    "..gGGGGGGGGGg...",
+    "..GGPPGGGGPPG...",
+    ".gGGPpPGGGPpPg..",
+    "..GGPPPGGGPPPG..",
+    "..GGPPGGGGPPG...",
+    "...DGPGGGGPGD...",
+    "....DDGGGGDD....",
+    "......GG........",
+  ],
+  cranberry: [
+    "....g..D..g.....",
+    "..gGDGGDGGDGg...",
+    "..GRGGRGGRGGG...",
+    ".gGGRGGGRGGRGg..",
+    "..RGGGRGGGRGG...",
+    "..GGRGGGRGGRG...",
+    ".gGRGGGRGGGRGg..",
+    "..DGGRGGGRGGD...",
+    "...DDRGGGRDD....",
+    ".....DDDDDD.....",
+  ],
+  grape: [
+    ".B............B.",
+    ".B.gGGGGGGGGg.B.",
+    ".BgGGGGGGGGGGgB.",
+    ".BGGPPGGGGPPGGB.",
+    ".BGPpPPGGPpPPGB.",
+    ".BGGPPGGGGPPGGB.",
+    ".BgGGPPGGPPGGgB.",
+    ".B..PpP..PpP..B.",
+    ".B...P....P...B.",
+    ".B............B.",
+  ],
+  pumpkin: [
+    "..g....B....g...",
+    ".gGg...B...gGg..",
+    "....OOOOOOO.....",
+    "...OOxOOxOOO....",
+    "..OoOxOOxOOoO...",
+    "..OoOxOOxOOoO...",
+    "..OOOxOOxOOOO...",
+    "...OOxOOxOOO....",
+    "....OOOOOOO.....",
+  ],
+  crystal: [
+    ".......E........",
+    "......EeE...E...",
+    "..E...EeE..EeE..",
+    ".EeE..EEE..EEE..",
+    ".EEE.eEEEe.EEE..",
+    "..E.EEEEEEE.E...",
+    "...eEEEEEEEe....",
+    "....DDGGGGDD....",
+    "..gGGGGGGGGGGg..",
+    "...DDDDDDDDDD...",
+  ],
+
+  /* 杂物 */
+  weed: [
+    "....g...G...g...",
+    "...g.G.g.G.g....",
+    "..g..GgG..g..g..",
+    "....gGGGg.......",
+    "..g.GGGGG.g..g..",
+    "....DGGGD.......",
+    "...DDGGDD.......",
+  ],
+  stone: [
+    "................",
+    ".....SSSS.......",
+    "...SSssSSSS.....",
+    "..SssSSSSZZS....",
+    "..SSSSSSZZZZ....",
+    "...ZZZZZZZZ.....",
+  ],
+  wood: [
+    "................",
+    "..UUUUUUUUUU....",
+    ".UiiiiiiiiiiU...",
+    ".UiUUiiiiUUiu...",
+    ".UiiiiiiiiiiU...",
+    "..UUUUUUUUUU....",
+  ],
+
+  /* 工具与图标 */
+  hoe: [
+    "..........ZZZZ..",
+    "........ZZssZZ..",
+    ".......ZZs..Z...",
+    "......ZZ....Z...",
+    ".....bB.....Z...",
+    "....bB..........",
+    "...bB...........",
+    "..bB............",
+    ".bB.............",
+    "bB..............",
+  ],
+  can: [
+    "....ZZ..........",
+    "...Z..Z....ZZ...",
+    "..ZZZZZZ..ZssZ..",
+    ".FfffffffZs.....".replace(/f/g, "e"),
+    ".FeeeeeeeZ......",
+    ".FeEEeeee.......",
+    ".FeEEeeee.......",
+    ".Feeeeeee.......",
+    "..FFFFFF........",
+  ],
+  basket: [
+    ".....B..B.......",
+    "....B....B......",
+    "...B......B.....",
+    "..AAAAAAAAAA....",
+    "..AauauauauA....",
+    "...uauauauA.....",
+    "...Aauauau......",
+    "....AAAAAA......",
+  ],
+  coin: [
+    "..AAAA..",
+    ".AYYYYA.",
+    "AYyYYYYA",
+    "AYyYYA YA".replace(" ", "Y"),
+    "AYYYYAYA",
+    "AYYYAAYA",
+    ".AYYYYA.",
+    "..AAAA..",
+  ],
+  moon: [
+    ".....yyy",
+    "...yyYY.",
+    "..yYY...",
+    ".yYY....",
+    ".yYY....",
+    "..yYY...",
+    "...yyYY.",
+    ".....yyy",
+  ],
+  sun: [
+    "Y..Y..Y.",
+    ".Y.Y.Y..",
+    "..YYY...",
+    "YYYYYYY.",
+    "..YyY...",
+    ".Y.Y.Y..",
+    "Y..Y..Y.",
+  ],
+  rain: [
+    "...sss..",
+    ".sssssss",
+    "ssssssss",
+    ".SSSSSS.",
+    ".e..e..e",
+    "e..e..e.",
+    ".e..e..e",
+  ],
+  snow: [
+    "...sss..",
+    ".sssssss",
+    "ssssssss",
+    ".SSSSSS.",
+    ".H..H..H",
+    "H..H..H.",
+    ".H..H..H",
+  ],
+  house: [
+    "....................BB......",
+    "....................BB......",
+    ".........tttttttttttt.......",
+    ".......tttttttttttttttt.....",
+    ".....ttdtttttttttttttdtt....",
+    "....tttttttttttttttttttt....",
+    "...ttdtttttttttttttttdttt...",
+    "..tttttttttttttttttttttttt..",
+    "..UUUUUUUUUUUUUUUUUUUUUUUU..",
+    "....iiiiiiiiiiiiiiiiiiii....",
+    "....iiFFFFiiiiiiiiFFFFii....",
+    "....iiFEEFiiiiUUiiFEEFii....",
+    "....iiFEEFiiiiUUiiFEEFii....",
+    "....iiFFFFiiiiUUiiFFFFii....",
+    "....iiiiiiiiiiUUiiiiiiii....",
+    "....iiiiiiiiiiUYiiiiiiii....",
+    "....iiiiiiiiiiUUiiiiiiii....",
+    "...UUUUUUUUUUUUUUUUUUUUUU...",
+  ],
+  tree: [
+    "......LLLL......",
+    "....LLggggLL....",
+    "...LggGGGGggL...",
+    "..gGGGGGGGGGGg..",
+    ".gGGDGGGGGGDGGg.",
+    ".GGGGGGGGGGGGGG.",
+    "gGDGGGGDDGGGGDGg",
+    ".GGGGGGGGGGGGGG.",
+    ".gGDGGGGGGGGDGg.",
+    "..GGGGDDGGGGGG..",
+    "...DGGGGGGGGD...",
+    ".....DDGGDD.....",
+    ".......BB.......",
+    ".......BB.......",
+    "......UBBU......",
+    ".....UU..UU.....",
+  ],
+  bin: [
+    "..UUUUUUUUUU....",
+    ".UuuuuuuuuuuU...",
+    ".UuUUuuuuUUuU...",
+    ".UuuuuuuuuuuU...",
+    ".UUUUUUUUUUUU...",
+    ".UuuuuuuuuuuU...",
+    ".UuUUuuuuUUuU...",
+    ".UuuuuuuuuuuU...",
+    "..UUUUUUUUUU....",
+  ],
+};
+
+/* 种子包：颜色随作物换（# 处） */
+const PACKET = [
+  "KKKKKKKKKK",
+  "K########K",
+  "K#WWWWWW#K",
+  "K#WgWWgW#K",
+  "K#WWGGWW#K",
+  "K#WWGGWW#K",
+  "K#WWWWWW#K",
+  "K########K",
+  "KKKKKKKKKK",
+];
+
+function spriteRects(rows, extra) {
+  let rects = "";
+  rows.forEach((row, y) => {
+    let x = 0;
+    while (x < row.length) {
+      const ch = row[x];
+      if (ch === "." || ch === " ") { x++; continue; }
+      let end = x + 1;
+      while (end < row.length && row[end] === ch) end++;
+      const fill = (extra && extra[ch]) || PALETTE[ch] || "#000";
+      rects += '<rect x="' + x + '" y="' + y + '" width="' + (end - x) + '" height="1" fill="' + fill + '"/>';
+      x = end;
+    }
+  });
+  return rects;
+}
+function spriteSvg(rows, cls, extra) {
+  const w = Math.max(...rows.map(r => r.length)), h = rows.length;
+  return '<svg class="' + cls + '" viewBox="0 0 ' + w + " " + h + '" shape-rendering="crispEdges" aria-hidden="true">' + spriteRects(rows, extra) + "</svg>";
+}
+const spr = (name, cls) => spriteSvg(SPRITES[name], cls || "farm-sprite");
+const packetSvg = (id, cls) => spriteSvg(PACKET, cls || "farm-sprite", { "#": CROPS[id].tint });
+
+/* ============ 农场场景（全部原创像素绘制） ============
+   一整幅 384×240 的像素农场：山崖洞口、农舍、出货箱、邮箱、水井、土路、
+   木栅栏围出的 8×6 耕地、池塘码头、鸡舍小院、松树/橡树/枫树/花树与四季换色。
+   逐像素程序化绘制成 SVG 矩形（确定性噪声，无随机闪烁），不使用任何现成游戏素材。
+   静态部分按季节缓存，每次操作只重绘土壤与作物。 */
+const SCENE_W = 384, SCENE_H = 240, TILE = 16, FIELD_X = 128, FIELD_Y = 124;
+
+const SEASON_ART = [
+  { /* 春：嫩绿草地、花树粉红 */
+    grass: "#63b148", grassD: "#4c9736", grassL: "#80cb5c", grassXL: "#a6e37e", tuft: "#3d872c",
+    patchL: "rgba(166,227,126,.35)", patchD: "rgba(62,130,44,.30)", shadow: "rgba(24,52,18,.26)",
+    path: "#d6ab6c", pathD: "#ba8a4e", pathL: "#e8c488", pathEdge: "#a3793f",
+    soil: "#8a5a33", soilD: "#6f4525", soilL: "#ab7a42", wet: "#5f3d22", wetD: "#4a2e18", wetL: "#7d5630",
+    water: "#3d9ed6", waterD: "#2a7eb6", waterL: "#74c6ec", waterXL: "#b5e6f7", sand: "#e6cc92", sandD: "#cbb06e",
+    cliff: "#8d6d54", cliffD: "#6d513c", cliffL: "#ac8a6c",
+    oak: ["#2c7431", "#3d9440", "#55b44c", "#7fd35f"], maple: ["#337a2e", "#469c38", "#5fba47", "#8fda66"],
+    pine: ["#1e5a36", "#267044", "#31854f", "#449e60"], blossom: ["#d47ba4", "#ec9fc0", "#f8c2d8", "#ffe1ec"],
+    bush: ["#2c7431", "#3f9a42", "#5cb850", "#86d868"], berry: "#f2a7c3",
+    trunk: "#6b4423", trunkD: "#4c2e15", trunkL: "#8a5c30",
+    fence: "#9c6c39", fenceD: "#6f4a22", fenceL: "#c08d4f",
+    flowers: ["#f7dc6f", "#ffffff", "#f2a7c3", "#b18ad9"],
+  },
+  { /* 夏：深绿浓荫 */
+    grass: "#4f9c3a", grassD: "#3e8430", grassL: "#67b44a", grassXL: "#8ccf66", tuft: "#32702a",
+    patchL: "rgba(140,207,102,.32)", patchD: "rgba(44,104,36,.32)", shadow: "rgba(18,46,16,.28)",
+    path: "#d9b073", pathD: "#bd8f52", pathL: "#ecc98d", pathEdge: "#a67c42",
+    soil: "#8a5a33", soilD: "#6f4525", soilL: "#ab7a42", wet: "#5f3d22", wetD: "#4a2e18", wetL: "#7d5630",
+    water: "#35a3dc", waterD: "#247fb8", waterL: "#6fc9f0", waterXL: "#bdeafb", sand: "#ead096", sandD: "#d0b672",
+    cliff: "#8d6d54", cliffD: "#6d513c", cliffL: "#ac8a6c",
+    oak: ["#256b2c", "#348a38", "#49a846", "#6cc757"], maple: ["#2b7029", "#3d8f33", "#52ad41", "#7ace5e"],
+    pine: ["#1a5231", "#22653e", "#2c7a4a", "#3d9258"], blossom: ["#2c7431", "#3f9a42", "#5cb850", "#86d868"],
+    bush: ["#256b2c", "#378f3c", "#4fae4a", "#74c95e"], berry: "#d64541",
+    trunk: "#6b4423", trunkD: "#4c2e15", trunkL: "#8a5c30",
+    fence: "#9c6c39", fenceD: "#6f4a22", fenceL: "#c08d4f",
+    flowers: ["#f7dc6f", "#f0806e", "#ffffff", "#f2c94c"],
+  },
+  { /* 秋：金黄草地、枫叶红橙 */
+    grass: "#bd8438", grassD: "#a16d2a", grassL: "#d29f4e", grassXL: "#e6bc72", tuft: "#8a5c22",
+    patchL: "rgba(230,188,114,.35)", patchD: "rgba(138,92,34,.30)", shadow: "rgba(80,48,14,.28)",
+    path: "#d3a66a", pathD: "#b5864c", pathL: "#e4c084", pathEdge: "#9c733c",
+    soil: "#845631", soilD: "#684222", soilL: "#a3743e", wet: "#593a20", wetD: "#452b16", wetL: "#76512c",
+    water: "#3a86b8", waterD: "#2b6a96", waterL: "#62a8cc", waterXL: "#a8d4ea", sand: "#e0c28a", sandD: "#c4a468",
+    cliff: "#8a6a52", cliffD: "#6a4f3a", cliffL: "#a8896a",
+    oak: ["#9a4d16", "#c46a1e", "#e08a2a", "#f2b04a"], maple: ["#7e2a1c", "#a83a22", "#cc552c", "#e87e3e"],
+    pine: ["#1e5234", "#26663f", "#307a4b", "#418c59"], blossom: ["#a86a18", "#cc8a22", "#e5a832", "#f5c65a"],
+    bush: ["#8a4d16", "#b06a1e", "#cc8a2c", "#e5ae4e"], berry: "#b52a35",
+    trunk: "#65401f", trunkD: "#472b13", trunkL: "#84562b",
+    fence: "#96662f", fenceD: "#68451e", fenceL: "#b9884a",
+    flowers: ["#e88b2e", "#f2c94c", "#d64541", "#e6bc72"],
+  },
+  { /* 冬：雪原、裸枝、冻塘 */
+    snow: true,
+    grass: "#e9f1f7", grassD: "#d2e0ec", grassL: "#f7fbfe", grassXL: "#ffffff", tuft: "#b9cddd",
+    patchL: "rgba(255,255,255,.6)", patchD: "rgba(178,200,222,.35)", shadow: "rgba(96,128,168,.28)",
+    path: "#d8c4a2", pathD: "#bfa67e", pathL: "#eadbbd", pathEdge: "#a98f68",
+    soil: "#7a4f2e", soilD: "#5f3c20", soilL: "#96683a", wet: "#51351d", wetD: "#3d2813", wetL: "#6b4a28",
+    water: "#a8d4ea", waterD: "#8abfdd", waterL: "#cdeaf7", waterXL: "#eef9fd", sand: "#e3e9ee", sandD: "#c9d4de",
+    cliff: "#7d7268", cliffD: "#5f564e", cliffL: "#9a8f82",
+    oak: null, maple: null, blossom: null,
+    pine: ["#1e4d36", "#265e42", "#2f7250", "#3d8a5e"],
+    bush: ["#5a6a72", "#74868e", "#94a8b2", "#c2d4de"], berry: "#b52a35",
+    trunk: "#5a4230", trunkD: "#40301f", trunkL: "#77604a",
+    fence: "#8a6a44", fenceD: "#61482a", fenceL: "#ab8a5c",
+    flowers: [],
+  },
+];
+
+/* 确定性噪声：同一季节每次渲染像素完全一致。 */
+function nz(x, y, s = 0) {
+  let n = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul((s | 0) + 1, 974634213);
+  n = Math.imul(n ^ (n >>> 13), 1274126177);
+  return ((n ^ (n >>> 16)) >>> 0) / 4294967296;
+}
+const R = (x, y, w, h, c) =>
+  '<rect x="' + Math.round(x) + '" y="' + Math.round(y) + '" width="' + w + '" height="' + h + '" fill="' + c + '"/>';
+function pxRuns(y, x1, x2, fn) {
+  let out = "", x = x1;
+  while (x < x2) {
+    const c = fn(x, y);
+    let end = x + 1;
+    while (end < x2 && fn(end, y) === c) end++;
+    if (c) out += R(x, y, end - x, 1, c);
+    x = end;
+  }
+  return out;
+}
+function ellipsePx(cx, cy, rx, ry, fn) {
+  let out = "";
+  for (let y = Math.floor(cy - ry); y < cy + ry; y++) {
+    const ny = (y + .5 - cy) / ry;
+    if (Math.abs(ny) >= 1) continue;
+    const half = rx * Math.sqrt(1 - ny * ny);
+    out += pxRuns(y, Math.round(cx - half), Math.round(cx + half), x => fn(x, y, (x + .5 - cx) / rx, ny));
+  }
+  return out;
+}
+const shadowPx = (art, cx, cy, rx, ry = 4) => ellipsePx(cx, cy, rx, ry, () => art.shadow);
+function linePx(x1, y1, x2, y2, w, c) {
+  const steps = Math.max(Math.abs(x2 - x1), Math.abs(y2 - y1), 1);
+  let out = "";
+  for (let i = 0; i <= steps; i++) out += R(x1 + (x2 - x1) * i / steps - w / 2, y1 + (y2 - y1) * i / steps - w / 2, w, w, c);
+  return out;
+}
+const usePx = (id, x, y, s = 1) =>
+  '<use href="#' + id + '" transform="translate(' + x + " " + y + ")" + (s !== 1 ? " scale(" + s + ")" : "") + '"/>';
+
+/* 树冠：一团带不规则边缘、左上受光、底部压暗的像素叶簇。 */
+function canopy(cx, cy, rx, ry, colors, seed, art) {
+  return ellipsePx(cx, cy, rx, ry, (x, y, nx, ny) => {
+    const r = Math.hypot(nx, ny);
+    if (r > .86 + nz(x >> 1, y >> 1, seed + 31) * .18) return null;
+    if (art.snow && ny < -.3 && nz(x >> 1, y >> 1, seed + 7) > .32) return "#f2f8fc";
+    const v = .52 - ny * .5 - nx * .22 + (nz(x >> 1, y >> 1, seed) - .5) * .9 + (nz(x, y, seed + 3) - .5) * .25;
+    let i = v < .3 ? 0 : v < .56 ? 1 : v < .84 ? 2 : 3;
+    if (ny > .6 || r > .9) i = Math.min(i, 1);
+    return colors[i];
+  });
+}
+function trunkPx(art, h = 16, w = 7) {
+  let out = "";
+  for (let y = -h; y < 0; y++) {
+    const half = (w / 2) * (.7 + .5 * (y + h) / h);
+    out += pxRuns(y, Math.round(-half), Math.round(half), x =>
+      x < -half + 2 ? art.trunkL : x > half - 3 ? art.trunkD : nz(x, y, 5) > .78 ? art.trunkD : art.trunk);
+  }
+  return out + R(-w / 2 - 3, -2, 4, 2, art.trunkD) + R(w / 2 - 1, -2, 4, 2, art.trunkD);
+}
+function pinePx(art) {
+  let out = shadowPx(art, 3, 1, 20, 4) + trunkPx(art, 11, 6);
+  [[-58, 8], [-48, 13], [-37, 17], [-25, 21]].forEach(([top, half], ti) => {
+    for (let y = top; y < top + 16; y++) {
+      const t = (y - top) / 15, hw = 2 + (half - 2) * Math.pow(t, .8);
+      out += pxRuns(y, Math.round(-hw), Math.round(hw), x => {
+        if (Math.abs(x) > hw - 1.5 && nz(x, y, ti + 2) > .55) return null;
+        if (art.snow && t < .32 && nz(x >> 1, y, ti + 8) > .28) return "#eef6fb";
+        const v = .56 - x / Math.max(hw, 1) * .28 - t * .35 + (nz(x >> 1, y >> 1, ti * 7 + 1) - .5) * .85;
+        let i = v < .3 ? 0 : v < .56 ? 1 : v < .84 ? 2 : 3;
+        if (t > .84) i = 0;
+        return art.pine[i];
+      });
+    }
+  });
+  return out;
+}
+function leafyPx(art, colors, seed, tall = 0) {
+  let out = shadowPx(art, 3, 1, 21, 4);
+  if (!colors) { /* 冬季裸枝 */
+    out += trunkPx(art, 22, 7);
+    const limbs = [[0, -20, -15, -36], [0, -22, 14, -38], [0, -22, -4, -46], [0, -20, 7, -44],
+      [-15, -36, -22, -44], [-15, -36, -10, -48], [14, -38, 22, -46], [14, -38, 10, -50],
+      [-4, -46, -12, -54], [7, -44, 4, -56], [0, -18, -19, -26], [0, -18, 19, -28]];
+    limbs.forEach(([a, b, c, d], i) => { out += linePx(a, b, c, d, i < 4 ? 3 : 2, i % 2 ? art.trunk : art.trunkD); });
+    for (let i = 0; i < 16; i++) out += R(-20 + nz(i, 1, seed) * 40, -54 + nz(i, 2, seed) * 26, 3, 1, "#f4f9fd");
+    return out;
+  }
+  out += linePx(0, -13, -11, -25, 3, art.trunkD) + linePx(0, -13, 11, -26, 3, art.trunkD)
+    + linePx(0, -14, 1, -30, 3, art.trunk) + trunkPx(art, 16, 7);
+  out += canopy(-15, -27 - tall, 12, 10, colors, seed + 1, art)
+    + canopy(15, -28 - tall, 12, 11, colors, seed + 2, art)
+    + canopy(0, -35 - tall, 19, 16, colors, seed + 3, art)
+    + canopy(-5, -47 - tall, 13, 10, colors, seed + 4, art)
+    + canopy(9, -45 - tall, 11, 9, colors, seed + 5, art);
+  return out;
+}
+function bushPx(art) {
+  let out = shadowPx(art, 2, 1, 13, 3) + canopy(0, -8, 13, 8, art.bush, 61, art)
+    + canopy(-6, -12, 8, 6, art.bush, 62, art) + canopy(7, -12, 8, 6, art.bush, 63, art);
+  for (let i = 0; i < 9; i++) out += R(-11 + nz(i, 1, 64) * 22, -16 + nz(i, 2, 64) * 12, 2, 2, art.berry);
+  return out;
+}
+
+/* 地面纹理图案：草叶、土路碎石、水纹。 */
+function patternDefs(art) {
+  let grass = R(0, 0, 32, 32, art.grass);
+  for (let i = 0; i < 7; i++)
+    grass += ellipsePx(nz(i, 1, 11) * 32, nz(i, 2, 11) * 32, 4 + nz(i, 3, 11) * 5, 2 + nz(i, 4, 11) * 2,
+      () => i % 2 ? art.patchL : art.patchD);
+  for (let i = 0; i < 140; i++) {
+    const x = Math.floor(nz(i, 5, 13) * 32), y = Math.floor(nz(i, 6, 13) * 32);
+    grass += R(x, y, 1, nz(i, 8, 13) > .45 ? 2 : 1,
+      [art.grassD, art.grassL, art.tuft, art.grassXL][Math.floor(nz(i, 7, 13) * 4)]);
+  }
+  let path = R(0, 0, 16, 16, art.path);
+  for (let i = 0; i < 46; i++) {
+    const x = Math.floor(nz(i, 1, 17) * 16), y = Math.floor(nz(i, 2, 17) * 16), v = nz(i, 3, 17);
+    path += v > .86 ? R(x, y, 2, 2, art.pathD) + R(x, y, 2, 1, art.pathL)
+      : R(x, y, v > .5 ? 2 : 1, 1, v > .62 ? art.pathD : art.pathL);
+  }
+  return '<pattern id="f-grass" width="32" height="32" patternUnits="userSpaceOnUse">' + grass + "</pattern>"
+    + '<pattern id="f-path" width="16" height="16" patternUnits="userSpaceOnUse">' + path + "</pattern>";
+}
+function decorDefs(art) {
+  let tuft = "";
+  for (let i = -5; i <= 5; i++) {
+    const h = 3 + Math.round(nz(i, 1, 71) * 6 - Math.abs(i) * .5);
+    tuft += linePx(i, 0, i * 1.7, -h, 1, i % 2 ? art.tuft : art.grassD);
+  }
+  const stone = shadowPx(art, 1, 0, 7, 2) + ellipsePx(0, -4, 7, 5, (x, y, nx, ny) =>
+    ny < -.35 && nx < .2 ? "#c7d0d8" : ny > .45 ? "#5d6a76" : nz(x, y, 73) > .7 ? "#7c8a96" : "#8d99a6");
+  let stump = shadowPx(art, 2, 0, 9, 2) + trunkPx(art, 7, 11)
+    + ellipsePx(0, -7, 7, 3, (x, y, nx, ny) => Math.hypot(nx, ny) > .72 ? art.trunkL : Math.hypot(nx, ny) > .4 ? "#d9b57e" : "#c49a5e");
+  if (art.snow) stump += ellipsePx(0, -8, 7, 3, () => "#f4f9fd");
+  let defs = '<g id="f-pine">' + pinePx(art) + '</g><g id="f-oak">' + leafyPx(art, art.oak, 100) + "</g>"
+    + '<g id="f-maple">' + leafyPx(art, art.maple, 200, 4) + '</g><g id="f-blossom">' + leafyPx(art, art.blossom, 300) + "</g>"
+    + '<g id="f-bush">' + bushPx(art) + '</g><g id="f-tuft">' + tuft + '</g><g id="f-stone">' + stone
+    + '</g><g id="f-stump">' + stump + "</g>";
+  art.flowers.forEach((c, i) => {
+    let f = "";
+    [[-4, -3], [3, -5], [0, 0], [-7, 1], [7, -1]].forEach(([x, y], j) => {
+      f += R(x, y - 2, 1, 4, art.tuft) + R(x - 1, y - 5, 3, 3, j % 2 ? c : art.flowers[(i + 1) % art.flowers.length])
+        + R(x, y - 4, 1, 1, "#f2c94c");
+    });
+    defs += '<g id="f-flower' + i + '">' + f + "</g>";
+  });
+  return defs;
+}
+const SCENE_SPRITES = ["seedStage", "sprout", "young", "bigPlant", "dead", "weed", "stone", "wood", ...cropIds];
+
+/* 山崖与洞口（顶部中央）。 */
+function cliffPx(art) {
+  const height = x => 36 - Math.pow(Math.abs(x - 221) / 40, 2) * 15 + (nz(x >> 2, 3, 21) - .5) * 6;
+  let out = "";
+  for (let y = 0; y < 42; y++)
+    out += pxRuns(y, 182, 262, x => {
+      if (y > height(x)) return null;
+      if (art.snow && y < 4 + nz(x >> 2, 0, 22) * 4) return "#f2f8fc";
+      if (nz(x, 0, 23) > .94 && y > 5) return art.cliffD;
+      const band = [art.cliff, art.cliffL, art.cliff, art.cliffD][Math.floor(y / 6) % 4];
+      const v = nz(x >> 1, y >> 1, 24);
+      return v > .82 ? art.cliffL : v < .16 ? art.cliffD : band;
+    });
+  /* 洞口：石拱 + 黑暗内腔 */
+  out += ellipsePx(221, 22, 17, 15, (x, y) => y < 10 ? art.cliffL : "#574233")
+    + R(204, 22, 34, 16, "#574233")
+    + ellipsePx(221, 23, 13, 12, () => "#241a12") + R(208, 23, 26, 15, "#241a12")
+    + ellipsePx(221, 26, 9, 9, () => "#140e08") + R(212, 26, 18, 12, "#140e08");
+  for (let i = 0; i < 12; i++) {
+    const x = 188 + nz(i, 1, 25) * 68;
+    out += usePx("f-tuft", Math.round(x), Math.round(height(x) + 3), .9);
+  }
+  return out + usePx("f-stone", 196, 42, 1.1) + usePx("f-stone", 250, 40, .8);
+}
+
+/* 池塘：沙岸、水深、波光、荷叶芦苇与小码头；冬季结冰。 */
+function pondPx(art) {
+  const cx = 54, cy = 197;
+  let out = ellipsePx(cx, cy, 51, 36, (x, y) => nz(x >> 1, y >> 1, 81) > .72 ? art.sandD : art.sand)
+    + ellipsePx(cx, cy, 46, 31, (x, y, nx, ny) => {
+      const r = Math.hypot(nx, ny);
+      if (art.snow) return nz(x >> 2, y >> 1, 82) > .8 ? art.waterXL : r > .8 ? art.waterL : nz(x, y, 83) > .9 ? art.waterD : art.water;
+      if (y % 4 === 0 && nz(x >> 3, y, 84) > .58) return art.waterL;
+      if (y % 4 === 2 && nz(x >> 3, y, 85) > .72) return art.waterD;
+      return r > .86 ? art.waterL : r < .45 ? art.waterD : art.water;
+    });
+  if (art.snow) {
+    out += linePx(24, 188, 52, 198, 1, art.waterXL) + linePx(52, 198, 78, 192, 1, art.waterXL)
+      + linePx(40, 212, 70, 206, 1, art.waterXL) + linePx(30, 202, 44, 216, 1, art.waterD);
+  } else {
+    let spark = "";
+    for (let i = 0; i < 26; i++) spark += R(16 + nz(i, 1, 86) * 76, 176 + nz(i, 2, 86) * 40, 3, 1, art.waterXL);
+    out += '<g class="farm-sparkles">' + spark + "</g>";
+    [[34, 190], [66, 208], [48, 180]].forEach(([x, y], i) => {
+      out += ellipsePx(x, y, 7, 4, (px, py, nx, ny) => nx > .55 && ny < 0 ? null : ny < -.2 ? "#57b84a" : "#2f7a3d");
+      if (i < 2) out += R(x - 1, y - 5, 4, 4, "#f2a7c3") + R(x, y - 4, 2, 2, "#f7dc6f");
+    });
+  }
+  /* 芦苇与岸石 */
+  [[12, 182], [20, 176], [92, 180], [16, 216], [88, 218]].forEach(([x, y], i) => {
+    for (let j = -2; j <= 2; j++) {
+      const h = 10 + nz(i * 5 + j, 1, 87) * 7;
+      out += linePx(x + j * 2, y, x + j * 3, y - h, 1, art.snow ? "#a98f68" : "#3d872c");
+      if (j % 2 === 0) out += R(x + j * 3 - 1, y - h - 3, 2, 5, "#6b4423");
+    }
+  });
+  out += usePx("f-stone", 8, 200, 1.2) + usePx("f-stone", 100, 222, .9);
+  /* 小码头 */
+  const dx = 82, dy = 192;
+  out += shadowPx(art, dx + 14, dy + 10, 16, 3);
+  for (let i = 0; i < 6; i++)
+    out += R(dx + i * 5, dy, 4, 9, i % 2 ? "#9c6c39" : "#ab7a42") + R(dx + i * 5, dy, 4, 1, "#c08d4f");
+  out += R(dx + 1, dy + 8, 3, 6, "#6f4a22") + R(dx + 25, dy + 8, 3, 6, "#6f4a22")
+    + R(dx + 24, dy - 8, 3, 10, "#6f4a22") + R(dx + 23, dy - 10, 5, 3, "#8a5c30");
+  return out;
+}
+
+/* 土路：填充 + 不规则深色路缘（路口不画缘）。 */
+function pathsPx(art) {
+  const shapes = [[38, 100, 346, 16], [50, 84, 24, 32], [184, 110, 17, 20], [88, 110, 15, 72], [318, 110, 15, 24]];
+  const inside = (x, y) => shapes.some(([a, b, w, h]) => x >= a && x < a + w && y >= b && y < b + h);
+  let out = shapes.map(([x, y, w, h]) =>
+    '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="url(#f-path)"/>').join("");
+  shapes.forEach(([x, y, w, h]) => {
+    for (let i = x; i < x + w; i += 2) {
+      if (!inside(i, y - 2) && nz(i, y, 91) > .25) out += R(i, y - 1, 2, 2, art.pathEdge);
+      if (!inside(i, y + h + 1) && nz(i, y + h, 91) > .25) out += R(i, y + h - 1, 2, 2, art.pathEdge);
+    }
+    for (let j = y; j < y + h; j += 2) {
+      if (!inside(x - 2, j) && nz(x, j, 92) > .25) out += R(x - 1, j, 2, 2, art.pathEdge);
+      if (!inside(x + w + 1, j) && nz(x + w, j, 92) > .25) out += R(x + w - 1, j, 2, 2, art.pathEdge);
+    }
+  });
+  return out;
+}
+
+/* 木栅栏：横梁 + 立柱，冬季柱顶积雪。 */
+function fencePost(art, x, y) {
+  return R(x, y - 15, 5, 15, art.fence) + R(x, y - 15, 1, 15, art.fenceL) + R(x + 4, y - 15, 1, 15, art.fenceD)
+    + R(x - 1, y - 17, 7, 3, art.fenceD) + R(x - 1, y - 17, 7, 1, art.snow ? "#f4f9fd" : art.fenceL);
+}
+function fenceH(art, x1, x2, y, gaps = []) {
+  let segs = [[x1, x2]];
+  gaps.forEach(([a, b]) => { segs = segs.flatMap(([s, e]) => [[s, Math.min(e, a)], [Math.max(s, b), e]]).filter(([s, e]) => e > s); });
+  let out = "";
+  segs.forEach(([s, e]) => {
+    [y - 13, y - 7].forEach(ry => {
+      out += R(s, ry, e - s, 3, art.fence) + R(s, ry, e - s, 1, art.fenceL) + R(s, ry + 2, e - s, 1, art.fenceD);
+      for (let x = s + 3; x < e; x += 7) if (nz(x, ry, 93) > .5) out += R(x, ry + 1, 3, 1, art.fenceD);
+    });
+    for (let x = s; x <= e - 5; x += 16) out += fencePost(art, x, y);
+    out += fencePost(art, e - 5, y);
+  });
+  return out;
+}
+function fenceV(art, x, y1, y2) {
+  let out = R(x + 1, y1 - 12, 3, y2 - y1 + 6, art.fence) + R(x + 1, y1 - 12, 1, y2 - y1 + 6, art.fenceL)
+    + R(x + 3, y1 - 12, 1, y2 - y1 + 6, art.fenceD);
+  for (let y = y1; y <= y2; y += 16) out += fencePost(art, x, y);
+  return out + fencePost(art, x, y2);
+}
+
+/* 农舍：瓦屋顶、烟囱、老虎窗、门廊、窗花与灯笼（本地坐标，约 112×98）。 */
+function shingle(art, x, y) {
+  const row = Math.floor((y - 12) / 4);
+  if (art.snow && nz(x >> 2, y >> 1, 43) > .22) return nz(x, y, 44) > .5 ? "#f4f9fd" : "#e2edf6";
+  if ((y - 12) % 4 === 3) return "#6e3018";
+  if ((x + (row % 2) * 3) % 6 === 0) return "#843c1e";
+  return ["#a44a26", "#b5562c", "#c26134", "#9a4020"][Math.floor(nz(x >> 1, row, 41) * 4)];
+}
+function windowPx(art, x, y, w, h) {
+  let out = R(x - 2, y - 2, w + 4, h + 4, "#4e2f15") + R(x, y, w, h, "#6fa8c8")
+    + R(x, y, w, Math.round(h * .45), "#bfe3f2") + R(x, y, 3, h, "#f7ead2") + R(x + w - 3, y, 3, h, "#f7ead2")
+    + R(x + w / 2 - 1, y, 2, h, "#4e2f15") + R(x, y + h / 2 - 1, w, 2, "#4e2f15")
+    + linePx(x + 3, y + h - 3, x + w * .55, y + 3, 2, "rgba(255,255,255,.75)")
+    + R(x - 3, y + h + 2, w + 6, 3, "#6f4a22");
+  if (!art.snow) {
+    out += R(x - 1, y + h + 5, w + 2, 4, "#7c4f24");
+    for (let i = 0; i < 6; i++) out += R(x + 1 + i * (w / 6), y + h + 1 + nz(i, x, 45) * 3, 3, 3,
+      art.flowers[i % art.flowers.length] || "#f2a7c3");
+  }
+  return out;
+}
+function housePx(art) {
+  const wood = "#6f4a22", woodD = "#4e2f15", wall = "#f2dfba", wallD = "#dfc69a";
+  let out = shadowPx(art, 60, 94, 58, 6);
+  /* 烟囱 */
+  out += R(84, 6, 12, 26, "#9a5a48");
+  for (let y = 9; y < 32; y += 4) out += R(84, y, 12, 1, "#7c4436") + R(84 + (y % 8 ? 4 : 8), y - 3, 1, 3, "#7c4436");
+  out += R(82, 3, 16, 4, "#6d513c") + R(86, 4, 8, 2, "#2c2018") + (art.snow ? R(82, 1, 16, 3, "#f4f9fd") : "");
+  /* 屋顶 */
+  for (let y = 12; y < 45; y++) {
+    const half = 36 + 17 * (y - 12) / 32;
+    out += pxRuns(y, Math.round(56 - half), Math.round(56 + half), x => shingle(art, x, y));
+  }
+  out += R(19, 9, 74, 4, "#6e3018") + R(19, 9, 74, 1, art.snow ? "#f4f9fd" : "#c26134")
+    + R(1, 44, 110, 4, woodD) + R(1, 44, 110, 1, wood);
+  /* 老虎窗 */
+  out += R(47, 29, 18, 16, wall) + R(47, 29, 2, 16, wood) + R(63, 29, 2, 16, wood);
+  for (let y = 18; y < 30; y++) {
+    const half = 2 + 11 * (y - 18) / 11;
+    out += pxRuns(y, Math.round(56 - half), Math.round(56 + half), x => shingle(art, x, y + 8));
+  }
+  out += windowPx(art, 51, 32, 10, 10);
+  /* 墙体与木构架 */
+  out += R(14, 48, 84, 38, wall);
+  for (let x = 21; x < 98; x += 7) out += R(x, 48, 1, 38, wallD);
+  out += R(14, 48, 84, 4, "rgba(120,80,40,.35)") + R(14, 48, 5, 38, wood) + R(93, 48, 5, 38, wood)
+    + R(14, 48, 84, 3, wood) + R(14, 82, 84, 3, wood)
+    + linePx(19, 51, 30, 62, 3, wood) + linePx(93, 51, 82, 62, 3, wood);
+  /* 石基 */
+  out += R(12, 85, 88, 7, "#8d99a6");
+  for (let x = 14; x < 98; x += 9) out += R(x, 85, 1, 7, "#5d6a76") + R(x + 2, 86, 5, 2, "#c7d0d8");
+  out += windowPx(art, 24, 57, 14, 16) + windowPx(art, 78, 57, 14, 16);
+  /* 门廊 */
+  out += R(38, 52, 40, 3, woodD);
+  for (let y = 47; y < 53; y++) out += pxRuns(y, 40 - (y - 47), 76 + (y - 47), x => shingle(art, x, y + 20));
+  out += R(50, 59, 16, 29, "#2f6f6a") + R(50, 59, 16, 2, "#24544f") + R(57, 59, 2, 29, "#24544f")
+    + R(53, 62, 10, 9, "#bfe3f2") + R(57, 62, 2, 9, "#24544f") + R(53, 65, 10, 2, "#24544f")
+    + R(53, 75, 4, 9, "#2a625d") + R(60, 75, 4, 9, "#2a625d") + R(63, 73, 2, 2, "#f2c94c")
+    + R(48, 57, 20, 3, woodD) + R(40, 55, 4, 33, wood) + R(72, 55, 4, 33, wood)
+    + R(40, 55, 1, 33, "#96662f") + R(72, 55, 1, 33, "#96662f");
+  /* 灯笼、甲板与台阶 */
+  out += R(68, 58, 1, 4, woodD) + R(66, 62, 5, 7, "#3a2a1a") + R(67, 63, 3, 5, "#f7dc6f")
+    + R(36, 88, 44, 4, "#9c6c39");
+  for (let x = 40; x < 80; x += 6) out += R(x, 88, 1, 4, "#6f4a22");
+  out += R(48, 92, 20, 3, "#ab7a42") + R(50, 95, 16, 3, "#9c6c39");
+  /* 花坛、木桶与柴堆 */
+  [[16, 44], [72, 98]].forEach(([a, b]) => {
+    out += R(a, 93, b - a, 5, art.soilD);
+    if (!art.snow) for (let x = a + 2; x < b - 2; x += 4)
+      out += R(x, 89 + nz(x, 1, 46) * 3, 2, 5, "#2f7a3d")
+        + R(x - 1, 87 + nz(x, 2, 46) * 3, 4, 4, art.flowers[Math.floor(nz(x, 3, 46) * art.flowers.length)]);
+  });
+  out += R(101, 76, 10, 14, "#8a5c30") + R(101, 79, 10, 2, "#5d6a76") + R(101, 86, 10, 2, "#5d6a76")
+    + ellipsePx(106, 76, 5, 2, () => "#a9713d");
+  for (let i = 0; i < 4; i++) out += R(0, 84 - i * 4, 13, 4, i % 2 ? "#7c4f24" : "#8a5c30")
+    + ellipsePx(12, 86 - i * 4, 2, 2, () => "#d9b57e");
+  return out;
+}
+function smokePx(x, y) {
+  let out = "";
+  [[0, 0, 4], [5, -6, 5], [12, -12, 6]].forEach(([a, b, r], i) => {
+    out += '<g class="farm-smoke farm-smoke-' + i + '">'
+      + ellipsePx(x + a, y + b, r, r * .72, () => "rgba(240,244,248,.82)") + "</g>";
+  });
+  return out;
+}
+
+/* 出货箱、邮箱、水井、稻草人、路牌、干草与鸡。 */
+function binPx(art) {
+  let out = shadowPx(art, 16, 30, 17, 3) + R(2, 8, 28, 22, "#9c6c39");
+  for (let y = 13; y < 30; y += 5) out += R(2, y, 28, 1, "#6f4a22");
+  out += R(2, 8, 4, 22, "#7c4f24") + R(26, 8, 4, 22, "#7c4f24") + R(14, 8, 4, 22, "#7c4f24")
+    + R(0, 4, 32, 5, "#6f4a22") + R(2, 5, 28, 3, "#3a2612");
+  [[7, "#e88b2e"], [13, "#7ec850"], [19, "#d64541"], [24, "#f2c94c"]].forEach(([x, c]) => {
+    out += R(x, 1, 5, 5, c) + R(x + 2, 0, 1, 2, "#2f7a3d");
+  });
+  return out + R(12, 16, 8, 6, "#5d6a76") + R(14, 18, 4, 2, "#c7d0d8");
+}
+function mailboxPx(art) {
+  return shadowPx(art, 8, 26, 9, 2) + R(6, 12, 3, 15, "#6f4a22") + R(2, 24, 12, 3, "#6f4a22")
+    + R(0, 4, 17, 9, "#4a6a8a") + ellipsePx(8, 4, 9, 4, (x, y, nx, ny) => ny < 0 ? "#5f82a6" : null)
+    + R(0, 4, 3, 9, "#38536e") + R(14, 5, 2, 7, "#c7d0d8")
+    + R(16, 0, 2, 10, "#5d6a76") + R(18, 0, 6, 4, "#d64541")
+    + (art.snow ? R(0, 0, 17, 3, "#f4f9fd") : "");
+}
+function wellPx(art) {
+  let out = shadowPx(art, 16, 38, 17, 3) + R(3, 24, 26, 14, "#8d99a6");
+  for (let y = 28; y < 38; y += 5) out += R(3, y, 26, 1, "#5d6a76");
+  for (let x = 8; x < 29; x += 7) out += R(x, 24, 1, 14, "#5d6a76") + R(x + 2, 25, 4, 2, "#c7d0d8");
+  out += ellipsePx(16, 24, 13, 4, () => "#5d6a76") + ellipsePx(16, 24, 10, 3, () => art.snow ? "#a8d4ea" : "#1d3a4a")
+    + R(4, 6, 3, 20, "#6f4a22") + R(25, 6, 3, 20, "#6f4a22") + R(4, 9, 24, 3, "#7c4f24")
+    + R(15, 12, 1, 7, "#3a2a1a") + R(12, 19, 8, 6, "#7c4f24") + R(12, 19, 8, 2, "#5d6a76");
+  for (let y = 0; y < 8; y++) {
+    const half = 4 + y * 1.8;
+    out += pxRuns(y, Math.round(16 - half), Math.round(16 + half), x => shingle(art, x, y + 14));
+  }
+  return out;
+}
+function scarecrowPx(art) {
+  return shadowPx(art, 2, 0, 10, 2) + R(-1, -34, 3, 34, "#6f4a22") + R(-13, -28, 27, 3, "#7c4f24")
+    + R(-8, -30, 17, 15, "#4a6a8a") + R(-8, -30, 17, 3, "#38536e") + R(-1, -30, 2, 15, "#38536e")
+    + R(-14, -29, 7, 6, "#4a6a8a") + R(8, -29, 7, 6, "#4a6a8a")
+    + R(-16, -26, 4, 5, "#e3b959") + R(13, -26, 4, 5, "#e3b959") + R(-6, -16, 13, 4, "#e3b959")
+    + R(-6, -40, 13, 10, "#e8cfa0") + R(-3, -36, 2, 2, "#3a2a1a") + R(3, -36, 2, 2, "#3a2a1a")
+    + R(-2, -32, 6, 1, "#3a2a1a") + ellipsePx(0, -41, 11, 3, () => "#d9a83e")
+    + R(-6, -48, 13, 8, "#e3b959") + R(-6, -42, 13, 2, "#b52a35")
+    + (art.snow ? R(-7, -50, 15, 3, "#f4f9fd") : "");
+}
+function signPx(art) {
+  return shadowPx(art, 20, 28, 18, 2) + R(18, 12, 4, 17, "#6f4a22")
+    + R(0, 0, 40, 15, "#7c4f24") + R(2, 2, 36, 11, "#96662f")
+    + R(2, 6, 36, 1, "#7c4f24") + (art.snow ? R(0, -2, 40, 3, "#f4f9fd") : "")
+    + '<text x="20" y="11" text-anchor="middle" font-size="8" font-weight="800" fill="#f9e3b0" '
+    + 'style="font-family:\'PingFang SC\',\'Microsoft YaHei\',sans-serif;letter-spacing:1px">甜筒农场</text>';
+}
+function hayPx(art) {
+  let out = shadowPx(art, 2, 1, 13, 3)
+    + ellipsePx(0, -8, 13, 9, (x, y, nx, ny) =>
+      nz(x, y, 95) > .72 ? "#c9932e" : ny < -.3 ? "#f0c95e" : ny > .5 ? "#d9a83e" : "#e5b84a");
+  [-7, 0, 7].forEach(x => { out += linePx(x, -16, x + 2, 0, 1, "#b97f24"); });
+  return out + (art.snow ? ellipsePx(0, -15, 11, 4, () => "#f4f9fd") : "");
+}
+function chickenPx(art, flip) {
+  const s = flip ? -1 : 1;
+  return shadowPx(art, 1, 0, 7, 2)
+    + ellipsePx(0, -5, 7, 5, (x, y, nx, ny) => ny > .5 ? "#d8d2c4" : "#fffdf4")
+    + R(-s * 8 - 2, -13, 4, 7, "#e8e2d2") + R(s * 5 - 2, -13, 5, 6, "#fffdf4")
+    + R(s * 5 - 2, -16, 5, 3, "#d64541") + R(s * 9 - 1, -11, 3, 2, "#f2a03c")
+    + R(s * 6, -11, 1, 2, "#241a12") + R(-3, -1, 1, 2, "#f2a03c") + R(2, -1, 1, 2, "#f2a03c");
+}
+/* 鸡舍小院：红舍、坡道、围栏与鸡。 */
+function coopPx(art) {
+  let out = fenceH(art, 294, 380, 132, [[316, 335]]);
+  const x = 312, y = 112;
+  out += shadowPx(art, x + 32, y + 62, 34, 5)
+    + R(x + 6, y + 24, 52, 36, "#a83a2c");
+  for (let i = x + 12; i < x + 58; i += 6) out += R(i, y + 24, 1, 36, "#8c2f22");
+  out += R(x + 6, y + 24, 52, 4, "rgba(80,30,18,.4)") + R(x + 6, y + 24, 4, 36, "#f7ead2")
+    + R(x + 54, y + 24, 4, 36, "#f7ead2") + R(x + 4, y + 58, 56, 5, "#6d513c");
+  for (let r = 0; r < 22; r++) {
+    const half = 18 + r * .85;
+    out += pxRuns(y + 2 + r, Math.round(x + 32 - half), Math.round(x + 32 + half), px =>
+      art.snow && nz(px >> 2, r >> 1, 47) > .25 ? "#f2f8fc"
+        : r % 4 === 3 ? "#4a3a30" : ["#6d5a4a", "#7c6855", "#5d4c3e"][Math.floor(nz(px >> 1, r, 48) * 3)]);
+  }
+  out += R(x + 13, y, 38, 4, "#4a3a30") + R(x + 2, y + 23, 60, 3, "#f7ead2")
+    + ellipsePx(x + 32, y + 16, 7, 7, () => "#f7ead2") + ellipsePx(x + 32, y + 16, 5, 5, () => "#38536e")
+    + R(x + 31, y + 11, 2, 10, "#f7ead2") + R(x + 27, y + 15, 10, 2, "#f7ead2")
+    + R(x + 12, y + 34, 16, 20, "#5a2418") + R(x + 14, y + 36, 12, 18, "#2c1810")
+    + windowPx(art, x + 40, y + 34, 12, 12);
+  for (let i = 0; i < 5; i++) out += R(x + 13 - i, y + 54 + i * 3, 14 + i * 2, 3, i % 2 ? "#9c6c39" : "#ab7a42");
+  out += fenceV(art, 294, 132, 206) + fenceV(art, 375, 132, 206);
+  if (!art.snow) out += '<g transform="translate(322 196)">' + chickenPx(art, false) + "</g>"
+    + '<g transform="translate(352 202)">' + chickenPx(art, true) + "</g>"
+    + '<g transform="translate(366 188) scale(.82)">' + chickenPx(art, false) + "</g>";
+  return out + fenceH(art, 294, 380, 208);
+}
+
+/* 地面散布：草丛、花、石头（避开建筑、路、塘与耕地）。 */
+function scatterPx(art) {
+  const zones = [[110, 102, 274, 236], [0, 0, 124, 108], [34, 94, 384, 122], [82, 108, 110, 188],
+    [178, 104, 208, 132], [288, 104, 384, 214], [176, 0, 266, 48], [120, 62, 184, 108], [248, 52, 296, 108]];
+  const blocked = (x, y) => zones.some(([a, b, c, d]) => x > a && x < c && y > b && y < d)
+    || Math.pow((x - 54) / 56, 2) + Math.pow((y - 197) / 42, 2) < 1;
+  let out = "";
+  for (let i = 0; i < 300; i++) {
+    const x = Math.round(4 + nz(i, 1, 51) * 376), y = Math.round(16 + nz(i, 2, 51) * 220);
+    if (blocked(x, y)) continue;
+    const v = nz(i, 3, 51);
+    if (art.snow) out += v > .82 ? usePx("f-stone", x, y, .7) : v > .6 ? usePx("f-tuft", x, y, .8)
+      : ellipsePx(x, y, 6 + nz(i, 4, 51) * 6, 2.5, () => "rgba(255,255,255,.85)");
+    else out += v > .93 ? usePx("f-stone", x, y, .75)
+      : v > .68 ? usePx("f-flower" + Math.floor(nz(i, 4, 51) * art.flowers.length), x, y, .9 + nz(i, 5, 51) * .3)
+      : usePx("f-tuft", x, y, .85 + nz(i, 5, 51) * .5);
+  }
+  return out;
+}
+
+/* 静态场景（按季节缓存）：地面、后栅栏、前栅栏、建筑与树木。 */
+const sceneCache = new Map();
+function staticScene(season) {
+  if (sceneCache.has(season)) return sceneCache.get(season);
+  const art = SEASON_ART[season];
+  let ground = '<rect width="' + SCENE_W + '" height="' + SCENE_H + '" fill="url(#f-grass)"/>';
+  for (let i = 0; i < 30; i++)
+    ground += ellipsePx(nz(i, 1, 15) * 384, nz(i, 2, 15) * 240, 16 + nz(i, 3, 15) * 26, 6 + nz(i, 4, 15) * 8,
+      () => i % 2 ? art.patchL : art.patchD);
+  ground += cliffPx(art) + pondPx(art) + pathsPx(art) + scatterPx(art);
+  /* 春季花瓣 / 秋季落叶 */
+  if (season === 0 || season === 2) {
+    const c = season === 0 ? "#f8c2d8" : "#e08a2a";
+    for (let i = 0; i < 46; i++) ground += R(nz(i, 1, 55) * 380, 30 + nz(i, 2, 55) * 205, 2, 1, c);
+  }
+  const backFence = fenceH(art, 120, 264, FIELD_Y, [[183, 202]])
+    + fencePost(art, 179, FIELD_Y) + fencePost(art, 202, FIELD_Y)
+    + R(180, FIELD_Y - 24, 4, 6, "#3a2a1a") + R(181, FIELD_Y - 23, 2, 4, "#f7dc6f")
+    + R(203, FIELD_Y - 24, 4, 6, "#3a2a1a") + R(204, FIELD_Y - 23, 2, 4, "#f7dc6f");
+  const frontFence = fenceV(art, 120, FIELD_Y, 228) + fenceV(art, 259, FIELD_Y, 228)
+    + fenceH(art, 120, 264, 231);
+  const objects = [
+    [30, usePx("f-pine", 138, 34, 1.05)], [26, usePx("f-oak", 172, 30, .92)],
+    [28, usePx("f-pine", 282, 32, 1.12)], [34, usePx("f-oak", 318, 38, 1)],
+    [30, usePx("f-pine", 352, 34, 1.18)], [52, usePx("f-maple", 382, 56, 1.02)],
+    [58, usePx("f-pine", 268, 62, .85)], [66, usePx("f-bush", 300, 70, 1)],
+    [84, usePx("f-bush", 356, 88, 1.1)], [96, usePx("f-oak", 376, 100, .9)],
+    [104, '<g transform="translate(6 6)">' + housePx(art) + "</g>" + smokePx(96, 2)],
+    [104, '<g transform="translate(124 72)">' + binPx(art) + "</g>"],
+    [106, '<g transform="translate(162 80)">' + mailboxPx(art) + "</g>"],
+    [104, '<g transform="translate(258 64)">' + wellPx(art) + "</g>"],
+    [120, '<g transform="translate(210 90)">' + signPx(art) + "</g>"],
+    [122, usePx("f-pine", 8, 126, .95)], [138, usePx("f-oak", 84, 138, .78)],
+    [150, '<g transform="translate(112 154) scale(.74)">' + scarecrowPx(art) + "</g>"],
+    [182, usePx("f-blossom", 104, 184, .85)], [166, usePx("f-maple", 284, 168, .85)],
+    [208, coopPx(art)],
+    [214, '<g transform="translate(280 212)">' + hayPx(art) + "</g>"],
+    [224, '<g transform="translate(296 224) scale(.85)">' + hayPx(art) + "</g>"],
+    [196, usePx("f-stump", 276, 196, 1)], [188, usePx("f-bush", 108, 232, 1)],
+    [238, usePx("f-pine", 14, 242, 1.15)], [240, usePx("f-oak", 368, 244, 1.05)],
+    [236, usePx("f-bush", 286, 238, 1.1)], [130, usePx("f-bush", 24, 134, .9)],
+  ].sort((a, b) => a[0] - b[0]).map(o => o[1]).join("");
+  const parts = {
+    defs: "<defs>" + patternDefs(art) + decorDefs(art)
+      + SCENE_SPRITES.map(n => '<g id="fsp-' + n + '">' + spriteRects(SPRITES[n]) + "</g>").join("") + "</defs>",
+    ground, backFence, frontFence, objects,
+  };
+  sceneCache.set(season, parts);
+  return parts;
+}
+
+/* 耕地：翻土质感（土块、凹坑、湿土压暗）、与草地相接的深色土缘、作物与杂物。 */
+function tileSpriteName(tile) {
+  if (tile.t === "debris") return tile.d;
+  if (!tile.crop) return null;
+  const crop = CROPS[tile.crop.id], age = tile.crop.age;
+  if (tile.crop.dead) return "dead";
+  if (age >= crop.days) return tile.crop.id;
+  return age === 0 ? "seedStage" : age / crop.days < .4 ? "sprout" : age / crop.days < .75 ? "young" : "bigPlant";
+}
+function fieldPx(S, art) {
+  let soil = "", plants = "";
+  const isSoil = (c, r) => c >= 0 && c < COLS && r >= 0 && r < ROWS && S.tiles[r * COLS + c].t === "soil";
+  S.tiles.forEach((tile, i) => {
+    const c = i % COLS, r = Math.floor(i / COLS), x = FIELD_X + c * TILE, y = FIELD_Y + r * TILE;
+    if (tile.t === "soil") {
+      const base = tile.wet ? art.wet : art.soil, dark = tile.wet ? art.wetD : art.soilD, light = tile.wet ? art.wetL : art.soilL;
+      soil += R(x, y, TILE, TILE, base);
+      for (let j = 0; j < 30; j++) {
+        const px = x + Math.floor(nz(i * 31 + j, 1, 97) * 15), py = y + Math.floor(nz(i * 31 + j, 2, 97) * 15);
+        const v = nz(i * 31 + j, 3, 97);
+        soil += v > .78 ? R(px, py, 2, 2, dark) + R(px, py, 2, 1, light)
+          : R(px, py, v > .45 ? 2 : 1, 1, v > .55 ? dark : light);
+      }
+      if (tile.wet) for (let j = 0; j < 4; j++)
+        soil += R(x + 2 + nz(i * 7 + j, 1, 98) * 11, y + 2 + nz(i * 7 + j, 2, 98) * 12, 3, 1, "rgba(160,190,215,.5)");
+      if (!isSoil(c, r - 1)) soil += R(x, y, TILE, 2, dark) + R(x, y + 2, TILE, 1, light);
+      if (!isSoil(c, r + 1)) soil += R(x, y + TILE - 2, TILE, 2, dark);
+      if (!isSoil(c - 1, r)) soil += R(x, y, 2, TILE, dark);
+      if (!isSoil(c + 1, r)) soil += R(x + TILE - 2, y, 2, TILE, dark);
+      if (art.snow) for (let j = 0; j < 5; j++)
+        soil += R(x + nz(i * 5 + j, 1, 99) * 14, y + (j % 2 ? 0 : 14), 2, 1, "#eef6fb");
+    }
+    const name = tileSpriteName(tile);
+    if (!name) return;
+    const h = SPRITES[name].length, mature = tile.crop && !tile.crop.dead && tile.crop.age >= CROPS[tile.crop.id].days;
+    plants += shadowPx(art, x + 9, y + 15, 7, 2)
+      + '<g transform="translate(' + x + " " + (y + TILE - h + 1) + ')">'
+      + (mature ? '<g class="farm-crop-bob">' : "<g>") + '<use href="#fsp-' + name + '"/></g></g>';
+    if (name === "bigPlant" && tile.crop) {
+      const tint = CROPS[tile.crop.id].tint;
+      plants += R(x + 4, y + 5, 2, 2, tint) + R(x + 11, y + 4, 2, 2, tint) + R(x + 7, y + 8, 2, 2, tint);
+    }
+    if (mature) plants += '<g class="farm-sparkle">' + R(x + 2, y + 1, 2, 2, "#f7dc6f")
+      + R(x + 13, y + 4, 2, 2, "#fff3b0") + R(x + 8, y - 2, 2, 2, "#f7dc6f") + "</g>";
+  });
+  return { soil, plants };
+}
+function sceneSvg(S) {
+  const art = SEASON_ART[S.season], parts = staticScene(S.season), field = fieldPx(S, art);
+  return '<svg class="farm-world-svg" viewBox="0 0 ' + SCENE_W + " " + SCENE_H
+    + '" shape-rendering="crispEdges" aria-hidden="true">'
+    + parts.defs + parts.ground + field.soil + parts.backFence + field.plants
+    + parts.frontFence + parts.objects + "</svg>";
+}
+
+/* UI 小图标（原创像素图）：商店、背包、农场手册、体力叶。 */
+const UI_ICONS = {
+  shop: [
+    "..KKKKKKKKKKKK..",
+    ".KRRWWRRWWRRWWK.",
+    ".KRRWWRRWWRRWWK.",
+    "..KRWWRWWRWWRK..",
+    "...KKKKKKKKKK...",
+    "...KuuuuuuuuK...",
+    "...KuUUuuUUuK...",
+    "...KuuuuuuuuK...",
+    "...KuUUuuUUuK...",
+    "...KuuuuuuuuK...",
+    "....KKKKKKKK....",
+  ],
+  bag: [
+    ".....KKKKKK.....",
+    "....KuuuuuuK....",
+    "...KuuuuuuuuK...",
+    "..KuuUUUUUUuuK..",
+    "..KuUiiiiiiUuK..",
+    "..KuUiiiiiiUuK..",
+    "..KuuUUUUUUuuK..",
+    "..KuuuuuuuuuuK..",
+    "..KuUUUUUUUUuK..",
+    "..KuUiiiiiiUuK..",
+    "..KuUiiiiiiUuK..",
+    "...KuuuuuuuuK...",
+    "....KKKKKKKK....",
+  ],
+  book: [
+    "...KKKKKKKKKK...",
+    "..KGGGGGGGGGGK..",
+    "..KGGWWWWWWGGK..",
+    "..KGGWKKKKWGGK..",
+    "..KGGWWWWWWGGK..",
+    "..KGGWKKKKWGGK..",
+    "..KGGWWWWWWGGK..",
+    "..KGGGGGGGGGGK..",
+    "..KGGGGGGGGGGK..",
+    "...KKKKKKKKKK...",
+  ],
+  leaf: [
+    ".......LLL.",
+    ".....LLggL.",
+    "....LgGGGg.",
+    "...LgGGGG..",
+    "..LgGGG....",
+    ".LgGG......",
+    ".GG........",
+    "BG.........",
+  ],
+};
+const iconSvg = (name, cls) => spriteSvg(UI_ICONS[name], cls || "farm-sprite");
+
+/* ============ 农场状态与玩法 ============ */
+function rollWeather(season) {
+  const r = Math.random();
+  if (season === 3) return r < .38 ? "snow" : "sun";
+  return r < [0.26, 0.2, 0.26][season] ? "rain" : "sun";
+}
+function newGame() {
+  const debris = { 2: "weed", 9: "weed", 17: "weed", 26: "weed", 35: "weed", 42: "weed",
+    5: "stone", 20: "stone", 38: "stone", 13: "wood", 30: "wood", 45: "wood" };
+  return {
+    v: 1, year: 1, season: 0, day: 1, gold: 500, energy: MAX_ENERGY,
+    weather: "sun", tomorrow: rollWeather(0),
+    tiles: Array.from({ length: COLS * ROWS }, (_, i) =>
+      debris[i] ? { t: "debris", d: debris[i] } : { t: "grass" }),
+    seeds: { parsnip: 15 }, bag: {}, stats: { harvested: 0, earned: 0 },
+  };
+}
+function validSave(s) {
+  return s && s.v === 1 && Array.isArray(s.tiles) && s.tiles.length === COLS * ROWS
+    && Number.isFinite(s.gold) && Number.isFinite(s.day) && s.seeds && s.bag && s.stats;
+}
+
+const TOOLS = [
+  { id: "hoe", name: "锄头", hint: "点草地开垦，点杂草、石头、木头清理" },
+  { id: "can", name: "浇水壶", hint: "点耕地浇水，浇过水的作物夜里才会生长" },
+  { id: "basket", name: "收获篮", hint: "点成熟的作物收获" },
+];
+
+function createFarm({ storeGet, storeSet, esc, toast, rerender }) {
+  let S = null;              // 存档（打开农场时才读/建）
+  let tool = "hoe";          // hoe | can | basket | seed:<id>
+  let panel = null;          // shop | bag | help | null（羊皮纸弹窗）
+  let zoom = 0;              // 地图缩放（首次打开按屏幕宽度定）
+  let viewScroll = null;     // 地图平移位置，重绘后恢复
+  let floaters = [];         // 收获飘字
+  let floaterId = 0;
+  let report = null;         // 睡醒后的晨报（仅本次打开）
+  let confirmReset = false;
+
+  function load() {
+    if (S) return S;
+    const saved = storeGet(FARM_KEY);
+    S = validSave(saved) ? saved : newGame();
+    if (!validSave(saved)) save();
+    return S;
+  }
+  const save = () => storeSet(FARM_KEY, S);
+  const precip = () => S.weather !== "sun";
+  const cropOf = tile => tile.crop ? CROPS[tile.crop.id] : null;
+  const isMature = tile => tile.crop && !tile.crop.dead && tile.crop.age >= CROPS[tile.crop.id].days;
+
+  function spend(cost) {
+    if (S.energy < cost) { toast("体力不够了，睡一觉恢复吧"); return false; }
+    S.energy -= cost; return true;
+  }
+
+  function clickTile(i) {
+    const tile = S.tiles[i];
+    if (tool.startsWith("seed:")) {
+      const id = tool.slice(5), crop = CROPS[id];
+      if (!S.seeds[id]) { toast(seedLabel(id) + "用完了"); tool = "can"; return; }
+      if (tile.t !== "soil") { toast("先用锄头把这块地开垦出来"); return; }
+      if (tile.crop) { toast("这块地已经种了" + cropOf(tile).name); return; }
+      if (!crop.seasons.includes(S.season)) { toast(crop.name + "不是这个季节的作物"); return; }
+      tile.crop = { id, age: 0 };
+      S.seeds[id]--; if (!S.seeds[id]) { delete S.seeds[id]; tool = "can"; }
+      save(); return;
+    }
+    if (tool === "hoe") {
+      if (tile.t === "debris") { if (spend(3)) { S.tiles[i] = { t: "grass" }; save(); } }
+      else if (tile.t === "grass") { if (spend(2)) { S.tiles[i] = { t: "soil", wet: precip() }; save(); } }
+      else if (tile.crop && tile.crop.dead) { if (spend(2)) { delete tile.crop; save(); } }
+      else if (tile.crop) toast(cropOf(tile).name + "正在生长，别锄掉它");
+      else toast("这块地已经开垦好了，选种子种下吧");
+      return;
+    }
+    if (tool === "can") {
+      if (tile.t !== "soil") toast("这里还不是耕地，先用锄头开垦");
+      else if (tile.wet) toast(precip() ? "今天" + WEATHER_LABEL[S.weather] + "，土地已经湿润了" : "这块地今天浇过了");
+      else if (spend(2)) { tile.wet = true; save(); }
+      return;
+    }
+    /* 收获篮 */
+    if (!tile.crop) { toast(tile.t === "soil" ? "这块地还没种东西" : "这里没有作物"); return; }
+    if (tile.crop.dead) { toast("这株作物枯死了，用锄头清理掉"); return; }
+    const crop = cropOf(tile);
+    if (!isMature(tile)) {
+      toast(crop.name + "还没成熟" + (tile.wet ? "，再浇 " + (crop.days - tile.crop.age) + " 天水" : "，记得浇水"));
+      return;
+    }
+    const n = crop.yield || 1;
+    S.bag[tile.crop.id] = (S.bag[tile.crop.id] || 0) + n;
+    S.stats.harvested += n;
+    floaters = floaters.filter(f => Date.now() - f.t < 1800)
+      .concat({ i, text: "+" + n + " " + crop.name, t: Date.now(), id: ++floaterId });
+    if (crop.regrow) tile.crop.age = crop.days - crop.regrow;
+    else delete tile.crop;
+    save();
+  }
+
+  function sleep() {
+    panel = null;
+    let matured = 0, withered = 0;
+    S.tiles.forEach(tile => {
+      if (tile.t !== "soil") return;
+      if (tile.crop && !tile.crop.dead && tile.wet && tile.crop.age < CROPS[tile.crop.id].days) {
+        tile.crop.age++;
+        if (isMature(tile)) matured++;
+      }
+      tile.wet = false;
+    });
+    S.day++;
+    let seasonChanged = false;
+    if (S.day > SEASON_DAYS) {
+      S.day = 1; S.season = (S.season + 1) % 4; seasonChanged = true;
+      if (S.season === 0) S.year++;
+      S.tiles.forEach(tile => {
+        if (tile.crop && !tile.crop.dead && !CROPS[tile.crop.id].seasons.includes(S.season)) {
+          tile.crop.dead = true; withered++;
+        }
+      });
+    } else {
+      S.tiles.forEach((tile, i) => {
+        if (tile.t === "soil" && !tile.crop && Math.random() < .08) S.tiles[i] = { t: "grass" };
+      });
+    }
+    S.weather = S.tomorrow;
+    S.tomorrow = rollWeather(S.day === SEASON_DAYS ? (S.season + 1) % 4 : S.season);
+    if (precip()) S.tiles.forEach(tile => { if (tile.t === "soil") tile.wet = true; });
+    S.energy = MAX_ENERGY;
+    tool = tool.startsWith("seed:") && !S.seeds[tool.slice(5)] ? "hoe" : tool;
+    const lines = [];
+    if (seasonChanged) lines.push(SEASONS[S.season] + "到了" + (S.season === 3 ? "，土地盖上了雪，只有冬季种子能种" : "，商店换上了当季种子"));
+    if (withered) lines.push(withered + " 株过季作物枯死了，用锄头清理");
+    if (matured) lines.push(matured + " 株作物成熟了，可以收获");
+    lines.push(S.weather === "rain" ? "今天下雨，耕地已经浇透，不用浇水"
+      : S.weather === "snow" ? "今天下雪，土壤保持湿润，不用浇水" : "今天是晴天，记得给作物浇水");
+    report = { title: "第 " + S.year + " 年 · " + SEASONS[S.season] + "第 " + S.day + " 天", lines };
+    save();
+  }
+
+  function buy(id, n) {
+    const cost = CROPS[id].seed * n;
+    if (S.gold < cost) { toast("金币不够，还差 " + (cost - S.gold) + "g"); return; }
+    S.gold -= cost;
+    S.seeds[id] = (S.seeds[id] || 0) + n;
+    tool = "seed:" + id;
+    save();
+  }
+  function sell(id) {
+    const ids = id === "all" ? Object.keys(S.bag) : [id];
+    let total = 0;
+    ids.forEach(k => { total += (S.bag[k] || 0) * CROPS[k].sell; delete S.bag[k]; });
+    if (!total) return;
+    S.gold += total; S.stats.earned += total;
+    save(); toast("出货箱结算 +" + total + "g");
+  }
+
+  /* ============ 界面：全景场景 + 木框 HUD + 底部工具栏 + 羊皮纸弹窗 ============ */
+  const WEEKDAYS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+  const ZOOMS = [1, 1.6, 2.5, 3.4];
+
+  function ensureZoom() {
+    if (zoom) return;
+    const w = window.innerWidth;
+    zoom = w <= 560 ? 2.5 : w <= 920 ? 1.6 : 1; /* 手机默认放大到耕地好点按，桌面看全景 */
+  }
+  function captureView() {
+    const vp = document.querySelector(".farm-viewport");
+    if (vp) viewScroll = { l: vp.scrollLeft, t: vp.scrollTop };
+  }
+  /* 整页重绘后恢复地图平移位置；首次放大时把耕地带到画面中央。 */
+  function scheduleView() {
+    requestAnimationFrame(() => {
+      const vp = document.querySelector(".farm-viewport");
+      if (!vp) return;
+      if (viewScroll) { vp.scrollLeft = viewScroll.l; vp.scrollTop = viewScroll.t; return; }
+      if (zoom <= 1) return;
+      const world = vp.querySelector(".farm-world");
+      if (!world) return;
+      const scale = world.clientWidth / SCENE_W;
+      vp.scrollLeft = (FIELD_X + COLS * TILE / 2) * scale - vp.clientWidth / 2;
+      vp.scrollTop = FIELD_Y * scale - Math.min(112, vp.clientHeight * .25);
+      viewScroll = { l: vp.scrollLeft, t: vp.scrollTop };
+    });
+  }
+
+  function tileHtml(tile, i) {
+    let label = "草地", cls = "";
+    if (tile.t === "debris") {
+      label = { weed: "杂草", stone: "石头", wood: "木头" }[tile.d];
+    } else if (tile.t === "soil") {
+      label = tile.wet ? "湿润的耕地" : "耕地";
+      if (tile.crop) {
+        const crop = cropOf(tile), age = tile.crop.age;
+        if (tile.crop.dead) label = "枯死的" + crop.name;
+        else if (isMature(tile)) { label = "成熟的" + crop.name + "，可以收获"; cls = " mature"; }
+        else {
+          label = crop.name + "，已生长 " + age + " 天，还需 " + (crop.days - age) + " 天" + (tile.wet ? "" : "，今天还没浇水");
+          if (!tile.wet && age > 0) cls = " thirsty";
+        }
+      }
+    }
+    return '<button type="button" class="farm-tile' + cls + '" data-act="farm-tile" data-key="' + i
+      + '" aria-label="第' + (Math.floor(i / COLS) + 1) + "行第" + (i % COLS + 1) + "列：" + esc(label)
+      + '" title="' + esc(label) + '"></button>';
+  }
+
+  function toolbarHtml() {
+    const seedIds = cropIds.filter(id => S.seeds[id]);
+    const current = tool.startsWith("seed:")
+      ? { name: seedLabel(tool.slice(5)), hint: "点耕地播种，" + CROPS[tool.slice(5)].days + " 天成熟" }
+      : TOOLS.find(t => t.id === tool);
+    const slots = TOOLS.map(t =>
+      '<button type="button" class="farm-slot' + (tool === t.id ? " active" : "") + '" data-act="farm-tool" data-key="' + t.id
+      + '" aria-pressed="' + (tool === t.id) + '" aria-label="' + t.name + '">' + spr(t.id, "farm-slot-sprite")
+      + "<span>" + t.name + "</span></button>")
+      .concat(seedIds.map(id =>
+        '<button type="button" class="farm-slot' + (tool === "seed:" + id ? " active" : "") + '" data-act="farm-tool" data-key="seed:' + id
+        + '" aria-pressed="' + (tool === "seed:" + id) + '" aria-label="' + seedLabel(id) + "，还剩 " + S.seeds[id] + ' 包">'
+        + packetSvg(id, "farm-slot-sprite") + "<span>" + CROPS[id].name + '</span><b class="farm-count">' + S.seeds[id] + "</b></button>"));
+    while (slots.length < 12) slots.push('<span class="farm-slot farm-slot-empty" aria-hidden="true"></span>');
+    return '<div class="farm-toolbar"><div class="farm-tools" role="group" aria-label="工具和种子">'
+      + slots.join("") + "</div>"
+      + '<p class="farm-hint"><b>' + esc(current.name) + "</b> · " + esc(current.hint)
+      + (seedIds.length ? "" : " · 背包里没有种子，去商店买一些") + "</p></div>";
+  }
+
+  function shopHtml() {
+    const ids = cropIds.filter(id => CROPS[id].seasons.includes(S.season));
+    return '<p class="farm-panel-sub">' + SEASONS[S.season] + "的种子 · 你有 " + spr("coin", "farm-coin")
+      + "<b>" + S.gold + "</b>g</p>"
+      + '<div class="farm-shop">' + ids.map(id => {
+        const c = CROPS[id];
+        const late = S.day + c.days > SEASON_DAYS && !c.seasons.includes((S.season + 1) % 4);
+        const notes = [c.days + " 天成熟",
+          c.regrow ? "之后每 " + c.regrow + " 天再收" : "",
+          c.yield ? "每次收 " + c.yield + " 个" : "",
+          "卖 " + c.sell + "g" + (c.yield ? "/个" : "")].filter(Boolean).join(" · ");
+        return '<div class="farm-shop-item"><span class="farm-item-slot">' + spr(id, "farm-shop-sprite") + "</span>"
+          + '<div class="farm-shop-info"><b>' + esc(seedLabel(id)) + "</b>"
+          + (S.seeds[id] ? '<span class="farm-owned">已有 ' + S.seeds[id] + " 包</span>" : "")
+          + "<small>" + notes + "</small>"
+          + (late ? '<small class="farm-late">本季来不及成熟了</small>' : "") + "</div>"
+          + '<div class="farm-buy"><button type="button" data-act="farm-buy" data-key="' + id + ':1"'
+          + (S.gold < c.seed ? " disabled" : "") + ' aria-label="买 1 包' + seedLabel(id) + "，" + c.seed + ' 金币">'
+          + spr("coin", "farm-coin") + c.seed + "g</button>"
+          + '<button type="button" data-act="farm-buy" data-key="' + id + ':5"'
+          + (S.gold < c.seed * 5 ? " disabled" : "") + ' aria-label="买 5 包' + seedLabel(id) + "，" + c.seed * 5 + ' 金币">×5</button></div></div>';
+      }).join("") + "</div>";
+  }
+
+  function bagHtml() {
+    const ids = cropIds.filter(id => S.bag[id]);
+    const total = ids.reduce((n, id) => n + S.bag[id] * CROPS[id].sell, 0);
+    let h = ids.length
+      ? ids.map(id => '<div class="farm-shop-item"><span class="farm-item-slot">' + spr(id, "farm-shop-sprite")
+          + '<b class="farm-count">' + S.bag[id] + "</b></span>"
+          + '<div class="farm-shop-info"><b>' + CROPS[id].name + " × " + S.bag[id] + "</b><small>每个 " + CROPS[id].sell
+          + "g · 共 " + S.bag[id] * CROPS[id].sell + 'g</small></div>'
+          + '<div class="farm-buy"><button type="button" data-act="farm-sell" data-key="' + id + '" aria-label="卖出全部' + CROPS[id].name + '">卖出</button></div></div>').join("")
+        + '<button type="button" class="farm-sell-all" data-act="farm-sell" data-key="all">全部放进出货箱 · ' + total + "g</button>"
+      : '<p class="farm-empty">背包是空的。种点东西，成熟后用收获篮收进来，再放进出货箱卖钱。</p>';
+    h += '<p class="farm-stats">累计收获 ' + S.stats.harvested + " 个 · 累计收入 " + S.stats.earned + "g</p>";
+    return h;
+  }
+
+  function helpHtml() {
+    return '<div class="farm-help-body">'
+      + "<p><b>开垦</b>　锄头点草地翻土，杂草、石头、木头也能清理。</p>"
+      + "<p><b>播种</b>　商店买当季种子，在底部工具栏选中，点耕地种下。</p>"
+      + "<p><b>浇水</b>　浇过水的作物夜里才会生长，雨天和雪天土地自动湿润。</p>"
+      + "<p><b>收获</b>　成熟的作物会闪光，用收获篮收进背包，放进出货箱卖钱。</p>"
+      + "<p><b>日子</b>　开垦、清理和浇水消耗体力，睡觉进入下一天。每季 28 天，换季时过季作物会枯死，买种子前看看来不来得及成熟。地图可以拖动和缩放，存档存在服务端，刷新不丢。</p>"
+      + (confirmReset
+          ? '<p class="farm-reset-row">确定推倒重来？<button type="button" data-act="farm-reset-yes">确定重新开局</button><button type="button" data-act="farm-reset">取消</button></p>'
+          : '<p class="farm-reset-row"><button type="button" data-act="farm-reset">重新开局</button></p>')
+      + "</div>";
+  }
+
+  function panelHtml() {
+    if (!panel) return "";
+    const titles = { shop: "种子商店", bag: "背包", help: "农场手册" };
+    return '<div class="farm-scrim"><div class="farm-panel" role="dialog" aria-modal="true" aria-label="' + titles[panel] + '">'
+      + '<div class="farm-panel-head"><h2>' + titles[panel] + "</h2>"
+      + '<button type="button" class="farm-close" data-act="farm-panel" data-key="close" aria-label="关闭' + titles[panel] + '">×</button></div>'
+      + (panel === "shop" ? shopHtml() : panel === "bag" ? bagHtml() : helpHtml())
+      + "</div></div>";
+  }
+
+  function html() {
+    load();
+    ensureZoom();
+    scheduleView();
+    const energyPct = Math.round(S.energy / MAX_ENERGY * 100);
+    const bagCount = Object.values(S.bag).reduce((a, b) => a + b, 0);
+    const fieldStyle = "left:" + (FIELD_X / SCENE_W * 100) + "%;top:" + (FIELD_Y / SCENE_H * 100)
+      + "%;width:" + (COLS * TILE / SCENE_W * 100) + "%;height:" + (ROWS * TILE / SCENE_H * 100) + "%";
+    const now = Date.now();
+    const floaterHtml = floaters.filter(f => now - f.t < 1800).map(f =>
+      '<span class="farm-floater" style="left:' + ((f.i % COLS) + .5) / COLS * 100
+      + "%;top:" + Math.floor(f.i / COLS) / ROWS * 100 + '%">' + esc(f.text) + "</span>").join("");
+    return '<section class="farm farm-season-' + S.season + '" aria-label="甜筒农场">'
+      + '<div class="farm-screen"><div class="farm-stage">'
+      +   '<div class="farm-viewport"><div class="farm-world" style="width:' + zoom * 100 + '%">'
+      +     sceneSvg(S)
+      +     '<div class="farm-field" role="group" aria-label="农田" style="' + fieldStyle + '">'
+      +       S.tiles.map(tileHtml).join("") + floaterHtml + "</div>"
+      +   "</div></div>"
+      +   (S.weather === "rain" ? '<div class="farm-rain-tint" aria-hidden="true"></div>' : "")
+      +   (precip() ? '<div class="farm-precip farm-precip-' + S.weather + '" aria-hidden="true"></div>' : "")
+      /* 左侧入口：返回、商店、背包、睡觉、手册 */
+      +   '<div class="farm-side-btns">'
+      +     '<button type="button" class="farm-back" data-act="calendar-back" aria-label="返回 Dash">‹ Dash</button>'
+      +     '<button type="button" class="farm-icon-btn" data-act="farm-panel" data-key="shop" aria-label="打开种子商店">'
+      +       iconSvg("shop", "farm-btn-sprite") + "<span>商店</span></button>"
+      +     '<button type="button" class="farm-icon-btn" data-act="farm-panel" data-key="bag" aria-label="打开背包">'
+      +       iconSvg("bag", "farm-btn-sprite") + "<span>背包</span>"
+      +       (bagCount ? '<b class="farm-count">' + bagCount + "</b>" : "") + "</button>"
+      +     '<button type="button" class="farm-icon-btn farm-sleep-btn" data-act="farm-sleep" aria-label="睡觉，进入下一天">'
+      +       spr("moon", "farm-btn-sprite") + "<span>睡觉</span></button>"
+      +     '<button type="button" class="farm-icon-btn" data-act="farm-panel" data-key="help" aria-label="打开农场手册">'
+      +       iconSvg("book", "farm-btn-sprite") + "<span>手册</span></button>"
+      +   "</div>"
+      /* 右上木框信息盒：天气、季节日期、星期、金币、明日天气 */
+      +   '<div class="farm-info" aria-label="第 ' + S.year + " 年" + SEASONS[S.season] + "第 " + S.day + " 天，"
+      +     WEEKDAYS[(S.day - 1) % 7] + "，" + WEATHER_LABEL[S.weather] + "，" + S.gold + ' 金币">'
+      +     '<div class="farm-info-top"><span class="farm-wx-box">' + spr(S.weather, "farm-wx") + "</span>"
+      +       '<span class="farm-date"><b>' + SEASONS[S.season] + " " + S.day + "日</b>"
+      +       "<small>第" + S.year + "年 · " + WEEKDAYS[(S.day - 1) % 7] + " · " + WEATHER_LABEL[S.weather] + "</small></span></div>"
+      +     '<div class="farm-info-bottom"><span class="farm-gold">' + spr("coin", "farm-coin") + "<b>" + S.gold + "</b></span>"
+      +       '<span class="farm-tomorrow">明天 ' + spr(S.tomorrow, "farm-wx-sm") + WEATHER_LABEL[S.tomorrow] + "</span></div>"
+      +   "</div>"
+      /* 右侧竖直体力条 */
+      +   '<div class="farm-energy" role="img" aria-label="体力 ' + S.energy + " / " + MAX_ENERGY + '">'
+      +     '<span class="farm-energy-track"><i style="height:' + energyPct + '%" class="' + (S.energy <= 20 ? "low" : "") + '"></i></span>'
+      +     iconSvg("leaf", "farm-energy-leaf") + "<b>" + S.energy + "</b></div>"
+      /* 左下缩放 */
+      +   '<div class="farm-zoom" role="group" aria-label="地图缩放">'
+      +     '<button type="button" data-act="farm-zoom" data-key="out" aria-label="缩小地图"' + (zoom <= ZOOMS[0] ? " disabled" : "") + ">−</button>"
+      +     (zoom > 1 ? '<button type="button" class="farm-zoom-fit" data-act="farm-zoom" data-key="fit">全景</button>' : "")
+      +     '<button type="button" data-act="farm-zoom" data-key="in" aria-label="放大地图"' + (zoom >= ZOOMS[ZOOMS.length - 1] ? " disabled" : "") + ">＋</button>"
+      +   "</div>"
+      + "</div>"
+      + toolbarHtml()
+      + "</div>"
+      + panelHtml()
+      + (report
+          ? '<div class="farm-scrim"><div class="farm-panel farm-report" role="dialog" aria-modal="true" aria-label="晨报">'
+            + spr("sun", "farm-report-sun") + "<h2>" + esc(report.title) + "</h2>"
+            + report.lines.map(l => "<p>" + esc(l) + "</p>").join("")
+            + '<button type="button" class="farm-wake" data-act="farm-wake">开始新的一天</button></div></div>'
+          : "")
+      + "</section>";
+  }
+
+  function handle(act, key) {
+    if (!act.startsWith("farm-")) return false;
+    load();
+    ensureZoom();
+    captureView();
+    if (act === "farm-tool") tool = key;
+    else if (act === "farm-tile") clickTile(+key);
+    else if (act === "farm-panel" || act === "farm-tab") panel = key === "close" ? null : key;
+    else if (act === "farm-zoom") {
+      const i = Math.max(0, ZOOMS.indexOf(zoom));
+      zoom = key === "fit" ? 1 : ZOOMS[Math.min(ZOOMS.length - 1, Math.max(0, i + (key === "in" ? 1 : -1)))];
+      viewScroll = null;
+    }
+    else if (act === "farm-buy") { const [id, n] = key.split(":"); buy(id, +n); }
+    else if (act === "farm-sell") sell(key);
+    else if (act === "farm-sleep") sleep();
+    else if (act === "farm-wake") report = null;
+    else if (act === "farm-reset") confirmReset = !confirmReset;
+    else if (act === "farm-reset-yes") {
+      S = newGame(); tool = "hoe"; panel = null; report = null; confirmReset = false; floaters = []; save();
+      toast("新农场开张了");
+    } else return false;
+    rerender();
+    return true;
+  }
+
+  return { html, handle };
+}
+
+
+/* 存档：动态版经服务端 saveUserState 存 dash-farm-v1；独立页面用
+   localStorage 存同一把键、同一份 JSON，初始是新档（第 1 年春季第 1 天、
+   500 金、15 颗防风草种子）。 */
+const storeGet = (key) => {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
+  catch { return null; }
+};
+const storeSet = (key, value) => {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch { return false; }
+};
+const farm = createFarm({ storeGet, storeSet, esc, toast, rerender });
+function rerender(){ document.getElementById("app").innerHTML = farm.html(); }
+document.addEventListener("click", (e) => {
+  const el = e.target.closest ? e.target.closest("[data-act]") : null;
+  if (!el) return;
+  const act = el.getAttribute("data-act");
+  if (act === "calendar-back") { location.href = "../index.html"; return; }
+  farm.handle(act, el.getAttribute("data-key"));
+});
+rerender();
+
+</script>
+</body>
+</html>
