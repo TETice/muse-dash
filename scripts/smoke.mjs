@@ -95,6 +95,15 @@ try {
     && recent.categorySummary.recent.some((item) => item.category === customCategory.id && item.totalCents === 1800));
   const day = await action("getledger", { from: ledger.today, to: ledger.today, category: customCategory.id });
   check("分类明细按指定日期过滤", day.entriesTotal === 1 && day.entries[0].date === ledger.today);
+  const incomeCategory = (await action("saveledgercategory", { name: "项目奖金", kind: "income", icon: "award" })).category;
+  const income = (await action("saveledgerexpense", { requestId: "smoke-manual-income-0001", kind: "income",
+    category: incomeCategory.id, date: ledger.today, amountCents: 5000, note: "项目补贴" })).entry;
+  const incomeView = await action("getledger", { period: "month", category: incomeCategory.id });
+  check("收入分类图标、月历及收支分离", income.kind === "income" && incomeView.entries[0].id === income.id
+    && incomeView.detailTotalCents === 0 && incomeView.detailIncomeCents === 5000
+    && incomeView.calendar.incomeCents === 5000 && incomeView.calendar.expenseCents === incomeView.monthMetric.totalCents
+    && incomeView.calendar.days.find((item) => item.date === ledger.today).incomeCents === 5000
+    && incomeView.customCategories.some((item) => item.id === incomeCategory.id && item.icon === "award"));
 
   const pending = (await action("getledger", { limit: 5, offset: 0 })).pendingRefunds.find((r) => r.candidates.length);
   const linked = await action("linkrefund", { refundId: pending.id, entryId: pending.candidates[0].id });

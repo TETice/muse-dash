@@ -201,9 +201,13 @@ const LEDGER_CATEGORY_LABELS = {
     medical: "医疗健康", entertainment: "娱乐", study: "学习考试",
     transfer: "转账汇款", other: "其他", unknown: "未知",
 };
+const LEDGER_INCOME_LABELS = { salary: "工资", bonus: "奖金", freelance: "兼职", investment: "理财收益", gift: "红包礼金", other_income: "其他收入" };
 /** 读取内置与自定义分类，用稳定编号引用账目和商家规则。 */
-function ledgerCategoryExists(ledger, id) {
-    return LEDGER_CATEGORIES.includes(id) || (ledger.customCategories ?? []).some((item) => item.id === id);
+function ledgerCategoryKind(ledger, id) {
+    if (LEDGER_CATEGORIES.includes(id)) return "expense";
+    if (Object.hasOwn(LEDGER_INCOME_LABELS, id)) return "income";
+    const item = ledger.customCategories?.find((category) => category.id === id);
+    return item ? item.kind ?? "expense" : null;
 }
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 /** 上海墙钟日期键（YYYY-MM-DD）；上海无夏令时，固定 UTC+8。 */
@@ -286,7 +290,7 @@ function refundWindow(refund, entries, refunded) {
     const remaining = (e) => e.amountCents - (refunded.get(e.id) ?? 0);
     return {
         remaining,
-        rows: entries.filter((e) => e.txnAt <= refund.txnAt
+        rows: entries.filter((e) => e.kind !== "income" && e.txnAt <= refund.txnAt
             && refund.txnAt.getTime() - e.txnAt.getTime() <= REFUND_WINDOW_MS && remaining(e) > 0),
     };
 }
@@ -345,6 +349,7 @@ function presentLedgerEntry(row, matchedRefunds = [], aliases) {
     return {
         id: row.id, txnAt: row.txnAt.toISOString(), date: shanghaiKey(row.txnAt),
         amountCents: row.amountCents, merchant: row.merchant,
+        kind: row.kind ?? "expense",
         displayMerchant: displayMerchantName(row.merchant, aliases), category: row.category,
         categoryOrigin: row.categoryOrigin, autoCategory: row.autoCategory,
         balanceCents: row.balanceCents, smsRaw: row.smsRaw, source: row.source,
@@ -832,45 +837,49 @@ export const Actions = {
         const name = args.name.trim();
         const normalized = name.normalize("NFKC").toLowerCase();
         const existing = args.id && items.find((item) => item.id === args.id);
+        const kind = args.kind ?? existing?.kind ?? "expense";
         if (args.id && !existing) throw new Error("只能修改已存在的自定义分类");
-        if (Object.values(LEDGER_CATEGORY_LABELS).includes(name)
-            || items.some((item) => item !== existing && item.name.normalize("NFKC").toLowerCase() === normalized))
+        if (existing && (existing.kind ?? "expense") !== kind) throw new Error("已有分类的收支类型不能更改");
+        if (Object.values(kind === "income" ? LEDGER_INCOME_LABELS : LEDGER_CATEGORY_LABELS).includes(name)
+            || items.some((item) => item !== existing && (item.kind ?? "expense") === kind && item.name.normalize("NFKC").toLowerCase() === normalized))
             throw new Error("已经有同名分类");
         if (existing) {
             existing.name = name;
+            if (args.icon) existing.icon = args.icon;
             return { category: existing };
         }
         if (items.length >= 50) throw new Error("最多可添加 50 个自定义分类");
-        const category = { id: "custom_" + (items.length + 1), name };
+        const category = { id: "custom_" + (items.length + 1), name, kind, icon: args.icon ?? "tag" };
         ledger.customCategories = [...items, category];
         return { category };
     },
     async saveLedgerExpense(args) {
         const ledger = getState().ledger;
-        if (!ledgerCategoryExists(ledger, args.category)) throw new Error("请选择有效的分类");
+        const kind = args.kind ?? "expense";
+        if (ledgerCategoryKind(ledger, args.category) !== kind) throw new Error("请选择对应收支类型的分类");
         const now = new Date(), today = shanghaiKey(now), note = (args.note ?? "").trim();
         if (args.date > today) throw new Error("消费日期不能晚于今天");
         if (args.id !== undefined) {
             const row = ledger.entries.find((entry) => entry.id === args.id && entry.source === "manual");
-            if (!row) throw new Error("只能编辑手工录入的支出");
+            if (!row) throw new Error("只能编辑手工录入的账目");
             const refunds = ledger.refunds.filter((item) => item.matchStatus === "matched" && item.matchedEntryId === row.id);
-            if (refunds.length && (args.amountCents !== row.amountCents || args.date !== shanghaiKey(row.txnAt)))
-                throw new Error("这笔支出已关联退款，请先解除配对再修改金额或日期");
+            if (refunds.length && (args.amountCents !== row.amountCents || args.date !== shanghaiKey(row.txnAt) || kind === "income"))
+                throw new Error("这笔支出已关联退款，请先解除配对再修改");
             const txnAt = args.date === shanghaiKey(row.txnAt) ? row.txnAt : shanghaiMidnight(args.date);
-            Object.assign(row, { txnAt, note, category: args.category, autoCategory: args.category, amountCents: args.amountCents });
+            Object.assign(row, { txnAt, note, kind, category: args.category, autoCategory: args.category, amountCents: args.amountCents });
             return { entry: presentLedgerEntry(row, refunds) };
         }
         const smsFingerprint = "manual:" + args.requestId;
         const duplicate = ledger.entries.find((row) => row.source === "manual" && row.smsFingerprint === smsFingerprint);
         if (duplicate) {
-            if (duplicate.amountCents !== args.amountCents || duplicate.category !== args.category
+            if (duplicate.amountCents !== args.amountCents || (duplicate.kind ?? "expense") !== kind || duplicate.category !== args.category
                 || duplicate.note !== note || shanghaiKey(duplicate.txnAt) !== args.date)
                 throw new Error("这笔支出已经保存，请到明细中编辑");
             return { entry: presentLedgerEntry(duplicate, ledger.refunds) };
         }
         const row = {
             id: nextId(ledger.entries), txnAt: args.date === today ? now : shanghaiMidnight(args.date),
-            amountCents: args.amountCents, note, merchant: null, category: args.category,
+            amountCents: args.amountCents, note, kind, merchant: null, category: args.category,
             categoryOrigin: "manual", autoCategory: args.category, balanceCents: null,
             smsFingerprint, smsRaw: "", source: "manual", channel: null, createdAt: now,
         };
@@ -886,8 +895,10 @@ export const Actions = {
         const compact = args.compact === true;
         const net = basis === "net";
         const ledger = getState().ledger;
-        if (args.category && !ledgerCategoryExists(ledger, args.category)) throw new Error("请选择有效的分类");
-        const rows = ledger.entries.slice().sort((a, b) => b.txnAt - a.txnAt || b.id - a.id);
+        if (args.category && !ledgerCategoryKind(ledger, args.category)) throw new Error("请选择有效的分类");
+        const allRows = ledger.entries.slice().sort((a, b) => b.txnAt - a.txnAt || b.id - a.id);
+        const rows = allRows.filter((row) => row.kind !== "income");
+        const income = allRows.filter((row) => row.kind === "income");
         const refunds = ledger.refunds;
         const sync = loadLedgerSync();
         const hiddenRows = ledger.hiddenSubscriptions;
@@ -1105,13 +1116,30 @@ export const Actions = {
         // 明细：无搜索时按月翻看；带关键词/金额条件跨月查全部（结果标日期）。
         // 筛选只作用于明细，双指标与分类不随搜索变化；金额档按扣款原额。
         const detailMonth = args.month ?? currentMonth;
+        /** 收支看板按完整日期生成每日金额，结余是录入收入减去当前口径支出。 */
+        const overview = (from, to) => {
+            const fromAt = shanghaiMidnight(from), toAt = shanghaiMidnight(addDays(to, 1));
+            const out = inRange(rows, fromAt, toAt), incoming = inRange(income, fromAt, toAt);
+            return {
+                from, to, expenseCents: rangeTotal(out, fromAt, toAt), incomeCents: sumCents(incoming),
+                expenseCategories: categorySummary(out, effective), incomeCategories: categorySummary(incoming, (row) => row.amountCents),
+                pending: pendingLine(fromAt, toAt),
+                days: Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => {
+                    const date = addDays(from, i), start = shanghaiMidnight(date), end = shanghaiMidnight(addDays(date, 1));
+                    const expenses = inRange(out, start, end), incomes = inRange(incoming, start, end);
+                    return { date, expenseCents: rangeTotal(expenses, start, end), incomeCents: sumCents(incomes),
+                        count: expenses.length + incomes.length, isPayday: date === paydayDate(date.slice(0, 7), paydayDay) };
+                }),
+            };
+        };
+        const calendar = overview(detailMonth + "-01", addDays(shiftMonth(detailMonth, 1) + "-01", -1));
         const query = args.q?.trim().toLowerCase();
         const searchActive = Boolean(query || args.minCents != null || args.maxCents != null);
         const sourceRows = args.from
-            ? inRange(rows, shanghaiMidnight(args.from), shanghaiMidnight(addDays(args.to, 1)))
-            : args.period === "recent" ? recentRows
-            : searchActive && !args.period ? rows
-            : inRange(rows, shanghaiMidnight(`${detailMonth}-01`), shanghaiMidnight(`${shiftMonth(detailMonth, 1)}-01`));
+            ? inRange(allRows, shanghaiMidnight(args.from), shanghaiMidnight(addDays(args.to, 1)))
+            : args.period === "recent" ? inRange(allRows, recentStartAt, untilTomorrow)
+            : searchActive && !args.period ? allRows
+            : inRange(allRows, shanghaiMidnight(`${detailMonth}-01`), shanghaiMidnight(`${shiftMonth(detailMonth, 1)}-01`));
         const detailRows = sourceRows
             .filter((row) => !args.category || row.category === args.category)
             .filter((row) => args.minCents == null || row.amountCents >= args.minCents)
@@ -1121,8 +1149,9 @@ export const Actions = {
         const dayMap = new Map();
         for (const row of detailRows) {
             const date = shanghaiKey(row.txnAt);
-            const item = dayMap.get(date) ?? { totalCents: 0, count: 0 };
-            item.totalCents += effective(row);
+            const item = dayMap.get(date) ?? { totalCents: 0, incomeCents: 0, count: 0 };
+            if (row.kind === "income") item.incomeCents += row.amountCents;
+            else item.totalCents += effective(row);
             item.count += 1;
             dayMap.set(date, item);
         }
@@ -1135,9 +1164,12 @@ export const Actions = {
             scopeNote: rows.some((row) => row.source === "manual")
                 ? config.ledgerSourceLabel + "及手工支出 · " + (net ? "净额已计退款" : "扣款原额")
                 : net ? LEDGER_SCOPE_NET : LEDGER_SCOPE,
-            hasData: rows.length > 0,
+            hasData: allRows.length > 0,
             dataStartDate: ledgerDataStart(),
-            firstEntryDate: earliest,
+            firstEntryDate: allRows.length ? shanghaiKey(allRows.at(-1).txnAt) : null,
+            calendar,
+            recentOverview: overview(recentStart, today),
+            cycleOverview: overview(cycleStart, today),
             customCategories: ledger.customCategories ?? [],
             recentMetric: { ...recentMetric, startDate: recentStart, endDate: today },
             monthMetric: {
@@ -1187,7 +1219,8 @@ export const Actions = {
             refundSummary,
             detailMonth,
             searchActive,
-            detailTotalCents: sumEffective(detailRows),
+            detailTotalCents: sumEffective(detailRows.filter((row) => row.kind !== "income")),
+            detailIncomeCents: sumCents(detailRows.filter((row) => row.kind === "income")),
             entries: detailRows.slice(args.offset, args.offset + args.limit)
                 .map((r) => presentLedgerEntry(r, refunds, aliases)),
             daySubtotals: [...dayMap.entries()].map(([date, item]) => ({ date, ...item }))
@@ -1208,12 +1241,11 @@ export const Actions = {
         if (args.revertToAuto && (args.category !== undefined || args.applyToMerchant)) {
             throw new Error("invalid_request：恢复自动分类不能同时传 category / applyToMerchant");
         }
-        if (!args.revertToAuto && !ledgerCategoryExists(ledger, args.category)) {
-            throw new Error("invalid_category：请选择有效的分类");
-        }
         const row = ledger.entries.find((r) => r.id === args.id);
         if (!row)
             throw new Error("entry_not_found：这笔账不存在");
+        if (!args.revertToAuto && ledgerCategoryKind(ledger, args.category) !== (row.kind ?? "expense"))
+            throw new Error("invalid_category：请选择对应收支类型的分类");
         const entryRefunds = ledger.refunds.filter((r) => r.matchedEntryId === row.id);
         const aliases = new Map(ledger.aliases.map((a) => [normalizeMerchant(a.merchant), a.displayName]));
         if (args.revertToAuto) {
@@ -1270,7 +1302,7 @@ export const Actions = {
             values = { matchStatus: "unmatched", matchOrigin: "manual", matchedEntryId: null, matchedCents: null, matchNote: null };
         }
         else {
-            const entry = ledger.entries.find((r) => r.id === args.entryId);
+            const entry = ledger.entries.find((r) => r.id === args.entryId && r.kind !== "income");
             if (!entry)
                 throw new Error("entry_not_found：这笔扣款不存在");
             const others = ledger.refunds.filter((r) => r.matchedEntryId === entry.id && r.id !== refund.id && r.matchStatus === "matched");
@@ -1339,7 +1371,7 @@ export const Actions = {
             return `${shanghaiKey(date)} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
         };
         const yuan = (cents) => (cents / 100).toFixed(2);
-        const labels = { ...LEDGER_CATEGORY_LABELS, ...Object.fromEntries((ledger.customCategories ?? []).map((item) => [item.id, item.name])) };
+        const labels = { ...LEDGER_CATEGORY_LABELS, ...LEDGER_INCOME_LABELS, ...Object.fromEntries((ledger.customCategories ?? []).map((item) => [item.id, item.name])) };
         const cell = (value, index) => {
             let text = value == null ? "" : String(value);
             // 备注、商家和分类名可能含公式开头，导出时按普通文本处理。
@@ -1351,7 +1383,7 @@ export const Actions = {
         for (const row of rows.filter((r) => inScope(r.txnAt))) {
             const back = refunded.get(row.id) ?? 0;
             lines.push({ at: row.txnAt.getTime(), cells: [
-                    "扣款", stamp(row.txnAt), row.merchant, displayMerchantName(row.merchant, aliases),
+                    row.kind === "income" ? "收入" : "扣款", stamp(row.txnAt), row.merchant, displayMerchantName(row.merchant, aliases),
                     labels[row.category], row.channel ?? extractChannel(row.smsRaw),
                     yuan(row.amountCents), back ? yuan(back) : "", yuan(row.amountCents - back),
                     sourceLabel(row.source),

@@ -200,7 +200,11 @@
 ```jsonc
 { "ok": true, "generatedAt": "…", "today": "2026-01-20", "currentMonth": "2026-01",
   "basis": "net", "scopeNote": "口径一句话", "hasData": true, "dataStartDate": "2025-10-01",
-  "firstEntryDate": "2025-10-01", "customCategories": [ { "id": "custom_1", "name": "工作餐" } ],
+  "firstEntryDate": "2025-10-01", "customCategories": [ { "id": "custom_1", "name": "工作餐", "kind": "expense", "icon": "food" } ],
+  // 月历、近 30 天与本工资周期使用相同的收支汇总结构。
+  "calendar": { "from": "2026-01-01", "to": "2026-01-31", "expenseCents": 0, "incomeCents": 0,
+                "expenseCategories": [], "incomeCategories": [], "days": [], "pending": { "totalCents": 0, "count": 0 } },
+  "recentOverview": { /* 同 calendar */ }, "cycleOverview": { /* 同 calendar */ },
 
   // 双指标。Metric = { totalCents, count, dailyAvgCents, elapsedDays,
   //                    refundDeductedCents, refundDeductedCount }（毛额口径退款两项为 0）
@@ -265,13 +269,13 @@
 
 ### `saveLedgerCategory`（saveledgercategory）
 
-- 请求 `{ id?, name }`。不传 `id` 时新增，传自定义分类编号时改名。名称限 20 字，同一账本内不得重名。
-- 响应 `{ category: { id, name } }`。改名沿用原编号，现有账目与商家规则仍指向该分类。
+- 请求 `{ id?, name, kind?, icon? }`。不传 `id` 时新增，传自定义分类编号时可编辑名称和图标。`kind` 为 `expense` 或 `income`，旧分类默认支出。同一收支类型下名称限 20 字且不得重名。
+- 响应 `{ category: { id, name, kind, icon } }`。编辑沿用原编号，现有账目与商家规则仍指向该分类。
 
 ### `saveLedgerExpense`（saveledgerexpense）
 
-- 请求 `{ id?, requestId?, date, amountCents, category, note? }`。新增传 `requestId` 去重，编辑传手工账目 `id`；日期不晚于当天，金额为正数整数分，备注限 80 字。
-- 响应 `{ entry: LedgerEntry }`。账目来源为 `manual`，备注随明细返回。已关联退款的账目需解除配对后才能修改金额或日期。
+- 请求 `{ id?, requestId?, date, amountCents, category, note?, kind? }`。新增传 `requestId` 去重，编辑传手工账目 `id`。类型默认为支出，收入传 `income`，分类须匹配类型。日期不晚于当天，金额为正数整数分，备注限 80 字。
+- 响应 `{ entry: LedgerEntry }`。账目来源为 `manual`，类型与备注随明细返回。收入不进入退款匹配。已关联退款的账目需解除配对后才能改金额、日期或转为收入。
 
 ### `linkRefund`（linkrefund）
 

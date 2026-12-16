@@ -80,7 +80,7 @@ function screen(v) {
     obj(s, `series[${i}]`); str(s.name, "series.name"); str(s.type, "series.type"); str(s.slug, "series.slug");
   });
 }
-const MONTH = /^\d{4}-\d{2}$/;
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
 const LEDGER_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** 校验上海日期键，拒绝会被 Date 自动进位的日期。 */
 function ledgerDay(value, name) {
@@ -169,9 +169,12 @@ const CHECKS = {
   saveLedgerCategory(args) {
     str(args.name, "分类名称", { min: 1, max: 20 });
     if (args.id !== undefined) str(args.id, "分类编号", { min: 1, max: 40 });
+    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "分类类型");
+    if (args.icon !== undefined && (typeof args.icon !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(args.icon))) bad("图标无效");
     return args;
   },
   saveLedgerExpense(args) {
+    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "收支类型");
     int(args.amountCents, "金额（分）", { min: 1, max: 100000000 });
     ledgerDay(args.date, "消费日期");
     str(args.category, "分类", { min: 1, max: 40 });
