@@ -94,7 +94,7 @@ curl -s -X POST localhost:3000/api/actions -H 'content-type: application/json' \
    这里是零依赖 Node + JSON 文件库（表与字段一一对应），天气定时在服务端内，
    每日刷新/记账汇总由你自己的脚本经 `examples/` 导入。界面与计算逻辑同一份代码。
 2. **数据**：种子全部虚构、日期相对首次启动生成；固定城市、记账口径、工资约数
-   是环境变量。壁纸是同一批 31 张，压成 1920px WebP 控制仓库体积。
+   是环境变量。壁纸是同一批 31 张；图片二进制不进 Git，`npm start` / Docker 首次启动自动下载到 `assets/wallpapers/`（已有的跳过，失败下次启动重试，不挡服务）。
 3. **时区**：日期逻辑固定 Asia/Shanghai（和动态版一致）；不在这个时区用，
    倒数日和记账周期按上海墙钟算——这是已知限制，不是 bug。
 

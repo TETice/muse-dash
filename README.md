@@ -27,7 +27,7 @@ docker compose up    # Node 版本锁死在 Dockerfile，数据挂 ./data
 | `index.html` + `client/` | Dash 前端：`app.js` 接同源接口，`legacy.js` 主界面，`farm.js` 农场（实时生长版），`aquarium.js` 水族馆（像素玻璃展厅），`ledger.js` 记账，`theme.css` 全部样式 |
 | `server/` | 零依赖 Node 服务端：`index.mjs` HTTP 与定时天气，`actions.mjs` 全部 18 个接口的真逻辑，`validate.mjs` 入参校验，`store.mjs` JSON 文件库，`config.mjs` 环境变量 |
 | `seed/seed.mjs` | 首次启动虚构种子，字段形状与真实数据一致、日期相对生成 |
-| `assets/wallpapers/` | 31 张真实风景壁纸（跑 `node scripts/download-wallpapers.mjs` 下载，来源在 `client/wallpapers.js`） |
+| `assets/wallpapers/` | 31 张真实风景壁纸（`npm start` / Docker 首次启动自动下载缺失的，已有的跳过；来源在 `client/wallpapers.js`） |
 | `examples/` | 可选数据源导入：每日任务/日程（Gmail/Calendar）、影视、银行短信记账 |
 | `scripts/` | `smoke.mjs` 全接口冒烟测试，`import.mjs` JSON 导入 |
 | `docs/REPLICATION.md` | 1:1 复刻验收清单（桌面/手机逐项）与同步纪律 |
@@ -41,7 +41,7 @@ docker compose up    # Node 版本锁死在 Dockerfile，数据挂 ./data
 - **日程与日历**：倒数日，月 / 周 / 日三模式，农历（Intl chinese 日历），国务院放假调休表（班 / 休标记，未收录年份不推测），西方节日，自己新建 / 编辑日程。
 - **天气**：服务端拉 Open-Meteo（无 key，每小时一次、只在上海时间 07:00–23:00 执行），跟随定位（坐标只存小数点后 2 位、不后台追踪）或固定城市，失败保留旧快照如实标注，天气卡与日历格子的真实天气动画。
 - **影视**：待映电影与剧集片单，大陆档期优先、北美明确标注，双评分未开分留空，导入片单，另存观影安排。
-- **壁纸**：31 张真实风景照片每日轮换，字节在仓库里，不热链。
+- **壁纸**：31 张真实风景照片每日轮换；图片二进制不进 Git，首次启动自动下载到本地 `assets/wallpapers/`，之后不热链。
 - **设置**：15 套配色、明暗模式与强调色独立、密度、默认视图、各区块开关、天气地点模式。
 - **农场**：作物按现实分钟实时生长、关页也计时，一键收割出售、批量播种、清理枯株、自动补种、生长化肥，每季 28 天，16 种作物，全景像素场景可缩放平移。
 - **水族馆**：多水域养鱼、照料与图鉴、像素玻璃展厅、相册、每周任务、认养、经营三页、设施三级升阶、成鱼特展专长、纪念品小摊。
