@@ -1,0 +1,161 @@
+{
+  "_note": "全部为虚构示例数据，不对应任何真实个人。",
+  "dash": {
+    "profile": {
+      "firstName": "示例用户",
+      "city": "示例城市",
+      "timezone": "Asia/Shanghai"
+    },
+    "updatedAt": "示例数据",
+    "dateLabel": "示例日期",
+    "groups": [
+      {
+        "area": "生活",
+        "items": [
+          {
+            "id": "sample-1",
+            "date": "明天",
+            "detail": "这是一条虚构示例任务，用来展示看板的样子。",
+            "request": "示例任务完成了，帮我划掉。",
+            "source": "示例",
+            "status": "needs_you",
+            "nextStep": "把这里换成你自己的下一步。",
+            "summary": "虚构示例：给阳台的花浇水。",
+            "title": "示例：给花浇水"
+          },
+          {
+            "id": "sample-2",
+            "date": "本周",
+            "detail": "虚构示例：整理书桌，旧书捐掉。",
+            "request": "书桌整理完了。",
+            "source": "示例",
+            "status": "in_progress",
+            "summary": "虚构示例任务，金额与日期均为编造。",
+            "title": "示例：整理书桌"
+          }
+        ]
+      },
+      {
+        "area": "学习",
+        "items": [
+          {
+            "id": "sample-3",
+            "date": "下周",
+            "detail": "虚构示例：读完一本小说并写三行笔记。",
+            "request": "读完了。",
+            "source": "示例",
+            "status": "watching",
+            "summary": "虚构示例。",
+            "title": "示例：读书笔记"
+          }
+        ]
+      }
+    ],
+    "agenda": {
+      "today": [
+        {
+          "date": "今天",
+          "month": "示例",
+          "day": "1",
+          "title": "示例日程：晨间散步",
+          "detail": "09:00 · 示例地点"
+        }
+      ],
+      "todayLabel": "今天",
+      "later": [
+        {
+          "date": "明天",
+          "month": "示例",
+          "day": "2",
+          "title": "示例日程：和朋友喝咖啡",
+          "detail": "15:00 · 示例咖啡馆"
+        }
+      ]
+    },
+    "basics": [
+      {
+        "label": "示例提醒：出门前看一眼天气"
+      },
+      {
+        "label": "示例提醒：带水杯"
+      }
+    ],
+    "forecast": {
+      "time": [
+        "2026-01-01",
+        "2026-01-02",
+        "2026-01-03",
+        "2026-01-04",
+        "2026-01-05",
+        "2026-01-06",
+        "2026-01-07"
+      ],
+      "weather_code": [
+        1,
+        2,
+        3,
+        61,
+        2,
+        1,
+        0
+      ],
+      "temperature_2m_max": [
+        12,
+        13,
+        11,
+        10,
+        12,
+        14,
+        15
+      ],
+      "temperature_2m_min": [
+        5,
+        6,
+        5,
+        4,
+        5,
+        6,
+        7
+      ],
+      "precipitation_probability_max": [
+        10,
+        20,
+        30,
+        80,
+        20,
+        10,
+        0
+      ]
+    },
+    "modules": [],
+    "shared": [],
+    "screen": {
+      "updated": "示例",
+      "films": [],
+      "series": []
+    }
+  },
+  "ledger": [
+    {
+      "date": "2026-01-02",
+      "merchant": "示例面馆",
+      "amount": -28.0,
+      "category": "food",
+      "note": "示例"
+    },
+    {
+      "date": "2026-01-03",
+      "merchant": "示例超市",
+      "amount": -86.5,
+      "category": "shopping",
+      "note": "示例"
+    },
+    {
+      "date": "2026-01-05",
+      "merchant": "示例退款",
+      "amount": 12.0,
+      "category": "refund",
+      "note": "示例"
+    }
+  ]
+}

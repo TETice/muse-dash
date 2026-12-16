@@ -1,0 +1,2494 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>甜筒的水族馆</title>
+<style>
+*{box-sizing:border-box}
+:root{font:15px "Microsoft YaHei",system-ui,sans-serif;color:#302853;--purple:#7351ce}
+body{margin:0;background:#16406c;overflow:hidden}
+button,input,select{font:inherit;color:inherit;border:0;border-radius:14px;padding:11px 15px;background:#ffffffac}
+button{cursor:pointer;display:inline-flex;justify-content:center;align-items:center;gap:7px;font-weight:600;transition:background .2s,transform .2s}
+button:hover{background:white;transform:translateY(-2px)}
+button:active{transform:translateY(1px)}
+button:focus-visible,input:focus,select:focus{outline:3px solid #b299ff}
+svg{width:20px;height:20px;flex:none}
+canvas{image-rendering:pixelated}
+#sea{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
+#sea.feeding{cursor:crosshair}
+.glass,dialog{background:linear-gradient(130deg,#faf7ffed,#e5dbffcf);border:1px solid #ffffffab;box-shadow:0 8px 34px #2920582b,inset 0 1px #fff8;backdrop-filter:blur(16px)}
+header{position:fixed;top:max(22px,env(safe-area-inset-top));left:3%;right:3%;display:flex;align-items:center;gap:10px;pointer-events:none}
+header button,nav button{pointer-events:auto}
+h1{font-size:clamp(17px,2vw,25px);letter-spacing:1px;display:flex;align-items:center;gap:10px;color:white;text-shadow:0 2px 6px #263e8088;margin:0 auto 0 0}
+#logo{width:54px;height:40px;filter:drop-shadow(0 3px 1px #27366455)}
+header button{min-height:44px;font-size:14px}
+nav{position:fixed;bottom:max(24px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);display:flex;gap:5px;padding:7px;border-radius:22px;white-space:nowrap}
+nav button{background:transparent;padding:14px 20px}
+.primary,.primary:hover{background:linear-gradient(145deg,#9471ee,#6740bd);box-shadow:0 3px 8px #5332a035,inset 0 1px #fff4;color:white}
+#hint,#msg{position:fixed;bottom:calc(max(24px,env(safe-area-inset-bottom)) + 82px);left:50%;transform:translateX(-50%);color:white;text-shadow:0 1px 4px #123556;font-size:14px;text-align:center;pointer-events:none;width:max-content;max-width:94%;padding:7px 14px;background:#09285470;border-radius:24px}
+#msg{bottom:auto;top:16%;background:#132441d9;z-index:3}
+[hidden]{display:none!important}
+.hide header,.hide nav,.hide #hint,.hide #msg{display:none}
+dialog{padding:22px;width:min(520px,94vw);max-height:88dvh;overflow:auto;border-radius:25px;color:inherit;background:#f4effffc}
+dialog::backdrop{background:#11244866;backdrop-filter:blur(4px)}
+.row{display:flex;align-items:center;gap:9px}
+h2{font-size:20px;margin:0 auto 0 0}
+p{color:#665f80;line-height:1.65;font-size:14px}
+#close{width:36px;height:36px;padding:0;font-size:22px}
+#tabs{display:flex;gap:4px;padding:4px;background:#e7defa;border-radius:14px;margin-top:12px}
+#tabs button{flex:1;padding:8px 4px;background:transparent;font-size:14px}
+#tabs button.active{background:white;box-shadow:0 1px 6px #46376720}
+#grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:12px;max-height:42dvh;overflow:auto;padding:2px}
+#grid button{flex-direction:column;font-size:13px;padding:6px 0;border:2px solid transparent;gap:2px;background:linear-gradient(#233b65,#165878);color:white}
+#grid button.active{border-color:#fff;box-shadow:0 0 0 2px #8154da;background:linear-gradient(#443886,#296aae)}
+#grid canvas{width:94%;max-width:128px}
+#trait{font-size:13px;margin:12px 0}
+.wallet{display:inline-flex;gap:5px;align-items:center;font-size:13px;font-variant-numeric:tabular-nums}
+.wallet:before{content:"";width:13px;height:13px;border:1px solid #af6326;background:#ffdb53;box-shadow:inset 0 0 0 2px #fff495,inset 0 0 0 3px #d9902f;border-radius:50%}
+#add{gap:6px}
+.market{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;padding:10px 12px;margin-top:12px;border-radius:12px;background:#fff9;font-size:13px}
+.market button{font-size:13px;padding:9px 12px}
+button:disabled{opacity:.55;cursor:default;transform:none}
+#buy{white-space:nowrap}
+#tradeNote{margin:9px 0 0;font-size:13px;color:#654391}
+@media(max-width:620px){#add{flex-direction:row;flex-wrap:wrap;gap:2px 5px}#add svg{display:none}#add .wallet{flex-basis:100%;justify-content:center;font-size:12px}}
+.list{margin-top:12px;display:grid;gap:8px}
+.list button{justify-content:start;text-align:left;overflow-wrap:anywhere}
+.list canvas{width:72px}
+small{font-size:12px;color:#69627f;display:block;font-weight:400;margin-top:3px}
+progress{width:100%;height:14px;accent-color:var(--purple)}
+#portrait{display:block;width:170px;margin:auto}
+@media(max-width:620px){
+header{gap:5px;top:max(12px,env(safe-area-inset-top))}
+header button{padding:9px;min-height:38px;font-size:12px;gap:4px}
+h1{gap:3px;letter-spacing:0}#logo{width:34px;height:27px}
+nav{width:min(95%,400px);gap:1px;bottom:max(13px,env(safe-area-inset-bottom))}
+nav button{padding:8px 3px;flex:1;font-size:12px;flex-direction:column;gap:4px}
+dialog{padding:16px}#grid{gap:3px}#grid button{font-size:12px}
+#hint{font-size:12px}
+}
+@media(max-width:380px){#logo,#weather svg{display:none}}
+@media(max-height:530px){header{top:6px}nav{bottom:5px}nav button{padding:7px 15px}#hint{bottom:62px}}
+.opsCard{border:1px solid #ddd4f5;border-radius:16px;background:#fff9;padding:14px;margin:12px 0;line-height:1.55}
+.opsCard p{margin:5px 0}.opsCard button,#returnOps{padding:9px 13px;background:#e9dfff;color:#553999}
+.opsCard button.primary{background:#7351ce;color:white}
+.opsRow,.tools{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.tools button{flex:1;white-space:nowrap;font-size:14px;color:#543491}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);border-radius:16px;background:linear-gradient(115deg,#503b9b,#7956ca);color:#efe9ff;margin:14px 0;padding:15px 0;text-align:center;font-size:12px}
+.totals b{display:block;color:white;font-size:20px;font-variant-numeric:tabular-nums;margin-top:4px}
+.entry{padding:9px 0;border-bottom:1px solid #ebe4fa;overflow-wrap:anywhere}
+.entry b{color:#6840bd}
+@media(max-width:620px){
+ .tools{gap:4px}.tools button{padding:12px 4px;font-size:13px}
+ nav button{white-space:nowrap;font-size:11px;padding-inline:1px}
+ .opsCard{padding:10px;font-size:14px}
+}
+@media(min-width:621px) and (max-width:720px){nav button{padding-inline:11px}}
+.goal{background:linear-gradient(110deg,#fffaf0,#fff8);border-color:#ecdbb7}
+.goal .row{margin-top:5px}
+.goal progress{flex:1;min-width:0;width:auto;accent-color:#c68432}
+.goal span{font-size:13px;color:#825523}
+.careFilters{display:grid;grid-template-columns:repeat(4,1fr);gap:3px;margin:14px 0}
+.careFilters button{font-size:13px;padding:10px 1px}
+.careFilters [aria-pressed=true]{background:#7150c8;color:white}
+.list button span{flex:1;min-width:0}
+.list button progress{display:block;height:6px;margin-top:5px}
+.list canvas{background:#254669;border-radius:10px;padding:5px}
+#buyKind{font-size:13px;color:#5c38ad}
+@media(max-width:380px){.careFilters button{font-size:11px}.list button{padding:8px}}
+form.row button{white-space:nowrap;flex:none}
+form.row input{flex:1 1 0;min-width:0;width:0;padding-inline:10px;font-size:16px}
+#content h2,dialog h2{min-width:0;overflow-wrap:anywhere}
+@media(max-width:365px){#content .tools button{padding-inline:4px}#content .careFilters button{padding-inline:1px}}
+#business{position:relative}
+#business.reward:after{content:"";position:absolute;width:8px;height:8px;border-radius:50%;background:#ffb83c;top:4px;right:5px;box-shadow:0 0 0 2px #fff8e4}
+#grid .shopFish{position:relative;overflow:hidden}
+.shopFish i{position:absolute;top:3px;right:4px;padding:1px 5px;font-size:10px;font-style:normal;color:#eeeaff;background:#1d3654cc;border-radius:7px}
+.shopFish i.raised{color:#ffe493}
+.opsRow #tabs{flex:1;margin:8px 0 0}.opsRow #tabs button{padding:7px 3px;font-size:13px}#shopFilter{margin:8px 0 0;padding:6px 8px;border:1px solid #d6c9f3;font-size:12px;color:#5e409b}
+#shopFilter[aria-pressed=true]{color:white;background:#7452c8}
+#grid .noneLeft{grid-column:1/-1;text-align:center;padding:16px 6px;color:#6a578b}
+#grid .noneLeft button{display:block;margin:14px auto 0;background:#7751c7;padding:8px 14px}
+@media(max-width:360px){#content button:not(.shopFish){padding-inline:9px}.market{padding-inline:8px}#content h2{overflow-wrap:anywhere}}
+.opsCard.gallery{background:linear-gradient(122deg,#263d78,#6460bc);color:white}
+.gallery small,#estimate small{display:block;margin:5px 0 8px}.gallery small{color:#e4ebff}
+#stage{display:flex;justify-content:space-evenly;align-items:center;min-height:82px;border-radius:16px;background:radial-gradient(ellipse at top,#348eb1,#15305b);color:white;text-align:center;font-size:13px;margin:12px 0}
+#stage:empty{display:none}#stage>div{flex:1;min-width:0;max-width:33%;overflow:hidden;text-overflow:ellipsis;padding:7px 0}
+#stage>div>div,#roster span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#stage canvas{width:100%;max-width:124px}
+#roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:8px;max-height:30dvh;overflow:auto}
+#roster button{display:grid;grid-template-columns:40px minmax(0,1fr);font-size:13px;padding:7px 4px;gap:4px;border:2px solid transparent}
+#roster canvas{width:40px}#roster small{grid-column:1/-1;font-size:11px}
+#roster button[aria-pressed=true]{background:#e2d9ff;border-color:#8560da}
+.shooting nav,.shooting #hint,.shooting header{display:none}
+#finder{position:fixed;bottom:max(16px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);text-align:center;font-size:13px;width:min(92%,410px);background:#12264fe6;color:white;padding:12px;border-radius:20px;pointer-events:none}
+#finder button{pointer-events:auto;padding:7px 12px;font-size:13px}
+#meter{margin:14px auto;width:90%;background:linear-gradient(90deg,#557091 26%,#a790fb 26% 41%,#ffdb70 41% 59%,#a790fb 59% 74%,#557091 74%);height:9px;border-radius:9px;position:relative}
+#needle{position:absolute;top:-5px;height:19px;width:4px;background:white;border-radius:3px;transform:translateX(-50%);box-shadow:0 0 4px #04204c}
+#print{width:100%;border-radius:14px;margin-top:12px}#caption{display:block;overflow-wrap:anywhere}
+.opsCard small{line-height:1.5}
+.samples,.play{display:flex;gap:7px;margin:10px 0}
+.samples span,.play button{flex:1;min-width:0;text-align:center}
+.samples span{background:#eeeaf4;color:#716985;border-radius:9px;font-size:12px;padding:7px 0}
+.samples .got{background:#ccedfe;color:#195288;font-weight:700}
+.play button{flex-direction:column;gap:3px;background:linear-gradient(120deg,#e6daff,#f5e8ff);color:#553b96;font-size:15px;padding:11px 2px}
+.play #sail{background:linear-gradient(120deg,#d2eaff,#e8f5ff);color:#24517c}
+.play small{font-size:12px;font-weight:500;color:inherit}#voyageState{margin-top:14px;font-size:14px}
+#weekChart,#prices{display:flex;gap:4px;margin:10px 0}
+#weekChart button,#prices button{flex:1;min-width:0;display:block;text-align:center;font-size:12px;padding:6px 0;background:#f3f0fc}
+#weekChart button{font-size:10px}
+#prices small,#compare,#dayTotals{display:block}#dayTotals{font-weight:bold;color:#4a3781}
+#weekChart button[aria-pressed=true],#prices button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #8561d7;background:#e9e0ff}
+#weekChart span{display:flex;gap:2px;align-items:end;height:58px;justify-content:center;margin:0 0 6px}
+#weekChart i{width:21%;background:#8962d4;border-radius:3px 3px 0 0}
+#weekChart i+i{background:#f4a267}
+.gallery .opsRow>div{flex:1;min-width:130px}.gallery .opsRow small{font-size:12px}
+.play #coop{background:linear-gradient(120deg,#fbe1df,#fff1dc);color:#8b4436}
+@media(max-width:390px){#content .play button{padding:10px 0;font-size:13px}#content .play small{font-size:10px}}
+#content #weekChart button{padding-inline:0;white-space:nowrap}
+#guide{font-size:13px;padding:4px 3px;color:#56448f}
+#guide summary{cursor:pointer}#nextAction{font-weight:700;color:#513798}
+.shopControls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.shopControls button,.shopControls select{padding:7px;font-size:12px}
+.shopControls button[aria-pressed=true]{background:#7452c8;color:white}
+.shopControls label{display:flex;align-items:center;margin:0;gap:4px;font-size:12px}
+#grid .shopFish small{color:#ffe49f;font-weight:700;margin:0}
+#grid .shopFish.beyond small{color:#e2e6f9}
+#buy{white-space:nowrap}
+.shopPlan,.opsLinks{margin:7px 0 10px}
+.shopPlan button,.opsLinks button{font-size:13px;padding:8px 10px;color:#553791}
+.orderChooser{display:flex;gap:8px;margin:6px 0;font-size:13px}.orderChooser select{font-size:13px;padding:6px}
+#roomArrow{position:fixed;right:max(8px,env(safe-area-inset-right));top:45%;width:39px;height:52px;padding:0;font-size:30px;color:#463b68}
+.inHall #roomArrow{right:auto;left:max(8px,env(safe-area-inset-left))}
+#roomGuests{display:none;position:fixed;top:clamp(60px,10vh,90px);left:50%;transform:translateX(-50%);color:#cce8ff;font-size:13px;white-space:nowrap;letter-spacing:.04em;pointer-events:none}
+.inHall #roomGuests{display:block}
+.hide #roomArrow,.hide #roomGuests,.shooting #roomArrow,.shooting #roomGuests{display:none}
+.moveTeam{display:flex;align-items:center;gap:6px;margin-top:9px;font-size:12px}.moveTeam input{width:16px;height:16px;margin:0;flex:none;accent-color:#7452c8}
+@media(max-width:380px){#roomArrow{width:34px;height:46px}.opsLinks{justify-content:flex-start}.opsLinks button{padding-inline:7px}}
+#albumGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#albumGrid .opsCard{margin:0;padding:7px;overflow-wrap:anywhere}
+#albumGrid img{display:block;width:100%;border-radius:8px}
+#albumGrid b{font-size:12px}#albumGrid .opsRow button{font-size:11px;padding:5px}
+#hallPoster{display:none;position:fixed;top:clamp(58px,9vh,94px);right:5%;width:clamp(45px,9vw,100px);padding:3px;border-radius:6px;background:#526990;box-shadow:0 0 14px #8bd4ff45}
+#hallPoster img{width:100%;border-radius:3px}
+.inHall #hallPoster{display:flex}
+.hide #hallPoster,.shooting #hallPoster{display:none}
+.careCard .mealDays{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;margin-top:8px}
+.mealDays>div{display:grid;gap:3px;text-align:center;background:#f0e9f9;border-radius:8px;padding:5px 0}
+.mealDays .today{background:#e5d8ff;color:#543296}
+.mealDays small{font-size:10px;margin:0;white-space:nowrap}
+.pelletDots{display:inline-flex;gap:4px}
+.pelletDots i{display:block;width:9px;height:9px;border-radius:50%;background:#e9dbf1;border:1px solid #cfb9e4}
+.pelletDots .eaten{background:#f8d17a;border-color:#bf8f4b}
+#feedTray{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(24px,env(safe-area-inset-bottom)) + 106px);display:flex;gap:4px;border-radius:14px;padding:3px}
+#feedTray button{padding:5px 12px;border-radius:10px;font-size:12px;color:#46326e;white-space:nowrap}
+#feedTray button[aria-pressed=true]{background:#7656cb;color:white}
+#feedTray button:nth-child(1)::before,#feedTray button:nth-child(2)::before,#feedTray button:nth-child(3)::before{content:"";width:5px;height:5px;border-radius:50%;background:#a8d5e7}
+#feedTray button:nth-child(2)::before{background:#ffdc78}#feedTray button:nth-child(3)::before{background:#ff9d75}
+@media(max-height:530px){#feedTray{bottom:89px}}
+.careRoom{justify-content:space-between;gap:6px;margin-top:8px}
+.careRoom label{display:flex;align-items:center;gap:6px;margin:0;font-size:13px}
+.careRoom select{padding:6px;font-size:13px}
+#feedingHelp{position:fixed;bottom:calc(max(24px,env(safe-area-inset-bottom)) + 78px);left:0;right:0;display:flex;flex-direction:column;align-items:center;gap:5px;pointer-events:none}
+#feedingHelp #feedTray,#feedingHelp #hint{position:static;transform:none}
+#feedTray{pointer-events:auto}
+@media(max-height:530px){#feedingHelp{bottom:61px}}
+#fishWatch{position:fixed;top:clamp(68px,10vh,96px);left:50%;transform:translateX(-50%);display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:auto auto;column-gap:7px;align-items:center;padding:7px 9px;width:min(90vw,375px);border-radius:15px;font-size:13px}
+#fishWatch b,#fishWatch small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#fishWatch small{grid-column:1;grid-row:2;margin:0;color:#533d7d}
+#fishWatch button{grid-row:1/3;padding:8px;font-size:12px}
+.hide #fishWatch,.shooting #fishWatch{display:none}
+#observeFish{font-size:13px;padding-inline:8px;white-space:nowrap}
+@media(max-width:365px){#content #observeFish,#content #serve,#content #back{padding-inline:5px;font-size:12px}}
+#roomArrow{flex-direction:column;gap:0}
+#roomArrow span{line-height:.8}
+#roomArrow small{font-size:9px;line-height:1;color:inherit;margin:3px 0 0;white-space:nowrap}
+.careSearch{display:flex;align-items:center;gap:8px;margin:8px 0}
+.careSearch input{flex:1;min-width:0;font-size:16px;padding:8px 10px}
+.careSearch small{margin:0;white-space:nowrap}
+.careActions{flex-wrap:wrap;gap:6px}
+.careActions button{padding:8px;font-size:13px;white-space:nowrap}
+</style>
+</head>
+<body>
+<canvas id="sea" aria-label="水族馆，开启投喂后点击水域撒食，点击鱼儿查看详情"></canvas>
+<header><h1><canvas id="logo" width="40" height="30"></canvas><span>甜筒的水族馆</span></h1>
+<button id="weather" class="glass" aria-label="天气与昼夜"></button>
+<button id="hide" class="glass" title="隐藏界面，点击画面恢复" aria-label="隐藏界面"></button></header>
+<button id="roomArrow" class="glass" title="前往展厅" aria-label="前往展厅"><span>›</span><small>展厅</small></button><div id="roomGuests" role="status"></div><button id="hallPoster" title="查看海报与相册" aria-label="查看海报与相册" hidden><img alt=""></button><div id="fishWatch" class="glass" hidden><b></b><small></small><button id="watchFeed">喂这条</button><button id="watchClose" aria-label="结束观察">×</button></div><div id="feedingHelp"><div id="feedTray" class="glass" aria-label="饲料沉降方式" hidden></div><div id="hint"></div></div><div id="msg" role="status" hidden></div>
+<nav class="glass"><button id="add" class="primary">鱼店 <span class="wallet" id="balance"></span></button><button id="feed" aria-pressed="false">投喂</button><button id="mine">我的鱼</button><button id="business">经营</button><button id="config">设置</button></nav>
+<div id="finder" hidden><span id="photoTip"></span><div id="meter"><i id="needle"></i></div><div class="opsRow">指针到金色区时点鱼得三星<button id="cancelPhoto">退出摄影</button></div></div>
+<dialog id="panel"><div class="row"><h2></h2><button id="close" aria-label="关闭">×</button></div><div id="content"></div></dialog>
+<script>
+'use strict';
+const $=s=>document.querySelector(s),sea=$('#sea'),ctx=sea.getContext('2d'),panel=$('#panel'),content=$('#content');
+const paths={
+ business:'M3 20h18M5 16v-4h2v4M11 16V8h2v8M17 16V4h2v12',
+ add:'M3 10l2-6h14l2 6Q19 14 15 11Q12 14 9 11Q5 14 3 10M5 13v7h14v-7M10 20v-5h4v5',feed:'M5 10h14l-2 10H7ZM8 6h.1M14 3h.1M16 7h.1',
+ mine:'M6 12Q14 1 22 12Q14 23 6 12ZM6 12l-4-5v10zM16 11h.1',
+ config:'M3 6h6m4 0h8M3 17h11m4 0h3M9 3h4v6H9zM14 14h4v6h-4z',
+ hide:'M2 12Q12-3 22 12Q12 27 2 12ZM15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0',
+ sun:'M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0',
+ cloud:'M6 17a4 4 0 0 1 0-8 6 6 0 0 1 12 1 3.5 3.5 0 0 1 0 7Z',
+ moon:'M20 15A9 9 0 0 1 9 3a9 9 0 1 0 11 12Z'
+};
+function icon(id){return '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[id]+'"/></svg>'}
+for(const id of ['add','feed','mine','business','config','hide'])$('#'+id).insertAdjacentHTML('afterbegin',icon(id));
+let timer;
+function notify(text){clearTimeout(timer);$('#msg').textContent=text;$('#msg').hidden=false;timer=setTimeout(()=>$('#msg').hidden=true,2900)}
+function openPanel(title,html){clearObservation();if(feeding)setFeeding(false);panel.scrollTop=0;$('h2').textContent=title;content.innerHTML=html;if(!panel.open)panel.showModal()}
+$('#close').onclick=()=>panel.close();
+panel.onclick=e=>{if(e.target===panel && !panel.matches(':hover'))panel.close()};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),rand=(a,b)=>a+Math.random()*(b-a);
+const {sin,cos,PI,round,hypot}=Math;
+// 每种鱼的主色、鳍色、花纹色、身长、身高、尾长、游速和性格。
+const species=[
+ ['金鱼','#ff9d2c','#ed5623','#fff1b3',9,7,10,17,'悠闲'],
+ ['锦鲤','#fff2cf','#e64325','#273452',13,5,6,22,'亲人'],
+ ['小丑鱼','#ff791d','#be441a','#fff6df',10,6,5,25,'好奇'],
+ ['神仙鱼','#fff0bf','#fcca52','#383d59',7,9,6,16,'优雅'],
+ ['斗鱼','#627cfb','#b43291','#6bf0ff',8,5,13,20,'独行'],
+ ['孔雀鱼','#5ed9cc','#ff7548','#303079',7,4,12,27,'活泼'],
+ ['蓝唐王鱼','#3188ff','#ffd644','#172974',11,7,6,23,'群游'],
+ ['灯鱼','#40eaff','#ff525e','#265aa3',8,3,4,31,'群游'],
+ ['蝶鱼','#ffde43','#f59527','#252949',8,8,5,19,'温顺'],
+ ['河豚','#eeb343','#e98a49','#864831',9,9,4,14,'慢悠悠']
+];
+// 固定鱼种顺序以兼容原有存档。
+const fishGroups=[
+ [
+ ['虎鲨',115,'巡游'],['平滑锤头鲨',102,'巡游'],['平鳍旗鱼',88,'迅游'],
+ ['珍鲹',66],['澳洲斑点水母',48,'漂浮'],['锯鳐',94,'巡游'],
+ ['大梭鱼',75,'迅游'],['庞氏马鲛',60],['大西洋鮟鱇鱼',47],['红石蟹',38,'横移'],
+ ['青条鳃棘鲈',42],['六带鲹',44],['豹纹鳃棘鲈',42],['灰鳞鲀',44],
+ ['大西洋鲣',47],['黄鳍拟鲹',55],['马鲛',51],['乌鳍石斑鱼',50],['大西洋鲱鱼',42],
+ ['蓝面鸳鸯鱼',30],['大斑躄鱼',28],['纹笛鲷',33],['黄尾鲷',35],['纵带羊鱼',35],['细鳞圆鲹',36],['虎虾',35,'摆动']
+ ],
+ [
+ ['巨口鲨',112,'巡游'],['皱鳃鲨',105,'摆动'],['长吻银鲛',84,'巡游'],
+ ['甘氏巨螯蟹',67,'横移'],['青鳍星鲀',57],['尖牙鱼',40],
+ ['鹦鹉螺',31,'漂浮'],['海天使',34,'漂浮'],['雪茄达摩鲨',64],
+ ['棘茄鱼',36],['细鳍狮子鱼',35],['帆鳍鲂',48],['三齿鲀',42]
+ ],
+ [
+ ['短尾真鲨',108,'巡游'],['豹纹鲨',90,'摆动'],['黑鳍鲨',96,'巡游'],
+ ['海鳝',81,'摆动'],['箱水母',54,'漂浮'],['洪堡鱿鱼',67,'喷射'],
+ ['辐纹蓑鲉',36],['长刺真鲉',28],['六斑刺鲀',38],['毒拟鲉',30],
+ ['白对虾',42,'摆动'],['长枪乌贼',46,'喷射'],['暗鳍鲻',49]
+ ]
+];
+const marine=[],categories=['海洋','深海','夜间'];
+fishGroups.forEach((group,zone)=>group.forEach(([name,size,motion='游动'])=>{
+ const speed=({'巡游':19,'迅游':32,'漂浮':9,'横移':11,'喷射':24,'摆动':17})[motion]||22;
+ const school=/鲹|鲱|鲣|笛鲷|羊鱼/.test(name)&&motion!=='横移';
+ const layer=motion==='横移'||/石斑|躄鱼|锯鳐|鮟鱇|海鳝/.test(name)?'近底':motion==='漂浮'||school?'上层':'中层';
+ marine[species.length]={size,motion,zone,layer,school};
+ species.push([name,null,null,null,null,null,null,speed,motion])
+}));
+
+/** 在空白透明画布上按像素生成每种鱼，复用绘制结果。 */
+function buildMarine(fish,k){
+ const big=[0,1,2,5,26,27,28,39,40,41,42].includes(k);
+ const invert=[4,9,25,29,32,33,43,44,49,50].includes(k);
+ const texture=document.createElement('canvas'),c=texture.getContext('2d');
+ texture.width=big?100:invert?60:50;
+ texture.height=big?42:invert?44:36;
+ function dot(color,x,y,r=1,b=r){oval(c,round(x),round(y),r,b,color)}
+ function line(color,x,y,u,v,width=1){
+  const steps=Math.max(1,Math.ceil(hypot(u-x,v-y)));
+  for(let i=0;i<=steps;i++)rect(c,x+(u-x)*i/steps,y+(v-y)*i/steps,width,width,color)
+ }
+ // 逐行填充轮廓，避免矢量边缘混入半透明像素。
+ function poly(color,...points){
+  for(let y=0;y<texture.height;y++){
+   const xs=[];
+   for(let i=0;i<points.length;i+=2){
+    const j=(i+2)%points.length,x=points[i],a=points[i+1],b=points[j+1];
+    if((a>y)!==(b>y))xs.push(round(x+(y-a)*(points[j]-x)/(b-a)))
+   }
+   xs.sort((a,b)=>a-b);
+   for(let i=0;i<xs.length;i+=2)rect(c,xs[i],y,xs[i+1]-xs[i]+1,1,color)
+  }
+ }
+ /** 大型鱼的背鳍、鳃裂、尾叉和吻部。 */
+ function large(k){
+  const [back,side,belly]=({
+   0:['#335468','#75939e','#e6edf1'],1:['#474358','#8a8492','#f4e5da'],
+   2:['#144582','#5699dd','#fff4db'],5:['#976036','#dfaf68','#fff1bf'],
+   26:['#545363','#9998a1','#dddfeb'],27:['#383647','#656177','#b9b1aa'],
+   28:['#807cce','#c1cdfa','#f4fcff'],39:['#374458','#84949d','#fff5e1'],
+   40:['#84432e','#ca8955','#ffdc9a'],41:['#796242','#c7a259','#fff3c9'],
+   42:['#393548','#635657','#deb764']
+  })[k],ink='#152439',dark=k===40||k===5?'#452638':'#1d2e46';
+  if(k===42||k===27){
+   poly(back,1,14,15,20,29,21,58,14,81,13,94,17,98,22,86,26,60,25,25,27,10,23);
+   poly(side,9,20,25,24,62,19,85,17,97,22,77,22,29,26);
+   if(k===27){
+    poly(dark,34,22,27,30,41,25,48,23);
+    for(let i=0;i<6;i++)line('#c35249',71+i*2,16,69+i*2,23);
+    poly(back,83,22,98,29,94,30,82,26);
+   }else for(let i=0;i<23;i++)dot(belly,29+i*2.5,22-i*.23+Math.sin(i*3)*2,1);
+   line(ink,90,22,97,22);dot(ink,90,19,2);dot('#fff',91,18,0);return
+  }
+  const bill=k===2||k===5,nose=bill?73:97,eye=nose-8;
+  poly(back,19,22,2,6,7,8,25,20,10,34,15,24);
+  poly(side,5,9,18,20,23,21,12,29,17,22);
+  if(k===28)poly(back,1,20,14,21,37,16,26,25,15,24);
+  if(k===2){
+   poly(back,29,18,33,2,39,6,49,7,54,5,61,17);
+   for(let i=0;i<8;i++)line(side,34+i*3,6+Math.min(3,i),32+i*3,15);
+  }else{
+   poly(back,41,16,48,8,47,2,53,6,59,15);
+   poly(side,46,14,51,7,56,14);
+   if(k===41||k===39)poly(dark,47,2,53,6,55,9,49,7);
+  }
+  poly(back,16,20,31,18,44,13,59,12,eye,16,nose,21,nose-4,25,eye-6,28,54,30,39,27,25,23,16,23);
+  poly(side,19,21,37,20,50,16,eye-6,17,nose,21,nose-5,25,58,29,33,24);
+  poly(belly,26,23,52,24,eye-7,22,nose-1,21,nose-6,25,eye-6,28,55,30,40,27);
+  if(k===0||k===5)for(let i=0;i<9;i++){
+   const x=32+i*(k===5?4:5);
+   line(dark,x,14+Math.abs(i-4)*.85,x-2,19+i%3,2);
+   if(i%2===0)line(dark,x-2,18,x+1,22)
+  }
+  if(k===40)for(let i=0;i<39;i++)dot(dark,30+i*1.36,20+Math.sin(i*4)*4,1);
+  if(k===1){
+   poly(back,84,14,87,8,94,9,97,16,94,31,89,32,89,23,83,19);
+   dot(side,91,14,3,4);dot(ink,92,29,2)
+  }
+  if(bill){
+   line(side,70,21,98,21,2);
+   if(k===5)for(let i=74;i<98;i+=3)line(belly,i,20,i,23)
+  }
+  poly(dark,51,24,63,23,52,36,44,38);
+  poly(back,53,25,60,24,49,34);
+  poly(back,29,23,38,26,32,31);
+  for(let i=0;i<(k===26?13:4);i++)line(dark,eye-10-i*2,18,eye-9-i*2,23);
+  line(ink,eye+1,23,nose-1,22,k===26?3:1);
+  dot(ink,eye,19,2);dot('#fff',eye+1,18,0)
+ }
+ /** 体高、背色、侧线、鳍色、斑纹和尾型决定小型鱼的外观。 */
+ function reef(k){
+  const designs={
+   3:[10,'345471','adc2cf','526e84','银'],6:[5,'285277','84b8dc','5caadb','点'],7:[6,'254784','70bcf3','476a98','银'],
+   8:[13,'613b36','aa6648','e89040','灯'],10:[9,'186a84','42a7bd','f5c45c','线'],11:[8,'435473','adbdcb','8ca6b2','带'],
+   12:[10,'aa2740','fa593d','ff973c','点'],13:[10,'536a88','99a6c2','a3cae5','菱'],14:[6,'183960','467fba','ffd55a','线'],
+   15:[8,'35659e','99bad5','ffcd36','线'],16:[5,'536581','b8c4d1','8c9bb6','点'],17:[10,'562e58','a86090','db8da1','点'],
+   18:[6,'354884','79a3df','9fcaff','银'],19:[8,'236ec6','60c6f3','ffdb42','线'],20:[12,'c82c47','ff805c','fc9b53','花'],
+   21:[9,'84422f','f5bc60','ffd264','带'],22:[7,'366d95','89bad3','ffdc48','线'],23:[7,'b44236','fe8d56','e74b43','线'],
+   24:[6,'4a71a0','b1cde1','eec25e','银'],30:[10,'785332','d7a657','734542','点'],31:[12,'392e43','8e6050','ddad83','牙'],
+   34:[5,'975734','eab673','b07a44','带'],35:[10,'b72a46','ea604c','ffd378','花'],36:[11,'bd6586','ffabb7','ffd4dc','花'],
+   37:[9,'153167','479ae5','548de0','帆'],38:[13,'a55628','efaf51','de8845','斑'],
+   45:[10,'6e3885','b880d3','ffe1ee','刺'],46:[9,'963237','ed5a32','ffd663','刺'],47:[10,'c88528','ffda61','f8ad42','斑'],
+   48:[9,'846d75','d2b59b','ece2cc','菱'],51:[5,'1d304b','879bb6','273d5a','带']
+  };
+  const [b,back,side,fin,mark]=designs[k],dark='#1d2945',white='#fff3da';
+  const hi='#'+fin,mid='#'+side,low='#'+back;
+  const roundTail=b>=10;
+  poly(low,14,18,1,18-b,roundTail?1:5,18,1,18+b,15,20);
+  poly(hi,13,18,2,20-b,roundTail?2:7,18,2,16+b,13,19);
+  poly(low,17,17,25,17-b,32,Math.max(2,13-b),35,17,35,22,24,21+b);
+  if(mark==='帆')dot('#255497',30,18,14,17);
+  if(mark==='刺'||mark==='菱'||mark==='花')for(let i=0;i<6;i++)line(hi,19+i*4,16,16+i*4,Math.max(1,14-b-i%3*2),2);
+  const end=mark==='灯'?44:46;
+  for(let x=10;x<=end;x++){
+   const t=(x-10)/(end-10),h=Math.round(1+b*Math.pow(Math.sin(t*Math.PI),b>=10?.52:.89)*(.5+.84*t));
+   for(let y=-h;y<=h;y++){
+    let color=y<-.53*h?low:y<h*.42?mid:y<h*.67?'#bdd3dd':white;
+    if(mark==='线'&&Math.abs(y)<=1)color=hi;
+    if(mark==='银'&&y===0)color='#e4faff';
+    if(x<37&&y<h*.53){
+     if('点斑灯'.includes(mark)&&(x*7+y*11)%23<2)color=mark==='灯'?hi:dark;
+     if(mark==='带'&&(x+Math.floor(y*.28))%7<3)color=low;
+     if('花菱刺'.includes(mark)&&(x+Math.abs(y))%10<3)color=mark==='菱'?low:white;
+    }
+    rect(c,x,18+y,1,1,color)
+   }
+  }
+  poly(low,34,19,24,22,28,24,35,20);
+  line(hi,33,20,27,22);
+  if(mark==='灯'){
+   line(hi,33,9,38,2);line(hi,38,2,46,3);dot('#a4ffff',46,4,2)
+  }
+  if(mark==='牙'||mark==='灯'){
+   poly(dark,35,19,47,16,48,24,40,24);
+   for(let x=39;x<47;x+=3)poly(white,x,18,x+2,18,x+1,21,x+1,20);
+   line(hi,38,23,47,24)
+  }else line(dark,43,19,46,19);
+  dot(white,39,16,2);dot(dark,40,16,1);dot('#ffffff',40,15,0)
+ }
+ /** 绘制水母、甲壳类与头足类。 */
+ function special(k){
+  const white='#fff5dc',ink='#1b2546',ice='#d7f5ff';
+  if(k===4||k===43){
+   const box=k===43,r=box?11:17,light=box?'#83ddff':'#ffd79e';
+   for(let i=-3;i<=3;i++){
+    const x=30+i*(box?3:4),end=40-(i*i+3*i+15)%8;
+    for(let y=15;y<end;y++)dot(i%2?ice:light,x+Math.round(Math.sin(y*.49+i)*1.6),y,box?0:1,1);
+    if(!box)dot('#aca4ea',x,end,1,2)
+   }
+   dot('#99caf7',30,14,r,12);dot(ice,30,12,r-2,10);dot(light,30,14,r-4,6);
+   for(let i=-2;i<=2;i++)dot(white,30+i*(box?4:7),18,box?2:4,3);
+   for(let i=0;i<9;i++)dot(white,30+Math.round(Math.sin(i*7)*(r-5)),6+i%4*2,1);
+   return
+  }
+  if(k===9||k===29){
+   const giant=k===29,red=giant?'#bc4c32':'#d53541',gold='#ff9952';
+   for(const side of [-1,1]){
+    for(let i=0;i<4;i++){
+     const x=30+side*(27-i*4),y=giant?8+i*2:17+i*2;
+     line(red,30+side*6,17+i,x,y,3);
+     line(gold,x,y,x-side*2,giant?32:29,2);
+     line(red,x-side*2,giant?32:29,x-side*4,giant?41:34)
+    }
+    const x=30+side*19;
+    line(red,30,19,x,12,3);dot(red,x,11,5,4);
+    line(gold,x,11,x+side*4,5,3);line(gold,x,10,x-side*2,6,2)
+   }
+   dot(red,30,18,giant?8:13,8);dot(gold,30,15,7,4);
+   for(const x of [26,34]){dot(white,x,11,2);dot(ink,x+1,11,1)}
+   return
+  }
+  if(k===25||k===49){
+   const shell=k===25?'#ed9c5b':ice,band=k===25?'#854d48':'#91bde7';
+   poly(band,3,16,16,21,6,28,8,22);
+   for(let i=0;i<7;i++){
+    const x=15+4*i,y=21-Math.round(Math.sin(i*.4)*4);
+    line(shell,x,y,x-4,30-i%3,1);
+    dot(band,x,y,4,5);dot(shell,x+1,y-1,3,4)
+   }
+   poly(shell,37,13,51,16,43,23,36,22);
+   line(shell,42,17,58,8);line(shell,42,18,57,23);dot(ink,44,16,1);
+   return
+  }
+  if(k===32){
+   for(let i=0;i<5;i++)line('#dc907a',34,22,51-i,16+i*3,2);
+   dot('#d68463',24,21,16,15);
+   for(let i=0;i<140;i++){
+    const a=i*.086,r=i*.097;
+    dot(white,24+r*Math.cos(a),21+r*Math.sin(a),1)
+   }
+   dot(white,39,20,6,4);dot(ink,41,19,1);return
+  }
+  if(k===33){
+   poly('#dda6ed',30,15,11,7,18,21,30,24,42,21,50,7);
+   poly(ice,25,12,26,3,30,8,34,3,35,12,30,40);
+   dot('#ff988e',30,15,3,6);return
+  }
+  const red=k===44,skin=red?'#cb4144':'#ebb892',shade=red?'#8d293c':'#b07572';
+  for(let i=0;i<7;i++)line(skin,39,21,56-i%3*3,12+i*3,2);
+  poly(shade,2,21,14,6,24,20,14,36);
+  poly(skin,3,21,16,14,34,15,42,21,34,27,16,28);
+  line(red?'#ff8373':white,15,17,33,18,2);
+  dot(shade,39,21,5,6);dot(white,40,19,3);dot(ink,41,19,2)
+ }
+ if(big)large(k);else if(invert)special(k);else reef(k);
+ fish.texture=texture;fish.w=texture.width;fish.h=texture.height
+}
+/** 尾端沿脊线逐段摆动，水母收伞，蟹足交替迈动。 */
+/** 鱼苗和幼鱼共用偏淡的像素色板，保留原有透明边缘。 */
+function youngTexture(fish){
+ if(fish.young)return fish.young;
+ const canvas=document.createElement('canvas');canvas.width=fish.w;canvas.height=fish.h;
+ const c=canvas.getContext('2d');c.drawImage(fish.texture,0,0);
+ const image=c.getImageData(0,0,fish.w,fish.h),pixels=image.data;
+ for(let i=0;i<pixels.length;i+=4){
+  if(!pixels[i+3])continue;
+  const light=.25*pixels[i]+.55*pixels[i+1]+.2*pixels[i+2];
+  for(let channel=0;channel<3;channel++)pixels[i+channel]=pixels[i+channel]*.72+(light+16)*.28
+ }
+ c.putImageData(image,0,0);fish.young=canvas;
+ return canvas
+}
+function drawMarine(c,fish,phase,level=3){
+ const {w,h,motion}=fish,young=level<2;
+ const texture=young?youngTexture(fish):fish.texture;
+ c.imageSmoothingEnabled=false;
+ const wave=sin(phase);
+ if(motion==='漂浮'){
+  c.scale(1+.065*wave,1-.08*wave);
+  c.drawImage(texture,-w/2,-h/2);return
+ }
+ const eel=motion==='摆动',crab=motion==='横移';
+ // 在整数像素上拼接摆尾帧，整帧缩放以避免转身时出现竖缝。
+ const index=Math.floor(phase*8/PI)%16;
+ const frames=young?(fish.youngFrames??=[]):(fish.frames??=[]);
+ if(!frames[index]){
+  const frame=document.createElement('canvas');
+  frame.width=w;frame.height=h+12;
+  const paint=frame.getContext('2d'),angle=index*PI/8;
+  for(let x=0;x<w;x++){
+   const u=x/w,tail=1-u;
+   const bend=crab?sin(angle*2+x*.24)*h*.018:
+    sin(angle+u*(eel?8:4))*w*(eel?.059:.04)*tail*tail;
+   paint.drawImage(texture,x,0,1,h,x,6+round(bend),1,h)
+  }
+  frames[index]=frame
+ }
+ c.drawImage(frames[index],-w/2,-h/2-6)
+}
+const stages=['鱼苗','幼鱼','亚成鱼','成鱼'],day=86400000,key='tiantong.aquarium.v1';
+const skies=['晴天','多云','雨天','雷雨','下雪'];
+const startingCoins=100,minFishPrice=65;
+const fishPrices=[['入门',65,130],['精选',95,195],['珍稀',135,280],['镇馆',195,410]];
+/** 以成体规格给店内鱼苗分档。旧版下架鱼种保留原成鱼基础价。 */
+function fishTier(kind){
+ const size=marine[kind]?.size;
+ return !size?null:fishPrices[size>=90?3:size>=63?2:size>=42?1:0]
+}
+function buyPrice(kind){return fishTier(kind)[1]}
+function baseSalePrice(kind){return fishTier(kind)?.[2]??200}
+
+let data={fish:[],coins:startingCoins,sky:'天气同步',light:'自动',calm:matchMedia('(prefers-reduced-motion: reduce)').matches};
+let storageOK=true;
+function valid(o){
+ return o && (o.coins===undefined || (Number.isSafeInteger(o.coins)&&o.coins>=0)) && Array.isArray(o.fish)&&o.fish.length<=40&&[...skies,'天气同步'].includes(o.sky)&&['白天','夜晚','自动'].includes(o.light)&&typeof o.calm==='boolean'&&
+ o.fish.every(f=>f&&typeof f.name==='string'&&f.name.trim()&&f.name.length<=16&&Number.isInteger(f.kind)&&species[f.kind]&&[f.born,f.last,f.full,f.growth,f.meals].every(n=>Number.isFinite(n)&&n>=0)&&f.full<=100&&f.growth<=6*day&&f.born<=f.last&&f.last<=8640000000000000);
+}
+/** 旧版空缸获得首条鱼的本金，已有鱼的旧存档从首笔出售开始积累金币。 */
+function restoreWallet(record){
+ record.coins??=record.fish.length?0:startingCoins;
+ if(!Number.isSafeInteger(record.claimedKinds))record.claimedKinds=0;
+ if(record.accounts){
+  const log=record.accounts;
+  const count=n=>Number.isSafeInteger(n)&&n>=0;
+  if(!count(log.sold)||!count(log.income)||!count(log.expense)||!Array.isArray(log.rows))delete record.accounts;
+  else log.rows=log.rows.filter(r=>r&&count(r.at)&&r.at<8640000000000000&&typeof r.title==='string'&&Number.isSafeInteger(r.amount)).slice(0,10)
+ }
+ return record
+}
+let lastStored=null;
+try{lastStored=localStorage.getItem(key);const saved=JSON.parse(lastStored);if(valid(saved))data=restoreWallet(saved)}catch{storageOK=false}
+/** 每次进食、改名、买卖和设置变更后写入独立存档。 */
+function save(){
+ try{
+  const current=localStorage.getItem(key);
+  if(current&&current!==lastStored&&readOtherTab(current))return;
+  const next=JSON.stringify(data);
+  localStorage.setItem(key,next);lastStored=next;storageOK=true
+ }
+ catch{storageOK=false;notify('浏览器存储不可用，请在设置中导出存档')}
+}
+// 一餐提供约十二小时营养，最多保存一天的余量，饥饿时停止生长。
+function update(f,now=Date.now()){
+ const elapsed=Math.max(0,now-f.last);
+ const fedTime=Math.min(elapsed,f.full*day/100);
+ // 跨过鱼苗阶段的时间按正常速度结算。
+ const boosted=data.nursery===true?Math.min(fedTime,Math.max(0,day-f.growth)/1.15):0;
+ f.growth=Math.min(6*day,f.growth+fedTime+boosted*.15);
+ f.full=Math.max(0,f.full-elapsed*100/day);
+ f.last=Math.max(now,f.last);
+}
+function progress(f){return Math.min(f.growth/(6*day),f.meals/12,1)}
+function stage(f){const age=progress(f)*6;return age>=6?3:age>=3?2:age>=1?1:0}
+const pelletsPerMeal=3;
+/** 旧档没有颗粒进度，按尚未开始这一餐处理。 */
+function mealBites(f){return f.bites===1||f.bites===2?f.bites:0}
+function hungry(f){return mealBites(f)>0||f.full<=52}
+let feeding=false,focusFish=null,observedFish=null;
+const foods=[['漂浮',.18,.006,'#e4f7ff'],['缓沉',.82,.028,'#ffdc78'],['快沉',1,.1,'#ff9d75']];
+function selectedFood(){return [0,1,2].includes(data.feedType)?data.feedType:1}
+/** 只切换下一颗饲料的下沉方式，不会自动投食。 */
+foods.forEach(([name],i)=>{
+ const b=document.createElement('button');b.textContent=name;
+ b.setAttribute('aria-pressed',String(i===selectedFood()));
+ b.onclick=()=>{
+  if(selectedFood()===i)return;
+  data.feedType=i;save();refreshFoodButtons()
+ };
+ $('#feedTray').append(b)
+});
+function refreshFoodButtons(){
+ Array.from($('#feedTray').children).forEach((button,i)=>button.setAttribute('aria-pressed',String(i===selectedFood())))
+}
+/** 投喂开关只切换交互模式，撒食由水域点击触发。 */
+function setFeeding(active){
+ feeding=active;focusFish=null;sea.style.cursor='';
+ sea.classList.toggle('feeding',active);
+ $('#feedTray').hidden=!active;
+ if(active)refreshFoodButtons();
+ $('#feed').classList.toggle('primary',active);
+ $('#feed').setAttribute('aria-pressed',String(active));
+ $('#feed').lastChild.textContent=active?'结束投喂':'投喂';
+ hint()
+}
+/** 账本保留最近十笔明细，今日收支单独汇总，避免多次交易漏算。 */
+const dateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Shanghai'});
+function accountDate(){
+ return dateFormat.format(Date.now())
+}
+function accounts(){
+ const today=accountDate();
+ if(!data.accounts || !Array.isArray(data.accounts.rows)){
+  data.accounts={rows:[],sold:0}
+ }
+ const book=data.accounts;
+ if(book.today!==today){
+  weekRows(book);
+  book.today=today;book.income=0;book.expense=0
+ }
+ return book
+}
+/** 七天汇总与十笔流水分开保存，旧存档只补录能核对的收支。 */
+function weekRows(book){
+ const today=accountDate();
+ if(Array.isArray(book.week)&&book.week.at(-1)?.date===today&&book.week.length===7&&book.week.every(d=>d&&/^\d{4}-\d{2}-\d{2}$/.test(d.date)&&[d.income,d.expense,d.sales,d.tickets].every(n=>Number.isSafeInteger(n)&&n>=0)))return book.week;
+ const old=Array.isArray(book.week)?book.week:[];
+ book.week=Array.from({length:7},(_,i)=>{
+  const date=new Date(Date.parse(today)-(6-i)*day).toISOString().slice(0,10);
+  const prev=old.find(d=>d?.date===date);
+  if(prev&&[prev.income,prev.expense,prev.sales,prev.tickets].every(n=>Number.isSafeInteger(n)&&n>=0))return prev;
+  const row={date,income:0,expense:0,sales:0,tickets:0};
+  for(const entry of book.rows){
+   if(dateFormat.format(entry.at)===date)postDay(row,entry.title,entry.amount)
+  }
+  if(book.today===date){row.income=book.income;row.expense=book.expense}
+  return row
+ });
+ return book.week
+}
+function postDay(row,title,amount){
+ if(amount<0)row.expense-=amount;
+ else{
+  row.income+=amount;
+  if(title.startsWith('出售 ·'))row.sales+=amount;
+  if(title.startsWith('特展 ·'))row.tickets+=amount
+ }
+}
+/** 收支柱按同一比例绘制，点日期切换当日明细。 */
+function weeklyChart(){
+ const rows=weekRows(accounts()),peak=Math.max(1,...rows.map(d=>Math.max(d.income,d.expense)));
+ const sum=key=>rows.reduce((n,d)=>n+d[key],0),net=sum('income')-sum('expense');
+ $('#weekNet').textContent='近七天净收支 '+(net>0?'+':'')+net+' 币';
+ $('#compare').textContent='售鱼 '+sum('sales')+' · 特展 '+sum('tickets')+' · 其他收入 '+Math.max(0,sum('income')-sum('sales')-sum('tickets'));
+ for(const d of rows){
+  const b=document.createElement('button');
+  b.innerHTML='<span><i style="height:'+d.income/peak*100+'%"></i><i style="height:'+d.expense/peak*100+'%"></i></span>'+(d.date===accountDate()?'今天':d.date.slice(5).replace('-','/'));
+  b.onclick=()=>{
+   for(const item of $('#weekChart').children)item.setAttribute('aria-pressed',String(b===item));
+   $('#dayTotals').textContent=d.date.slice(5).replace('-','/')+'　收入 '+d.income+' · 支出 '+d.expense+' · 净额 '+(d.income-d.expense)
+  };
+  $('#weekChart').append(b)
+ }
+ $('#weekChart').lastChild.click()
+}
+function ledger(title,amount){
+ const book=accounts();
+ postDay(weekRows(book).at(-1),title,amount);
+ if(amount>0)book.income+=amount;
+ else book.expense-=amount;
+ book.rows.unshift({at:Date.now(),title,amount});
+ book.rows.length=Math.min(10,book.rows.length)
+}
+/** 全部卖鱼入口使用同一份报价，展示缸加价与订单溢价叠加。 */
+function saleBonus(){return (data.showcase===true?20:0)+(completeSet(1)?10:0)}
+function quote(f){
+ return salePrice(f)+saleBonus()+marketBonus(f.kind)
+}
+/** 留养中的鱼退出普通出售和订单交付，仍记入养成图鉴。 */
+function canSell(f){return stage(f)===3 && f.keep!==true&&!sponsorship(f)}
+function statsHtml(){
+ const book=accounts();
+ return '<div class="totals">'+[['余额',data.coins],['今日收入',book.income],['今日支出',book.expense],['累计售出',book.sold]].map(([label,n])=>'<div>'+label+'<b>'+n+'</b></div>').join('')+'</div>'
+}
+function showAccounts(){
+ openPanel('经营账本',statsHtml()+'<section class="opsCard"><b id="weekNet"></b><small id="compare"></small><div id="weekChart"></div><small id="dayTotals"></small><small>紫色为收入，橙色为支出。点日期查看当天收支。旧档仅补录已有记录。</small></section><div class="opsCard"><strong>最近 10 笔</strong><div id="records"></div></div><button id="returnOps">返回经营</button>');
+ weeklyChart();
+ const rows=accounts().rows;
+ const df=new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
+ if(!rows.length)$('#records').textContent='暂无收支';
+ for(const entry of rows){
+  const row=document.createElement('div');
+  row.className='opsRow entry';
+  row.innerHTML='<span><span></span><small></small></span><b></b>';
+  row.querySelector('span span').textContent=entry.title;
+  row.querySelector('small').textContent=df.format(entry.at);
+  row.querySelector('b').textContent=(entry.amount>0?'+':'')+entry.amount;
+  $('#records').append(row)
+ }
+ $('#returnOps').onclick=business
+}
+/** 根据累计来客解锁馆级，每日开一次展，售卖与参展相互独立。 */
+const ranks=[['海边小馆',0],['人气展馆',30],['海洋剧场',120],['星光海洋馆',300]];
+const audiences=['亲子团','摄影团','科考团'];
+function gallery(){
+ const g=data.gallery;
+ if(!g||!Number.isSafeInteger(g.visits)||g.visits<0||!Number.isSafeInteger(g.shows)||g.shows<0){
+  data.gallery={visits:0,shows:0}
+ }
+ return data.gallery
+}
+function galleryRank(){
+ return ranks.filter(r=>gallery().visits>=r[1]).length-1
+}
+/** 今日推荐每天轮换，三种客群始终可以选。 */
+function spotlight(){return Math.floor(Date.parse(accountDate())/day)%3}
+function galleryHtml(){
+ const g=gallery(),rank=galleryRank(),next=ranks[rank+1];
+ return '<section class="opsCard gallery"><div class="opsRow"><div><b>'+ranks[rank][0]+' · Lv.'+(rank+1)+'</b><small>累计 '+g.visits+' 人次'+(next?' · 升级还差 '+(next[1]-g.visits)+' 人':' · 已满级')+' · 展位 '+[3,3,4,5][rank]+' · 特展加成 +'+rank+' 币</small></div><button id="expo">'+(g.day===accountDate()?'今日战报':'策划特展')+'</button></div></section>'
+}
+/** 每条参展鱼贡献基础客流。亲子偏爱幼龄，摄影偏爱饱食，科考偏爱多样性。 */
+function forecast(team,group,price=1){
+ const base=team.reduce((n,f)=>n+2+stage(f),0);
+ const match=[team.filter(f=>stage(f)<2).length*2,team.filter(f=>f.full>=60).length*2,new Set(team.map(f=>f.kind)).size*2][group];
+ const hot=spotlight()===group?2:0;
+ // 镇馆鱼成年后成为看点。每场只计一条，鼓励搭配其他鱼种。
+ const featured=poster();
+ const promo=featured&&team.some(f=>f.kind===featured.kind)?featured.stars:0;
+ const headliner=team.some(f=>stage(f)===3&&fishTier(f.kind)===fishPrices[3])?3:0;
+ // 亲子团更看重票价，摄影团愿意为小团体验付费。
+ const ratio=price===1?1:price===2?[.49,.63,.68][group]:[.29,.48,.39][group];
+ const visitors=team.length?Math.max(1,Math.round((base+match+hot+headliner+promo)*ratio)):0;
+ const bonus=galleryRank()+(data.kiosk===true?3:0)+(completeSet(2)?5:0);
+ return {base,match,hot,headliner,promo,visitors,bonus,pay:visitors*price+bonus}
+}
+/** 展后保存当日阵容快照，改名或出售后仍能回看。 */
+function exhibition(){
+ const g=gallery(),today=accountDate();
+ data.fish.forEach(f=>update(f));
+ const done=g.day===today;
+ openPanel(done?'今日特展战报':'策划每日特展','<div class="opsRow"><button id="expoBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><div id="stage"></div><div id="showBody"></div>');
+ $('#expoBack').onclick=business;
+ const body=$('#showBody');
+ if(done){
+  const show=g.last;
+  if(!show||!Array.isArray(show.team)||!show.team.every(f=>f&&Number.isInteger(f.kind)&&species[f.kind]&&typeof f.name==='string')||!Number.isInteger(show.group)||!audiences[show.group]||![show.pay,show.visitors].every(Number.isSafeInteger)){body.textContent='今日已开馆，明天再来吧';return}
+  cast(show.team);
+  body.innerHTML='<section class="opsCard"><b>'+audiences[show.group]+' · 第 '+g.shows+' 场特展 · 票价 '+([1,2,3].includes(show.price)?show.price:1)+' 币</b><h3>'+show.visitors+' 人到访　+'+show.pay+' 金币</h3><small>已入账 · 上海时间明天 00:00 可再次开馆。</small><button id="visitHall">去展厅</button></section>'+galleryHtml();
+  $('#visitHall').onclick=()=>hall?panel.close():changeRoom();
+  $('#expo').remove();
+  return
+ }
+ if(!data.fish.length){body.innerHTML='<p>先养一条鱼就能开馆，鱼苗也能参展。</p><button class="primary" id="firstFish">去鱼店</button>';$('#firstFish').onclick=()=>addFish();return}
+ const limit=[3,3,4,5][galleryRank()];
+ const team=data.fish.slice(0,limit);
+ let group=spotlight(),price=1;
+ body.innerHTML='<div id="tabs"></div><div class="opsCard"><div id="estimate"></div><div id="prices"></div><div class="opsRow"><small>每日一次 · 参展后保留鱼儿</small><button class="primary" id="openShow"></button></div><label class="moveTeam"><input id="sendTeam" type="checkbox">开馆时把阵容移到展缸</label></div><div class="opsRow"><b>阵容 · 选 1 至 '+limit+' 条</b><button id="bestTeam">推荐阵容</button></div><small id="rosterTip" aria-live="polite"></small><div id="roster"></div>';
+ /** 用画布预览实际阵容，昵称只写入文本节点。 */
+ function cast(fish){
+  const stageBox=$('#stage');stageBox.replaceChildren();
+  for(const f of fish){
+   const cell=document.createElement('div');cell.innerHTML='<canvas></canvas><div></div>';
+   preview(cell.firstChild,f.kind);cell.lastChild.textContent=f.name;stageBox.append(cell)
+  }
+ }
+ function refresh(){
+  cast(team);
+  $('#rosterTip').textContent='已选 '+team.length+' / '+limit+' 条';
+  const q=forecast(team,group,price);
+  Array.from($('#tabs').children).forEach((b,i)=>b.classList.toggle('active',i===group));
+  Array.from($('#roster').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(team.includes(data.fish[i]))));
+  $('#estimate').innerHTML='<b>'+['鱼苗和幼鱼每条 +2 人','饱食度达到 60% 每条 +2 人','每个不同品种 +2 人'][group]+'</b><small>基础 '+q.base+' 人 · 偏好 +'+q.match+' · 热门 +'+q.hot+(q.headliner?' · 镇馆鱼 +'+q.headliner:'')+(q.promo?' · 海报 +'+q.promo:'')+' · 场馆加成 +'+q.bonus+' 币</small>';
+  $('#prices').replaceChildren();
+  for(const value of [1,2,3]){
+   const option=forecast(team,group,value),btn=document.createElement('button');
+   btn.innerHTML=value+' 币票<small>'+(team.length?option.visitors+' 人 / '+option.pay+' 币':'—')+'</small>';
+   btn.setAttribute('aria-pressed',String(value===price));btn.onclick=()=>{price=value;refresh()};
+   $('#prices').append(btn)
+  }
+  $('#openShow').disabled=!team.length;
+  $('#openShow').textContent=team.length?'开馆 · '+q.visitors+' 人 / '+q.pay+' 币':'请选择鱼儿'
+ }
+ audiences.forEach((name,i)=>{
+  const b=document.createElement('button');b.textContent=(i===spotlight()?'★ ':'')+name;
+  b.onclick=()=>{group=i;refresh()};$('#tabs').append(b)
+ });
+ for(const f of data.fish){
+  const b=document.createElement('button');b.innerHTML='<canvas></canvas><span></span><small></small>';
+  preview(b.firstChild,f.kind);b.children[1].textContent=f.name;
+  b.lastChild.textContent=species[f.kind][0]+' · '+['鱼苗','幼鱼','亚成鱼','成鱼'][stage(f)]+' · '+Math.floor(f.full)+'%';
+  b.onclick=()=>{
+   if(team.includes(f))team.splice(team.indexOf(f),1);
+   else if(team.length<limit)team.push(f);
+   else{$('#rosterTip').textContent='阵容已满。先取消一条，再换另一条。';return}
+   refresh()
+  };
+  $('#roster').append(b)
+ }
+ // 逐个选择能带来最多新增客流的鱼，优先补齐科考团缺少的品种。
+ $('#bestTeam').onclick=()=>{
+  team.length=0;
+  while(team.length<Math.min(limit,data.fish.length)){
+   const rest=data.fish.filter(f=>!team.includes(f)).map(f=>({f,guests:forecast([...team,f],group,1).visitors}));
+   rest.sort((a,b)=>b.guests-a.guests);
+   team.push(rest[0].f)
+  }
+  refresh()
+ };
+ $('#openShow').onclick=()=>{
+  if(!team.length||g.day===today||g!==gallery()||accountDate()!==today)return exhibition();
+  const q=forecast(team,group,price);
+  if(!confirm('邀请'+audiences[group]+'，预计收入 '+q.pay+' 金币。今天只能开馆一次，确认吗？'))return;
+  if(accountDate()!==today)return exhibition();
+  if($('#sendTeam').checked){for(const f of team)f.display=true;resize()}
+  g.day=today;g.shows++;g.visits+=q.visitors;
+  g.last={group,price,visitors:q.visitors,pay:q.pay,team:team.map(f=>({kind:f.kind,name:f.name}))};
+  data.coins+=q.pay;addWeekly('guests',q.visitors);ledger('特展 · '+audiences[group],q.pay);
+  hint();save();exhibition()
+ };
+ refresh()
+}
+/** 每条航线带回三种标本，集齐后永久提升对应经营收入。 */
+const routes=[
+ ['珊瑚礁',30,5,['海扇','红珊瑚','鹿角珊瑚'],'每日照料多赚 3 币'],
+ ['深海沟',240,12,['三叶虫','菊石','海百合'],'成鱼每条多卖 10 币'],
+ ['夜光湾',600,20,['星砂','月光石','蓝晶簇'],'特展多赚 5 币']
+];
+/** 仅按航线和出发时间推算返航，离线期间也计时。 */
+function voyage(){
+ if(!data.survey||typeof data.survey!=='object'||Array.isArray(data.survey))data.survey={};
+ const v=data.survey;
+ if(!Array.isArray(v.found)||v.found.length!==3||!v.found.every(n=>Number.isSafeInteger(n)&&n>=0&&n<=3))v.found=[0,0,0];
+ if(v.date!==accountDate()){v.date=accountDate();v.trips=0}
+ if(!Number.isInteger(v.trips)||v.trips<0||v.trips>2)v.trips=0;
+ if(!Number.isInteger(v.route)||!routes[v.route]||!Number.isSafeInteger(v.start)||v.start<0||v.start>Date.now()+day)delete v.route;
+ return v
+}
+function completeSet(i){return data.survey?.found?.[i]===3}
+function voyageLeft(v){return routes[v.route]?Math.max(0,Math.ceil((v.start+routes[v.route][1]*60000-Date.now())/1000)):-1}
+function voyageLabel(){
+ const v=voyage(),left=voyageLeft(v);
+ if(left<0)return '可出航 '+(2-v.trips)+' 次';
+ if(!left)return '已返航 · 领取';
+ return '还需 '+Math.ceil(left/60)+' 分钟'
+}
+/** 展示出航时锁定的收益。每次选择航线前可以比较航程、标本和海域加成。 */
+function surveyPanel(){
+ const v=voyage(),left=voyageLeft(v),i=v.route;
+ openPanel('海域考察','<div class="opsRow"><button id="surveyBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><div id="voyageState"></div>');
+ $('#surveyBack').onclick=business;
+ const state=$('#voyageState');
+ if(left>=0){
+  state.className='opsCard gallery';
+  state.innerHTML='<div class="opsRow"><b>'+routes[i][0]+' · '+(left?'航行中':'已靠港')+'</b><button id="unload"></button></div><progress max="'+routes[i][1]*60+'" value="'+(routes[i][1]*60-left)+'"></progress><small>本航次 '+(routes[i][2]+(v.matched===true?3:0))+' 金币'+(completeSet(i)?'':' · '+routes[i][3][v.found[i]])+' · 离线继续航行</small>';
+  const unload=$('#unload');unload.disabled=left>0;unload.textContent=voyageLabel();
+  unload.onclick=()=>{
+   if(v!==data.survey||v.route!==i||voyageLeft(v)!==0)return;
+   const pay=routes[i][2]+(v.matched===true?3:0);
+   const specimen=routes[i][3][v.found[i]];
+   if(specimen)v.found[i]++;
+   v.landed=accountDate();delete v.route;addWeekly('voyages',i);
+   data.coins+=pay;ledger('考察 · '+routes[i][0],pay);save();hint();surveyPanel();
+   $('#voyageState').textContent='已入账 '+pay+' 金币'+(specimen?' · 获得「'+specimen+'」':'')+(completeSet(i)?' · '+routes[i][4]+' 已生效':'')
+  }
+ }else state.textContent=data.fish.length?'今日剩余 '+(2-v.trips)+' 次出航':'先养一条鱼即可免费出航';
+ const help=document.createElement('p');
+ help.textContent='每天可免费派船两次，鱼儿留在馆内。出发时养有对应海域的鱼，额外获得 3 金币。每次带回一件新标本，集齐后永久加成。';
+ content.append(help);
+ routes.forEach(([name,mins,pay,items,benefit],index)=>{
+  const matched=data.fish.some(f=>marine[f.kind]?.zone===index);
+  const card=document.createElement('section');card.className='opsCard';
+  card.innerHTML='<div class="opsRow"><b>'+name+' · '+(mins<60?mins+' 分钟':mins/60+' 小时')+'</b><button>出航 +'+(pay+(matched?3:0))+' 币</button></div><small>'+categories[index]+'鱼种 '+(matched?'加成 +3 已计入':'可加成 +3')+'</small><div class="samples">'+items.map((item,j)=>'<span class="'+(j<v.found[index]?'got':'')+'">'+item+'</span>').join('')+'</div><small>'+(completeSet(index)?'已启用':'集齐解锁')+' · '+benefit+'</small>';
+  const btn=card.querySelector('button');
+  btn.disabled=left!==-1||v.trips>=2||!data.fish.length;
+  if(!btn.disabled)btn.className='primary';
+  btn.onclick=()=>{
+   if(!btn.isConnected||v!==voyage()||v.trips>=2||v.route!==undefined||!data.fish.length)return;
+   if(!confirm('派船前往'+name+'？航程 '+mins+' 分钟，出发后无法改线。'))return;
+   voyage();v.trips++;v.route=index;v.start=Date.now();v.matched=matched;
+   save();hint();surveyPanel()
+  };
+  content.append(card)
+ })
+}
+/** 只更新正在展示的倒计时，返航时再刷新操作按钮。 */
+function refreshVoyage(){
+ if(!panel.open||!$('#sailStatus')&&!$('#unload'))return;
+ const v=voyage(),left=voyageLeft(v);
+ if($('#sailStatus'))$('#sailStatus').textContent=voyageLabel();
+ if($('#unload')&&$('#unload').disabled){
+  if(left<=0){surveyPanel();updateRewardBadge();return}
+  $('#unload').textContent=Math.floor(left/60)+' 分 '+String(left%60).padStart(2,'0')+' 秒';
+  $('#voyageState progress').value=routes[v.route][1]*60-left
+ }
+}
+/** 每天可为一家机构盖章。三次盖章结算一轮，进度不要求连续。 */
+const partners=[
+ ['海洋学校','举办一场特展',30,'珊瑚灯塔'],
+ ['自然画报','拍出三星照片',40,'星光水晶'],
+ ['考察协会','领取一次返航奖励',35,'沉船宝箱']
+];
+function partnerships(){
+ if(!data.partners||typeof data.partners!=='object'||Array.isArray(data.partners))data.partners={};
+ const p=data.partners;
+ for(const key of ['stamps','rounds']){
+  if(!Array.isArray(p[key])||p[key].length!==3||!p[key].every(n=>Number.isSafeInteger(n)&&n>=0&&(key!=='stamps'||n<3)))p[key]=[0,0,0]
+ }
+ return p
+}
+function partnerReady(){
+ const today=accountDate();
+ return [data.gallery?.day===today,photoRecord().stars===3,data.survey?.landed===today]
+}
+/** 一天只选一位合作方，提前完成的当天任务也能盖章。 */
+function partnerPanel(){
+ const p=partnerships(),today=accountDate();
+ openPanel('长期合作','<div class="opsRow"><button id="coopBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><p id="stampInfo">每天选一项已完成的委托盖章。每集齐 3 枚就发奖金，首次还能获得海底摆件。进度一直保留，完成后可再合作。</p>');
+ $('#coopBack').onclick=business;
+ const actions=[exhibition,()=>data.fish.length?cameraMode(true):addFish(),surveyPanel];
+ if(p.day===today)$('#stampInfo').textContent='今天已盖章，上海时间明天 00:00 恢复。每家单独累计，集齐 3 枚自动结算。';
+ partners.forEach(([name,task,pay,prize],i)=>{
+  const ready=partnerReady()[i],card=document.createElement('section');
+  card.className='opsCard';
+  card.innerHTML='<div class="opsRow"><b>'+name+' · '+p.stamps[i]+'/3</b><button></button></div><progress value="'+p.stamps[i]+'" max="3"></progress><small>'+task+' · 每轮 +'+pay+' 金币</small><div class="opsRow"><small>'+(p.rounds[i]?'已完成 '+p.rounds[i]+' 轮 · ':'首轮赠送 · ')+prize+'</small></div>';
+  const btn=card.querySelector('button');
+  btn.disabled=p.day===today;
+  btn.textContent=btn.disabled?(p.choice===i?'今日已盖章':'明日可选'):ready?'盖章':['去办展','去摄影','去考察'][i];
+  if(ready&&!btn.disabled)btn.className='primary';
+  btn.onclick=()=>{
+   if(!ready)return actions[i]();
+   if(today!==accountDate()||p.day===today||!btn.isConnected||!partnerReady()[i])return partnerPanel();
+   if(!confirm('今天的印章交给'+name+'？每天只能选择一家。'))return;
+   if(today!==accountDate())return partnerPanel();
+   p.day=today;p.choice=i;p.stamps[i]++;
+   let result=name+' · 已盖章 '+p.stamps[i]+'/3';
+   if(p.stamps[i]===3){
+    p.stamps[i]=0;p.rounds[i]++;data.coins+=pay;ledger('合作 · '+name,pay);
+    result=name+' · +'+pay+' 金币'+(p.rounds[i]===1?'，已在海底摆放'+prize:'')
+   }
+   hint();save();partnerPanel();$('#stampInfo').textContent=result+'。明天可再次盖章。'
+  };
+  if(p.rounds[i]){
+   const toggle=document.createElement('button');toggle.textContent=p['hide'+i]?'摆放':'收起';
+   toggle.onclick=()=>{p['hide'+i]=!p['hide'+i];save();partnerPanel()};
+   card.lastChild.append(toggle)
+  }
+  content.append(card)
+ })
+}
+/** 周一按上海日期重开经营任务。旧档从该功能启用时开始累计。 */
+function weekStart(){
+ const date=new Date(accountDate()+'T00:00:00Z');
+ return date.getTime()-((date.getUTCDay()+6)%7)*day
+}
+const weeklyTasks=[
+ ['展馆人气','累计接待游客',35,45,'人'],
+ ['海洋相册','在不同日期拍出三星照片',3,40,'天'],
+ ['航海日志','领取不同海域的返航奖励',3,45,'处'],
+ ['口碑鱼铺','售出不同品种的成鱼',2,55,'种']
+];
+function weeklyReport(){
+ const week=weekStart();
+ if(data.weekly?.week!==week)data.weekly={week,guests:0,photos:[],voyages:[],sales:[],claimed:[]};
+ const report=data.weekly;
+ if(!Number.isSafeInteger(report.guests)||report.guests<0)report.guests=0;
+ for(const key of ['photos','voyages','sales','claimed']){
+  if(!Array.isArray(report[key]))report[key]=[]
+ }
+ return report
+}
+/** 客流累计人数，其他目标只计各自首次出现的日期、海域或品种。 */
+function addWeekly(type,value){
+ const report=weeklyReport();
+ if(type==='guests')report.guests+=value;
+ else if(!report[type].includes(value))report[type].push(value)
+}
+function weeklyProgress(r){return [r.guests,r.photos.length,r.voyages.length,r.sales.length]}
+function weeklyClaimable(){
+ const r=weeklyReport(),progress=weeklyProgress(r);
+ return r.claimed.length<2&&weeklyTasks.some((task,i)=>!r.claimed.includes(i)&&progress[i]>=task[2])
+}
+function weeklyPanel(){
+ const r=weeklyReport(),progress=weeklyProgress(r);
+ const monday=new Date(r.week).toISOString().slice(5,10),sunday=new Date(r.week+6*day).toISOString().slice(5,10);
+ openPanel('每周经营任务','<div class="opsRow"><button id="weeklyBack">‹ 返回经营</button><small>'+monday+' 至 '+sunday+'</small></div><p id="weeklyTip">四项进度同时累计 · 本周已领 '+r.claimed.length+' / 2 · 周一 00:00 更新</p>');
+ $('#weeklyBack').onclick=business;
+ weeklyTasks.forEach(([name,description,target,reward,unit],i)=>{
+  const card=document.createElement('section');
+  card.className='opsCard';
+  const used=r.claimed.includes(i),ready=progress[i]>=target;
+  card.innerHTML='<div class="opsRow"><b>'+name+'</b><button></button></div><small>'+description+' · '+Math.min(target,progress[i])+' / '+target+' '+unit+'</small><progress value="'+Math.min(target,progress[i])+'" max="'+target+'"></progress>';
+  const button=card.querySelector('button');
+  button.disabled=used||!ready||r.claimed.length>=2;
+  button.textContent=used?'已领取':r.claimed.length>=2?'本周已领满':'领取 '+reward+' 币';
+  if(!button.disabled)button.className='primary';
+  button.onclick=()=>{
+   if(!button.isConnected||weeklyReport()!==r||r.claimed.includes(i)||r.claimed.length>=2||weeklyProgress(r)[i]<target)return;
+   r.claimed.push(i);
+   data.coins+=reward;ledger('周任务 · '+name,reward);save();hint();weeklyPanel();
+   $('#weeklyTip').textContent='已收到 '+reward+' 金币。本周已领取 '+r.claimed.length+' / 2 项。'
+  };
+  content.append(card)
+ })
+}
+/** 清单只保存关注的鱼种，购买时使用当前余额。 */
+function shoppingList(){
+ const kinds=Array.isArray(data.shopping)?data.shopping:[];
+ return [...new Set(kinds.filter(kind=>Number.isInteger(kind)&&marine[kind]))]
+}
+function shoppingPlan(){
+ const kinds=shoppingList();
+ openPanel('采购清单','<div class="opsRow"><button id="planBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><p>在鱼店关注想养的品种，查看每条鱼还差多少金币。</p><button id="planShop">去鱼店</button>');
+ $('#planBack').onclick=business;
+ $('#planShop').onclick=()=>addFish();
+ for(const kind of kinds){
+  const cost=buyPrice(kind),shortage=cost-data.coins;
+  const card=document.createElement('section');
+  card.className='opsCard';
+  card.innerHTML='<div class="opsRow"><b>'+species[kind][0]+'</b><strong>'+cost+' 币</strong></div><progress max="'+cost+'" value="'+Math.min(data.coins,cost)+'"></progress><div class="opsRow"><small>'+(shortage>0?'还差 '+shortage+' 币':'预算已够')+'</small><button>去鱼店</button><button>移除</button></div>';
+  const [open,remove]=card.querySelectorAll('button');
+  open.onclick=()=>addFish(kind);
+  remove.onclick=()=>{data.shopping=shoppingList().filter(k=>k!==kind);save();shoppingPlan()};
+  content.append(card)
+ }
+}
+/** 认养一轮持续至少 24 小时，期间要喂完两餐。成鱼始终归玩家。 */
+function sponsorship(f){
+ const s=f.sponsor;
+ if(!s||!Number.isSafeInteger(s.at)||s.at<0||!Number.isSafeInteger(s.meals)||s.meals<0)return null;
+ const hours=Math.max(0,Math.ceil((s.at+day-Date.now())/3600000));
+ return {hours,meals:clamp(f.meals-s.meals,0,2),pay:12+Math.floor(baseSalePrice(f.kind)/20)}
+}
+function sponsorPanel(){
+ const active=data.fish.filter(f=>sponsorship(f));
+ const limit=galleryRank()>=2?2:1;
+ openPanel('成鱼认养','<div class="opsRow"><button id="sponsorBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><p>同时可认养 '+limit+' 条成鱼。认养期间鱼儿还在馆内，满 24 小时且喂完两餐即可领取赞助金。</p>');
+ $('#sponsorBack').onclick=business;
+ const adults=data.fish.filter(f=>stage(f)===3||sponsorship(f));
+ if(!adults.length)content.insertAdjacentHTML('beforeend','<p>等第一条鱼成年后，就能邀请访客认养。</p>');
+ for(const f of adults){
+  const contract=sponsorship(f),pay=12+Math.floor(baseSalePrice(f.kind)/20);
+  const card=document.createElement('section');
+  card.className='opsCard';
+  card.innerHTML='<div class="opsRow"><b></b><small>'+species[f.kind][0]+'</small></div><div class="opsRow"><span></span><button></button></div>';
+  card.querySelector('b').textContent=f.name;
+  const label=card.querySelector('span'),button=card.querySelector('button');
+  if(contract){
+   label.textContent='照料 '+contract.meals+'/2 餐 · '+(contract.hours?'约 '+contract.hours+' 小时':'时长已满足');
+   button.textContent='领取 '+pay+' 币';
+   button.disabled=contract.hours>0||contract.meals<2;
+   if(!button.disabled)button.className='primary';
+   button.onclick=()=>{
+    const current=sponsorship(f);
+    if(!button.isConnected||!current||current.meals<2||current.hours>0||!data.fish.includes(f))return;
+    delete f.sponsor;
+    data.coins+=current.pay;ledger('认养 · '+species[f.kind][0],current.pay);save();hint();sponsorPanel();
+    notify('收到 '+f.name+' 的认养金 · +'+current.pay+' 币')
+   };
+   const cancel=document.createElement('button');cancel.textContent='结束认养';
+   cancel.onclick=()=>{
+    if(!confirm('提前结束认养？本轮将不发放认养金。'))return;
+    delete f.sponsor;save();hint();sponsorPanel()
+   };
+   card.append(cancel)
+  }else{
+   label.textContent='完成后获得 '+pay+' 币';
+   button.textContent='开启认养';button.disabled=active.length>=limit;
+   button.onclick=()=>{
+    if(!button.isConnected||!data.fish.includes(f)||sponsorship(f)||data.fish.filter(fish=>sponsorship(fish)).length>=limit)return;
+    f.sponsor={at:Date.now(),meals:f.meals};
+    save();hint();sponsorPanel()
+   }
+  }
+  content.append(card)
+ }
+}
+/** 经营首页汇合今日委托、鱼群状态和经营入口。 */
+function business(){
+ data.fish.forEach(f=>{update(f);recordFish(f)});
+ const adults=data.fish.filter(canSell).length;
+ const ready=data.fish.filter(hungry).length;
+ openPanel('水族馆经营',statsHtml()+galleryHtml()+
+  '<div class="play"><button id="camera">摄影委托<small>'+photoRecord().stars+' 星 · 最高12币</small></button><button id="sail">海域考察<small id="sailStatus">'+voyageLabel()+'</small></button><button id="coop">长期合作<small>'+(partnerships().day===accountDate()?'今日已盖章':partnerReady().some(Boolean)?'有印章可领':'集章换摆件')+'</small></button></div>'+
+  '<div class="opsRow opsLinks"><button id="weekly">每周任务'+(weeklyClaimable()?' · 可领取':'')+'</button><button id="plan">采购清单</button><button id="sponsor">成鱼认养</button><button id="album">海洋相册</button></div><details id="guide"><summary>经营指南 · 今天先做什么？</summary><p id="nextAction"></p><p>想加快升级，选低票价多接待游客。想攒钱，比较三档票价的总收入。参展不会卖掉鱼儿，留养的鱼也能参加。</p><p>短时间游玩可以拍照、派船去珊瑚礁。睡前可以派船去夜光湾。返航后记得领取标本和金币。</p><p>每天可以给一家合作方盖章。忙的时候跳过几天，之前的进度还在。</p></details>'+ordersHtml()+goalHtml()+
+  '<div class="opsCard opsRow"><div><strong>在养 '+data.fish.length+' / 40 条</strong><small>'+ready+' 条可喂 · '+data.fish.filter(nearAdult).length+' 条快成年 · '+adults+' 条可出售</small></div><button id="careList">'+(data.fish.length?'查看鱼儿':'去鱼店')+'</button></div>'+
+  '<div class="tools"><button id="facility">升级设施</button><button id="discover">鱼类图鉴</button><button id="books">经营账本</button></div>');
+ $('#nextAction').textContent=!data.fish.length?'先在鱼店选一条鱼，取名后就能办展。':voyageLeft(voyage())===0?'考察船已回港，去海域考察领取奖励。':ready?'有 '+ready+' 条鱼可以进食。点击投喂，再点水域撒食。':gallery().day!==accountDate()?'今天还没开馆，选好阵容和票价就能赚取门票收入。':partnerships().day!==accountDate()?'去长期合作看看，今天还有一次盖章机会。':'今天已经盖章，看看经营账本，规划下一笔收入吧。';
+ $('#weekly').onclick=weeklyPanel;
+ $('#plan').onclick=shoppingPlan;
+ $('#sponsor').onclick=sponsorPanel;
+ $('#album').onclick=photoAlbum;
+ $('#coop').onclick=partnerPanel;
+ $('#sail').onclick=surveyPanel;
+ $('#camera').onclick=()=>data.fish.length?cameraMode(true):addFish();
+ $('#expo').onclick=exhibition;
+ $('#careList').onclick=()=>listFish();
+ bindGoal(business);
+ $('#facility').onclick=upgradesPanel;
+ $('#discover').onclick=collectionPanel;
+ $('#books').onclick=showAccounts;
+ const selector=$('#orderKind');
+ if(selector){
+  if(!orderFish())selector.selectedIndex=-1;
+  selector.onchange=()=>{
+   const order=dailyOrders(),kind=Number(selector.value);
+   if(order.done||!orderKinds().includes(kind))return business();
+   order.kind=kind;save();business()
+  }
+ }
+ const delivery=$('#orderSell');
+ if(delivery)delivery.onclick=()=>{
+  const fish=orderFish();
+  if(fish)sellFish(fish);
+  else business()
+ };
+}
+$('#business').onclick=business;
+/** 显示当前水域还能喂几条鱼。饱食时仍可手动落食。 */
+function feedingHint(){
+ if(!feeding)return;
+ const ready=swimmers.filter(s=>hungry(s.f)).length;
+ if(focusFish){
+  const bites=mealBites(focusFish);
+  $('#hint').textContent=hungry(focusFish)?'优先喂 '+focusFish.name+' · 本餐 '+bites+'/3 颗':'指定鱼儿已吃饱 · 仍可撒食';
+ }else $('#hint').textContent=ready?'可喂 '+ready+' 条 · 点一下丢一颗 · 3 颗记一餐':'暂无饿鱼 · 仍可点水域撒食'
+}
+function hint(){
+ refreshHallVisitors();updateRewardBadge();
+ $('#balance').textContent=data.coins;
+ $('#add').setAttribute('aria-label','鱼店，余额 '+data.coins+' 金币');
+ if(feeding)feedingHint();
+ else $('#hint').textContent=hall?(swimmers.length?'按住拖动 · 点鱼可带回养鱼区':'展缸还没有鱼 · 从「我的鱼」移入'):data.fish.length?'点鱼查看或出售 · 按住拖动 · 免费投喂':'去鱼店挑一条鱼吧 · 饲料免费';
+ $('#mine').lastChild.textContent='我的鱼 '+data.fish.length;
+}
+const palette=['#183458','#2b5277','#4d8298','#80c2c0'];
+function rect(c,x,y,w,h,color){c.fillStyle=color;c.fillRect(round(x),round(y),round(w),round(h))}
+function oval(c,x,y,a,b,color){
+ for(let j=-b;j<=b;j++){
+  const k=round(a*Math.sqrt(Math.max(0,1-j*j/(b+.4)**2)));
+  rect(c,x-k,y+j,2*k+1,1,color);
+ }
+}
+
+/** 逐列绘制鱼身，让摆尾幅度从鱼头向尾端增加。 */
+function paintFish(c,k,phase,level,mouth=false){
+ const [,main,fin,pattern,a,b,tail]=species[k],outline='#243451';
+ const wave=sin(phase), length=round(tail*(.55+level*.15));
+ for(let i=length;i>0;i--){
+  const u=i/length,h=round(1+u*(k===4?10:k===5?9:k===0?7:4));
+  const x=-a+1-i,y=round(wave*u*2);
+  rect(c,x,y-h,1,h*2+1,i===length?outline:fin);
+  if(k===0||k===4)rect(c,x,y-1,1,2,main);
+  if(k===5&&i%3===0)rect(c,x,y-h+2,1,3,pattern);
+  if(k===0&&u>.5)c.clearRect(x,y-1,1,2);
+ }
+ for(let i=-a;i<=a;i++){
+  const u=i/a,h=round(b*(k===3?1-Math.abs(u)*.87:Math.sqrt(1-u*u)));
+  if(i>-a*.8&&i<1){
+   const extra=round((k===3?9:k===4?6:3)*(1-i/a*-1)*(.5+level/6));
+   rect(c,i,-h-extra,1,extra+1,fin);
+   if(k===3||k===4)rect(c,i,h,1,extra+2,fin);
+  }
+  rect(c,i,-h-1,1,h*2+3,outline);
+  for(let j=-h;j<=h;j++){
+   let color=main;
+   if(j>b*.36)color='#fff1ce';
+   if(k===1&&((i-7)**2+(j+3)**2<17||(i+5)**2+j*j<10))color=fin;
+   if(k===2&&[2,-4,-8].includes(i))color=outline;
+   if(k===2&&[3,4,-3,-2,-7].includes(i))color=pattern;
+   if(k===7)color=j>0?i<2?fin:pattern:j===0?main:pattern;
+   if(k===3&&Math.abs(i)%5<2||k===8&&Math.abs(i-1)%6<2)color=pattern;
+   if(k===6&&(j<0&&j>-4||i<-3&&j===0)&&((i+3)**2+(j+2)**2>4))color=pattern;
+   if(k===4&&j===-1)color=pattern;
+   if(level>0&&j<2&&[0,1,5,8,9].includes(k)&&(i*7+j*13)%17===0)color=pattern;
+   rect(c,i,j,1,1,color);
+  }
+  if(i<3)rect(c,i,-h,1,1,'#ffffff85');
+ }
+ oval(c,0,2+round(wave),2,1,fin);
+ const eye=round(a*.64);
+ oval(c,eye,-1,2,2,'#fff9e4');rect(c,eye,-2,2,3,'#182640');rect(c,eye,-2,1,1,'white');
+ rect(c,a-1,1,2,mouth?3:1,outline);
+ if(mouth)rect(c,a,2,2,1,'#ff8882');
+}
+function preview(canvas,k,level=3){
+ const fish=marine[k];
+ if(fish){
+  canvas.width=144;canvas.height=68;
+  const c=canvas.getContext('2d'),scale=Math.min(136/ fish.w,61/fish.h)*[.64,.76,.9,1][level];
+  c.imageSmoothingEnabled=false;c.translate(72,34);c.scale(scale,scale);
+  drawMarine(c,fish,0,level);return
+ }
+ const c=canvas.getContext('2d');c.translate(22,15);paintFish(c,k,0,level)
+}
+preview($('#logo'),2);
+/** 水族馆展缸有独立水域。去展厅后仍可拖动和手动喂展出的鱼。 */
+let hall=false;
+const roomLayouts=new Map();
+let roomData=null;
+function inHall(f){return f.display===true}
+function visibleFish(f){return inHall(f)===hall}
+function changeRoom(){
+ if(shooting)cameraMode(false);
+ clearObservation();setFeeding(false);panel.close();rememberRoom();hall=!hall;
+ document.body.classList.toggle('inHall',hall);
+ document.querySelector('h1 span').textContent=hall?'水族馆展厅':'甜筒的水族馆';
+ $('#roomArrow span').textContent=hall?'‹':'›';
+ $('#roomArrow small').textContent=hall?'养鱼区':'展厅';
+ $('#roomArrow').title=hall?'返回养鱼区':'前往展厅';
+ $('#roomArrow').setAttribute('aria-label',$('#roomArrow').title);
+ resize(true);hint()
+}
+$('#roomArrow').onclick=changeRoom;
+ $('#hallPoster').onclick=photoAlbum;
+/** 每隔一段距离点亮墙面灯箱，游客在走道停留和移动。 */
+function drawHall(){
+ const top=round(H*.19),bottom=round(H*.65),left=round(W*.043);
+ rect(ctx,0,0,W,top,'#111b36');
+ rect(ctx,0,top,left,bottom-top,'#223052');rect(ctx,W-left,top,left,bottom-top,'#223052');
+ rect(ctx,0,bottom,W,H-bottom,'#171e3a');
+ for(let y=bottom+12;y<H;y+=13)rect(ctx,0,y,W,1,'#2d395a');
+ for(let x=-W;x<2*W;x+=Math.max(20,W/8)){
+  ctx.strokeStyle='#2b3658';ctx.beginPath();ctx.moveTo(W*.325+x*.35,bottom);ctx.lineTo(x,H);ctx.stroke()
+ }
+ rect(ctx,left-4,top-5,W-2*left+8,5,'#4c608a');
+ rect(ctx,left-4,bottom,W-2*left+8,5,'#415f83');
+ rect(ctx,left,top,W-2*left,2,'#78dcef');
+ rect(ctx,left,bottom-2,W-2*left,2,'#73d1ef');
+ rect(ctx,left-4,top,4,bottom-top,'#516794');
+ rect(ctx,W-left,top,4,bottom-top,'#516794');
+ for(const x of [W*.24,W*.76]){
+  rect(ctx,x-14,top-17,28,3,'#80b8df');
+  rect(ctx,x-18,top-14,36,1,'#2d506e')
+ }
+ const total=swimmers.length?(hallVisitors||2):0;
+ const actors=Math.min(8,Math.max(0,total));
+ const size=Math.max(1,Math.min(1.85,W/360));
+ for(let i=0;i<actors;i++){
+  const phase=(data.calm?0:time*(.27+i*.028))+i*1.48;
+  const x=round(W*(.11+.78*(.5+.5*sin(phase))));
+  const y=round(bottom+H*(.096+(i%3)*.043));
+  const bounce=data.calm?0:round(sin(time*5+i));
+  ctx.save();ctx.translate(x,y+bounce);ctx.scale(size,size);
+  oval(ctx,0,4,9,2,'#090f274f');
+  rect(ctx,-5,-8,4,11,'#252a48');rect(ctx,1,-8,4,11,'#282e51');
+  rect(ctx,-7,-22,14,16,['#d58483','#778ee1','#6bb5af','#c69e65'][i%4]);
+  rect(ctx,-5,-33,10,11,['#deb49e','#98664e','#ba876c','#edc1a2'][i%4]);
+  rect(ctx,-5,-35,10,5,['#463348','#2a263b','#592f44','#66563f'][i%4]);
+  rect(ctx,-3,-16,6,7,'#ffffff26');ctx.restore()
+ }
+}
+let hallVisitors=0;
+/** 每次进入展厅同步已结算客流，游客仅作场景展示。 */
+function refreshHallVisitors(){
+ const record=gallery();
+ hallVisitors=record.day===accountDate()&&Number.isSafeInteger(record.last?.visitors)?record.last.visitors:0;
+ if(hall)$('#roomGuests').textContent=hallVisitors?'今日 '+hallVisitors+' 人次':data.fish.some(inHall)?'游客参观中':'展缸待布置';
+}
+const art=document.createElement('canvas'),g=art.getContext('2d');
+let W,H,surface,seed,swimmers=[],flakes=[],bubbles=[],plants=[],time=0,sceneDay=true,weather='晴天';
+const random=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+function floor(x){if(hall)return H*.645;return H*(.895+.017*sin(x*.045)-.07*cos(x/W*6)-.035*(x/W)**3)}
+/*
+ 海水改编自 OpenPixel《沙丁鱼风暴》source.js，适配可变画布、昼夜和天气。
+ MIT License
+ Copyright (c) 2026 喵老弟 / MarkMFFF
+
+ Permission is hereby granted, free of charge, to any person obtaining a copy
+ of this software and associated documentation files (the "Software"), to deal
+ in the Software without restriction, including without limitation the rights
+ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ copies of the Software, and to permit persons to whom the Software is
+ furnished to do so, subject to the following conditions:
+
+ The above copyright notice and this permission notice shall be included in all
+ copies or substantial portions of the Software.
+
+ THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ SOFTWARE.
+*/
+let water,waterPixels,waterColors,shaft,particles;
+/** 按原作的 270 行画幅计算浅水带和深水衰减，缓存每行颜色。 */
+function buildWater(){
+ water=ctx.createImageData(W,H);
+ waterPixels=new Uint32Array(water.data.buffer);
+ shaft=new Uint8Array(Math.ceil(W+H*.35)+2);
+ // 每行预先转换 256 档光强。写入使用同一字节序，和画布的 RGBA 通道一致。
+ const bytes=new Uint8ClampedArray(H*256*4);
+ waterColors=new Uint32Array(bytes.buffer);
+ for(let y=0;y<H;y++){
+  const d=y/H, shallow=d<.06;
+  const start=shallow?[154,216,240]:[26,106,160];
+  const end=shallow?[58,144,192]:[4,24,40];
+  const blend=shallow?d/.06:Math.pow((d-.06)/.94,.8);
+  const [r,g,b]=start.map((v,i)=>v+(end[i]-v)*blend),fade=Math.pow(1-d,1.4)*.44;
+  for(let i=0;i<256;i++){
+   const beam=i/255*fade,offset=(y*256+i)*4;
+   bytes[offset]=r+(154-r)*beam;
+   bytes[offset+1]=g+(224-g)*beam;
+   bytes[offset+2]=b+(255-b)*beam;
+   bytes[offset+3]=255
+  }
+ }
+ particles=Array.from({length:120},()=>({x:random()*W,y:random()*H,z:random()}))
+}
+/** 相同斜线的光强只计算一次，逐行混合水色和透射光。 */
+function drawWater(){
+ const t=time*(data.calm?12:60),pixels=water.data;
+ const scale=270/H,light=sceneDay?(weather==='晴天'?1:.66):.23;
+ // 竖屏缩短横向波长，让窄屏也能同时看到多道光束。
+ const horizontal=Math.max(scale,300/W);
+ for(let i=0;i<shaft.length;i++){
+  const u=i*horizontal;
+  shaft[i]=round(Math.max(0,sin(u*.045+t*.01)*.6+sin(u*.11-t*.017)*.4-.45)*light*255)
+ }
+ for(let y=0;y<H;y++){
+  const offset=round(y*.35),palette=y*256;
+  let pos=y*W;
+  for(let x=0;x<W;x++)waterPixels[pos++]=waterColors[palette+shaft[x+offset]]
+ }
+ // 从下方观察水面，波峰和高光采用不同的移动速度。
+ for(let x=0;x<W;x++){
+  const u=x*horizontal,edge=9+sin(u*.05+t*.03)*1.5+sin(u*.17-t*.05);
+  for(let y=0;y*scale<edge+1;y++){
+   const v=y*scale,pos=(y*W+x)*4;
+   const wave=.5+.5*sin(u*.09+t*.05+sin(u*.021+v*.4+t*.02)*3);
+   const shine=wave*(1-v/(edge+2))*.9+.1;
+   pixels[pos]=v>edge?pixels[pos]*.6+80:74+158*shine;
+   pixels[pos+1]=v>edge?pixels[pos+1]*.6+96:160+91*shine;
+   pixels[pos+2]=v>edge?pixels[pos+2]*.6+102:204+51*shine
+  }
+ }
+ ctx.putImageData(water,0,0);
+ for(const p of particles){
+  ctx.globalAlpha=.15+p.z*.25;
+  rect(ctx,p.x+sin(t*.01+p.z*9)*5,(p.y+t*(.05+p.z*.1))%H,1,1,'#a8d0e0')
+ }
+ ctx.globalAlpha=1
+}
+/** 海底作为独立前景，昼夜和云层遮光覆盖整片水域。 */
+function landscape(){
+ seed=628;plants=[];
+ g.clearRect(0,0,W,H);
+ buildWater();
+ const night=!sceneDay,gray=weather!=='晴天';
+ // 底部礁石和珊瑚。
+ for(let x=0;x<W;x++)rect(g,x,floor(x),1,H,'#163758');
+ for(let i=0;i<W/3;i++){
+  const x=random()*W,y=floor(x)+random()*H*.16,r=round(3+random()*14);
+  oval(g,x,y,r,r,palette[1]);oval(g,x,y+3,r,r,palette[0]);
+  if(i%4===0)plants.push({x,y,h:10+random()*32})
+ }
+ for(let n=0;n<W/36;n++){
+  const x=random()*W,y=floor(x)+12,color=n%2?'#ef7489':'#ffac6e';
+  for(let i=0;i<6;i++){
+   const dx=round(random()*20)-10,h=12+random()*20;
+   rect(g,x+dx,y-h,3,h,color);rect(g,x+dx-3,y-h+5,8,3,color);rect(g,x+dx+2,y-h-2,1,3,'#ffdda4')
+  }
+ }
+ if(night||gray)rect(g,0,0,W,H,night?'#10134483':'#47538129');
+}
+
+/** 为不同阶段缓存摆尾帧，移动时只绘制当前帧。 */
+const sprites=new Map();
+function sprite(k,level,phase,mouth){
+ const id=[k,level,phase,mouth].join('/');
+ if(!sprites.has(id)){
+  const frame=document.createElement('canvas');frame.width=48;frame.height=44;
+  const c=frame.getContext('2d');c.translate(24,22);paintFish(c,k,phase*PI/4,level,mouth);
+  sprites.set(id,frame)
+ }
+ return sprites.get(id)
+}
+/** 保存活跃水域。回到同一水域时按当前画布尺寸恢复鱼和未吃完的饲料。 */
+function rememberRoom(){
+ if(W&&H)roomLayouts.set(hall,{data:roomData,W,H,swimmers,flakes})
+}
+function resize(switched=false){
+ if(switched!==true)rememberRoom();
+ const previousRoom=roomLayouts.get(hall);
+ const scale=Math.max(1.6,innerWidth/740,innerHeight/490);
+ W=art.width=sea.width=round(innerWidth/scale);H=art.height=sea.height=round(innerHeight/scale);
+ surface=round(H*(hall?.215:.045));ctx.imageSmoothingEnabled=false;
+ drag=null;bubbles=[];landscape();
+ const fish=data.fish.filter(visibleFish);
+ if(previousRoom?.data===data){
+  const ratioX=W/previousRoom.W,ratioY=H/previousRoom.H;
+  const previous=new Map(previousRoom.swimmers.map(s=>[s.f,s]));
+  swimmers=fish.map(f=>{
+   const current=previous.get(f);
+   if(!current)return spawn(f);
+   current.next=0;current.food=null;place(current,current.x*ratioX,current.y*ratioY);
+   return current
+  });
+  const present=new Set(swimmers);
+  flakes=previousRoom.flakes.filter(p=>time-p.start<24);
+  for(const pellet of flakes){
+   pellet.x*=ratioX;pellet.y*=ratioY;
+   if(present.has(pellet.owner))pellet.owner.food=pellet;
+   else delete pellet.owner
+  }
+ }else{
+  flakes=[];swimmers=fish.map(spawn)
+ }
+ roomData=data;refreshHallVisitors();refreshPoster()
+}
+function spawn(f){
+ update(f);
+ return {f,x:rand(W*.12,W*.88),y:rand(H*.36,H*(hall?.53:.66)),vx:10,vy:0,dir:1,phase:rand(0,6),next:0,eat:0}
+}
+function scaleOf(f){return Math.min(1.48,W/295+.26,H/210)*(.57+.6*progress(f))}
+function ripple(x,y,count){
+ for(let j=0;j<count;j++)bubbles.push({x:x+rand(-4,4),y:y+rand(-4,4),r:rand(.6,2),v:rand(7,18)})
+}
+/** 图鉴尺寸随年龄和屏幕缩放，长鱼和水母分别使用实际宽高。 */
+function bounds(f){
+ const fish=marine[f.kind],scale=scaleOf(f);
+ if(!fish)return {x:16*scale,y:13*scale};
+ const ratio=Math.min(fish.size*scale/Math.max(fish.w,fish.h),W*.42/fish.w,H*.35/fish.h);
+ return {x:fish.w*ratio/2,y:fish.h*ratio/2}
+}
+/** 单独在屏幕分辨率下绘制昵称，避免像素画布缩放导致文字模糊。 */
+const names=document.createElement('canvas'),label=names.getContext('2d');
+names.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none';
+sea.after(names);
+/** 持续标记选中的鱼。切换到投喂时交给已有的优先投喂逻辑。 */
+function clearObservation(){
+ observedFish=null;
+ $('#fishWatch').hidden=true
+}
+function observe(f){
+ if(!visibleFish(f))changeRoom();
+ panel.close();setFeeding(false);
+ observedFish=f;$('#fishWatch').hidden=false;
+ $('#fishWatch b').textContent=f.name;
+ refreshWatch()
+}
+function refreshWatch(){
+ if(!observedFish)return;
+ const f=observedFish;
+ if(!data.fish.includes(f)||!visibleFish(f)){clearObservation();return}
+ const s=swimmers.find(swimmer=>swimmer.f===f);
+ const action=s&&time<s.eat?'咀嚼中':s?.food?'追食中':s?.rest?'休息中':'巡游中';
+ const text=action+' · 饱食 '+round(f.full)+'% · '+feedingTip(f);
+ if($('#fishWatch small').textContent!==text)$('#fishWatch small').textContent=text
+}
+$('#watchFeed').onclick=()=>{
+ const f=observedFish;
+ if(!f)return;
+ clearObservation();setFeeding(true);focusFish=f;hint()
+};
+$('#watchClose').onclick=clearObservation;
+function drawNames(){
+ if(names.width!==innerWidth||names.height!==innerHeight){
+  names.width=innerWidth;names.height=innerHeight
+ }
+ label.clearRect(0,0,innerWidth,innerHeight);
+ if(shooting){focusMeter();return}
+ if(document.body.classList.contains('hide'))return;
+ label.font='500 '+(innerWidth<600?12:14)+'px "Microsoft YaHei",sans-serif';
+ label.textAlign='center';label.textBaseline='middle';
+ const placed=[];
+ // 优先给手动选中的鱼留出位置，投喂时用圆点提示可进食的鱼。
+ const priority=focusFish||observedFish;
+ const order=priority?[...swimmers].sort((a,b)=>Number(b.f===priority)-Number(a.f===priority)):swimmers;
+ for(const s of order){
+  const wants=feeding&&hungry(s.f);
+  const text=(wants?'● ':'')+(s.f.keep===true?'♥ ':'')+s.f.name+(feeding&&mealBites(s.f)?' '+mealBites(s.f)+'/3':''),width=Math.min(135,label.measureText(text).width)+14;
+  const x=clamp(s.x*innerWidth/W,width/2+2,innerWidth-width/2-2);
+  const top=(s.y-bounds(s.f).y)*innerHeight/H-16,bottom=(s.y+bounds(s.f).y)*innerHeight/H+16;
+  const y=[top,top-22,bottom,bottom+22,top-44,bottom+44].find(h=>h>=13&&h<innerHeight-65&&!placed.some(p=>Math.abs(x-p.x)<(width+p.width)/2&&Math.abs(h-p.y)<21))??clamp(top,13,innerHeight-65);
+  placed.push({x,y,width});
+  const focus=s.f===focusFish,observe=s.f===observedFish;
+  if(observe){
+   label.strokeStyle='#d9bdffbb';label.lineWidth=1;
+   const size=bounds(s.f);
+   label.beginPath();label.ellipse(s.x*innerWidth/W,s.y*innerHeight/H,(size.x+5)*innerWidth/W,(size.y+5)*innerHeight/H,0,0,PI*2);label.stroke()
+  }
+  label.fillStyle=focus?'#ffde83':observe?'#e1cdff':'#05193255';label.beginPath();label.roundRect(x-width/2,y-10,width,20,10);label.fill();
+  label.fillStyle=focus?'#452b15':observe?'#39265e':wants?'#ffdf87':'#ffffffc9';label.fillText(text,x,y+.5,width-14)
+ }
+}
+let drag=null;
+/** 在水域内移动，兼顾鱼体长度和海床高度。 */
+function place(s,x,y){
+ const size=bounds(s.f);
+ const wall=hall?W*.043:0;
+ s.x=clamp(x,wall+size.x+1,W-wall-size.x-1);
+ s.y=clamp(y,surface+size.y,Math.min(floor(s.x)-size.y-5,H*(hall?.61:.81)))
+}
+function drawSwimmer(s,scale,target,dist){
+ const k=s.f.kind,fish=marine[k];
+ ctx.save();ctx.translate(round(s.x),round(s.y));
+ const chew=Math.max(0,s.eat-time);
+ const tilt=fish?.motion==='漂浮'||fish?.motion==='横移'?0:clamp(s.vy*.012,-.42,.42);
+ if(chew)ctx.translate(s.dir*chew*2,0);
+ ctx.scale(s.dir,1);ctx.rotate(tilt);
+ if(stage(s.f)===0)ctx.globalAlpha=.91;
+ if(fish){
+  const ratio=bounds(s.f).x*2/ fish.w;
+  ctx.scale(ratio,ratio);
+  drawMarine(ctx,fish,s.phase,stage(s.f));
+ }else{
+  ctx.scale(scale,scale);
+  ctx.drawImage(sprite(k,stage(s.f),Math.floor(s.phase*4/PI)%8,time<s.eat||target&&dist<28),-24,-22)
+ }
+ ctx.restore()
+}
+/** 巡游高度随鱼种变化，夜行鱼白天通常停在较深处。 */
+function cruiseDepth(s,nocturnal){
+ const span=H*(hall?.59:.77)-surface,layer=marine[s.f.kind]?.layer;
+ const band=layer==='近底'?[.74,.96]:layer==='上层'?[.14,.42]:[.34,.72];
+ const depth=rand(band[0],band[1])+(nocturnal&&sceneDay?.1:0);
+ return surface+span*Math.min(.97,depth)
+}
+/** 更新目标和鱼群间距。吃到一颗先停一下，整餐吃完再记录。 */
+function swim(s,dt){
+ const f=s.f,k=f.kind,scale=scaleOf(f),space=scale*16;
+ if(drag?.fish===s){s.phase+=dt*2;drawSwimmer(s,scale,null,0);return}
+ const size=bounds(f),right=W-size.x-1;
+ const nocturnal=marine[k]?.zone===2;
+ if(!s.food&&hungry(f)&&flakes.length)findPellet(s);
+ const target=s.food;
+ if(time>=s.next || (!target && s.wasHunting)){
+  s.next=time+rand(2,6);s.tx=rand(size.x+1,right);s.ty=cruiseDepth(s,nocturnal);
+  s.rest=Math.random()<((nocturnal?!sceneDay:sceneDay)?.13:.4);
+  if(marine[k]?.school||[1,6,7].includes(k)){
+   const leader=swimmers.find(a=>a.f.kind===k);
+   if(leader&&leader!==s){
+    s.tx=leader.x-leader.dir*rand(space*1.8,space*3.4);
+    s.ty=leader.y+rand(-10,10)
+   }
+  }
+ }
+ s.wasHunting=!!target;
+ let dx=(target?target.x:s.tx)-s.x,dy=(target?target.y:s.ty)-s.y;
+ const dist=hypot(dx,dy)||1, chew=time<s.eat;
+ const speed=chew?3:target?Math.max(52,W*.25)*Math.min(1,.38+dist/32):s.rest?1:species[k][7]*Math.min(1,dist/20);
+ const cruise=nocturnal?(sceneDay?.72:1.15):1;
+ let vx=dx/dist*speed*(target?1:cruise),vy=dy/dist*speed*(target?1:cruise)+sin(s.phase*.48)*(k===9?4:2);
+ if(!target)for(const a of swimmers){
+  if(a===s)continue;
+  const d=hypot(a.x-s.x,a.y-s.y);
+  if(d<space*1.65){vx+=(s.x-a.x)*.7;vy+=(s.y-a.y)*.8}
+ }
+ const ease=Math.min(1,dt*(target?6:2));
+ s.vx+=(vx-s.vx)*ease;s.vy+=(vy-s.vy)*ease;
+ place(s,s.x+s.vx*dt,s.y+s.vy*dt);
+ if(Math.abs(s.vx)>1.5)s.dir=Math.sign(s.vx);
+ s.phase+=dt*(target?11:2+speed*.14+(k%10)*.14);
+ if(target&&!chew&&time-target.start>.2&&hypot(Math.max(0,Math.abs(dx)-size.x),Math.max(0,Math.abs(dy)-size.y))<4){
+  s.food=null;flakes.splice(flakes.indexOf(target),1);update(f);
+  f.full=Math.min(100,f.full+50/pelletsPerMeal);
+  const bites=mealBites(f)+1,complete=bites===pelletsPerMeal;
+  f.bites=complete?0:bites;
+  if(complete){f.meals++;recordMeal(f)}
+  const reward=complete?orderMeal():0;
+  recordFish(f);
+  if(reward){rewardUntil=time+2.9;ledger('每日照料',reward);hint()}
+  else{updateRewardBadge();feedingHint()}
+  s.eat=time+.45;ripple(s.x+s.dir*size.x*.83,s.y,complete?6:3);
+  if(reward||time>=rewardUntil)notify(reward?'完成今日照料 · +'+reward+' 金币':f.name+(complete?' 吃完一餐':' 吃下 '+bites+'/'+pelletsPerMeal+' 颗')+' · 饱食度 '+round(f.full)+'%');
+  save();
+  if(hungry(f))findPellet(s)
+ }
+ drawSwimmer(s,scale,target,dist)
+}
+/** 设施购买后点亮海底装饰。光圈在背景层绘制，鱼儿与昵称覆盖在上层。 */
+function facilityLights(){
+ const glow=data.calm?1:.9+.1*sin(time*1.6);
+ function halo(x,y,color,r){
+  const gradient=ctx.createRadialGradient(x,y,1,x,y,r*glow);
+  gradient.addColorStop(0,color+'9c');
+  gradient.addColorStop(.4,color+'43');
+  gradient.addColorStop(1,color+'00');
+  rect(ctx,x-r,y-r,2*r,2*r,gradient)
+ }
+ // 把摆件放到礁石台面，给底栏与提示文字留出位置。
+ function shelf(x,r){
+  const bottom=round(floor(x)),y=Math.min(bottom-4,round(H*Math.max(.61,1-143/innerHeight)));
+  for(let row=y;row<=bottom+3;row+=3){
+   const w=r+Math.min(9,Math.floor((row-y)/4));
+   rect(ctx,x-w,row,w*2,3,'#142e54');
+   rect(ctx,x-w,row,w*.45,3,'#21436a');
+   if((row-y)%12===0)rect(ctx,x+w/2-5,row,8,2,'#28547a')
+  }
+  rect(ctx,x-r,y,r*2,3,'#37728b');rect(ctx,x-r+2,y,r,1,'#75b4be');
+  return y
+ }
+ const p=data.partners;
+ if(p?.rounds?.[0]&&!p.hide0){
+  const x=round(W*.28),y=shelf(x,12);
+  halo(x,y-33,'#ffb465',30);
+  for(let i=0;i<5;i++){
+   const r=8-Math.floor(i/2);
+   rect(ctx,x-r,y-i*5-5,r*2,5,i%2?'#df6d5e':'#f9d6ad');
+   rect(ctx,x+r-4,y-i*5-5,4,5,i%2?'#9a4359':'#b79093')
+  }
+  rect(ctx,x-3,y-8,6,9,'#422f54');rect(ctx,x-9,y-27,18,3,'#483456');
+  rect(ctx,x-6,y-35,12,8,'#9f6049');rect(ctx,x-4,y-34,8,7,'#fff5ab');
+  for(let i=0;i<4;i++)rect(ctx,x-8+i*2,y-37-i*2,16-i*4,2,'#d6505f')
+ }
+ if(p?.rounds?.[1]&&!p.hide1){
+  const x=round(W*.7),y=shelf(x,16);
+  halo(x,y-12,'#65e6ff',34);
+  for(let i=-1;i<=1;i++){
+   const h=i?14:26;
+   for(let j=0;j<h;j++){
+    const a=x+i*(7+round(j*.25)),w=Math.min(5,h-j);
+    rect(ctx,a-w,y-j,w*2,1,j<6?'#5657be':'#4baef1');
+    rect(ctx,a,y-j,w,1,j<6?'#807de8':'#9af4fa')
+   }
+  }
+  const y0=y-31+round(2*(data.calm?0:sin(time*3)));
+  rect(ctx,x-3,y0,7,1,'#fff');rect(ctx,x,y0-3,1,7,'#fff')
+ }
+ if(p?.rounds?.[2]&&!p.hide2){
+  const x=round(W*.49),y=shelf(x,16);
+  halo(x,y-9,'#ffcd54',24);
+  rect(ctx,x-13,y-16,26,18,'#5c3543');rect(ctx,x-11,y-15,22,5,'#af603c');
+  rect(ctx,x-11,y-6,22,7,'#9b492d');
+  for(let i=0;i<12;i++)rect(ctx,x-12+i*2,y-8-round(sin(i*5)*2),3,3,i%2?'#ffde56':'#ffac35');
+  for(const a of [-11,8])rect(ctx,x+a,y-16,3,17,'#efaa4f');
+  rect(ctx,x-13,y-7,26,2,'#f7bd53');rect(ctx,x-2,y-7,5,5,'#ffe092')
+ }
+ if(data.nursery===true){
+  const x=round(W*.1),base=shelf(x,9),y=base-29;
+  halo(x,y,'#ffc45a',43);
+  rect(ctx,x-1,y,3,30,'#302d54');
+  rect(ctx,x,y,1,27,'#80668d');
+  rect(ctx,x-6,base-2,13,4,'#393753');
+  rect(ctx,x-4,base-4,9,2,'#886c76');
+  rect(ctx,x-6,y-5,13,13,'#553650');
+  rect(ctx,x-4,y-4,9,10,'#ffa64b');
+  rect(ctx,x-3,y-4,7,8,'#ffe28b');
+  rect(ctx,x-1,y-3,3,7,'#ffffda');
+  rect(ctx,x-7,y-6,15,2,'#323455');
+  rect(ctx,x-5,y-8,11,2,'#816191');
+  rect(ctx,x-2,y-10,5,2,'#ffcc7a');
+  rect(ctx,x-5,y+6,11,1,'#e88748');
+  halo(x,y,'#ffce66',15)
+ }
+ if(data.showcase===true){
+  const x=round(W*.9),base=shelf(x,17);
+  const y=base-16;
+  halo(x,y,'#9c92ff',45);
+  for(let j=-3;j<=3;j++){
+   const h=round(13-j*j*.65);
+   oval(ctx,x+j*4,y+3+Math.abs(j)*2,4,h,'#6046a1');
+   oval(ctx,x+j*4,y+2+Math.abs(j)*2,3,h-1,'#b185f4');
+   rect(ctx,x+j*4,y-h+5+Math.abs(j)*2,1,h,'#f1b7ff')
+  }
+  oval(ctx,x,base-5,17,5,'#5d417d');
+  oval(ctx,x,base-7,16,4,'#f298cb');
+  oval(ctx,x,base-9,14,3,'#714b97');
+  oval(ctx,x,y,7,7,'#8072cf');
+  oval(ctx,x,y-1,6,6,'#a8e5ff');
+  oval(ctx,x-1,y-2,5,4,'#f7f7ff');
+  halo(x,y,'#d7edff',12);
+  for(let j=0;j<4;j++){
+   const offset=data.calm?0:time*.32;
+   const sx=x+round(13*sin(j*8+offset)),sy=y-round(28*((j*.25+offset)%1));
+   rect(ctx,sx-1,sy,3,1,'#fff5e6');rect(ctx,sx,sy-1,1,3,'#fff5e6')
+  }
+ }
+}
+/** 绘制与天气同步的水面与漂浮光点。 */
+function surroundings(){
+ drawWater();
+ ctx.drawImage(art,0,0);
+ const rain=weather==='雨天'||weather==='雷雨',snow=weather==='下雪';
+ for(const p of plants){
+  for(let j=0;j<p.h;j+=2)rect(ctx,p.x+sin(time*1.2+p.x+j*.11)*j*.13,p.y-j,3,3,j>p.h*.7?'#56d6ad':'#179784')
+ }
+ facilityLights();
+ if(rain||snow)for(let i=0;i<W*.72;i++){
+  const y=((i*47+time*(snow?14:145))%H),x=(i*91+W*10-(time*12)%W)%W;
+  if(y<=surface)rect(ctx,x,y,snow?2:1,snow?2:5,'#faffff99');
+  else if(rain&&i%9===0)rect(ctx,x,surface+sin(i+time*7)*3,4,1,'#ffffffaa')
+ }
+ if(weather==='雷雨'&&!data.calm)rect(ctx,0,0,W,H,'rgba(255,255,255,'+Math.pow(Math.max(0,sin(time)),14)*.13+')')
+}
+let previous=0;
+function animate(now){
+ requestAnimationFrame(animate);
+ if(now-previous<(data.calm?65:29))return;
+ const dt=Math.min(.1,(now-previous)/1000);previous=now;time+=dt;
+ surroundings();
+ if(!data.calm&&Math.random()<.1)ripple(rand(8,W-8),H*(hall?.61:.84),1);
+ bubbles=bubbles.filter(b=>b.y>surface);
+ for(const b of bubbles){
+  b.y-=b.v*dt;ctx.strokeStyle='#b2fffdad';ctx.lineWidth=.65;ctx.beginPath();ctx.arc(b.x+sin(time+b.y*.12)*2,b.y,b.r,0,PI*2);ctx.stroke()
+ }
+ drawFood(dt);
+ for(const s of swimmers)swim(s,dt);
+ if(hall)drawHall();
+ if(observedFish)refreshWatch();
+ drawNames()
+}
+/** 每次按下在原处产生一份饲料，颗粒散开后沉底并逐渐消失。 */
+let rewardUntil=0;
+function feed(x,y){
+ if(!feeding)return;
+ // 每次点落一颗饲料。每条鱼最多追一颗，吃饱后也可以继续撒食。
+ const ready=swimmers.filter(s=>{
+  update(s.f);
+  return !s.food&&hungry(s.f)
+ });
+ ready.sort((a,b)=>Number(b.f===focusFish)-Number(a.f===focusFish)||hypot(a.x-x,a.y-y)-hypot(b.x-x,b.y-y));
+ const owner=ready[0],pellet={x,y,start:time,owner,type:selectedFood()};
+ if(owner)owner.food=pellet;
+ flakes.push(pellet);feedingHint();
+ ripple(x,y,3)
+}
+/** 吃完上一颗后继续追水里未分配的食物，方便连续点按投喂。 */
+function findPellet(s){
+ let nearest=null,distance=Infinity;
+ for(const pellet of flakes){
+  if(pellet.owner)continue;
+  const d=hypot(s.x-pellet.x,s.y-pellet.y);
+  if(d<distance){nearest=pellet;distance=d}
+ }
+ if(nearest){nearest.owner=s;s.food=nearest}
+}
+function drawFood(dt){
+ flakes=flakes.filter(p=>{
+  if(time-p.start<24)return true;
+  if(p.owner)p.owner.food=null;
+  return false
+ });
+ for(const p of flakes){
+  const age=time-p.start;
+  // 先在点击处出现，过深的颗粒随水流回到鱼能靠近的高度。
+  const bottom=Math.min(H*(hall?.59:.79),floor(p.x)-12);
+  const [,depth,speed,color]=foods[p.type];
+  const resting=surface+(bottom-surface)*depth;
+  if(age>.15)p.y+=clamp(resting-p.y,-dt*H*.17,dt*H*speed);
+  if(p.owner&&p.owner.f===focusFish){
+   ctx.strokeStyle='#ffe79c';ctx.lineWidth=.8;ctx.beginPath();ctx.arc(p.x,p.y,5+sin(time*5),0,PI*2);ctx.stroke()
+  }
+  ctx.globalAlpha=clamp((24-age)/3,0,1);
+  rect(ctx,p.x-1,p.y-1,3,3,'#9f502a');rect(ctx,p.x-1,p.y-1,2,2,color)
+ }
+ ctx.globalAlpha=1
+}
+/** 按鱼身实际范围命中，重叠时优先选中更靠近指针的鱼。 */
+function fishAt(x,y){
+ let nearest=null,best=Infinity;
+ for(const s of swimmers){
+  const size=bounds(s.f),pad=18*W/innerWidth;
+  const d=hypot((s.x-x)/Math.max(pad,size.x),(s.y-y)/Math.max(pad,size.y));
+  if(d<=1&&d<best){nearest=s;best=d}
+ }
+ return nearest
+}
+/** 摄影只截取本地海水画布。每日按最佳作品补差价，重拍不重复发钱。 */
+let shooting=false;
+function photoRecord(){
+ const p=data.photo;
+ if(!p||p.day!==accountDate()||!Number.isInteger(p.stars)||p.stars<0||p.stars>3)data.photo={day:accountDate(),stars:0};
+ return data.photo
+}
+function cameraMode(active){
+ if(active)clearObservation();
+ if(active&&!swimmers.length&&data.fish.length)changeRoom();
+ shooting=active;
+ document.body.classList.toggle('shooting',active);
+ $('#finder').hidden=!active;
+ sea.style.cursor=active?'crosshair':'';
+ if(active){
+  $('#msg').hidden=true;names.getContext('2d').clearRect(0,0,names.width,names.height);
+  panel.close();setFeeding(false);sea.style.cursor='crosshair';
+  $('#photoTip').textContent='点中鱼儿拍照 · 每颗星 4 币 · 今日已得 '+photoRecord().stars*4+' 币'
+ }
+}
+/** 让对焦指针与显示位置使用相同的帧时间。 */
+function focusMeter(){
+ const x=50+48*sin(time*(data.calm?1.6:2.4));
+ $('#needle').style.left=x+'%';
+ return Math.abs(x-50)
+}
+$('#cancelPhoto').onclick=()=>{cameraMode(false);business()};
+/** 相册只允许读取由本站画布生成的小尺寸 JPEG，最多保存六张。 */
+function albumRecords(){
+ const album=Array.isArray(data.album)?data.album:[];
+ return album.filter(validPhoto).slice(0,6)
+}
+function validPhoto(p){
+ return p&&typeof p.id==='string'&&typeof p.name==='string'&&species[p.kind]&&[1,2,3].includes(p.stars)&&
+ typeof p.image==='string'&&p.image.length<85000&&/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.image)
+}
+function poster(){
+ if(!data.poster||!Array.isArray(data.album))return null;
+ const photo=data.album.find(p=>p?.id===data.poster);
+ return validPhoto(photo)?photo:null
+}
+function photoAlbum(){
+ const photos=albumRecords();
+ openPanel('海洋相册','<div class="opsRow"><button id="albumBack">‹ 返回经营</button><small>已收藏 '+photos.length+' / 6 张</small></div><p>把一张照片挂进展厅。照片中的鱼种参加当日特展时，每颗星多吸引 1 位游客。</p><div id="albumGrid"></div>');
+ $('#albumBack').onclick=business;
+ if(!photos.length){
+  $('#albumGrid').innerHTML='<p>拍完照后，点「加入相册」就能收藏。</p>';
+  return
+ }
+ for(const p of photos){
+  const card=document.createElement('section');card.className='opsCard';
+  card.innerHTML='<img alt=""><b></b><div class="opsRow"><button></button><button>删除</button></div>';
+  card.firstChild.src=p.image;
+  card.querySelector('b').textContent=p.name+' · '+'★'.repeat(p.stars);
+  const [display,remove]=card.querySelectorAll('button'),active=data.poster===p.id;
+  display.textContent=active?'取下海报':'设为海报';
+  display.onclick=()=>{
+   data.poster=active?null:p.id;save();refreshPoster();photoAlbum()
+  };
+  remove.onclick=()=>{
+   if(!confirm('从相册删除这张照片？'))return;
+   data.album=albumRecords().filter(photo=>photo.id!==p.id);
+   if(data.poster===p.id)data.poster=null;
+   save();refreshPoster();photoAlbum()
+  };
+  $('#albumGrid').append(card)
+ }
+}
+function refreshPoster(){
+ const p=poster(),img=$('#hallPoster img');
+ $('#hallPoster').hidden=!p;
+ if(p){img.src=p.image;img.alt=p.name}
+}
+function captureFish(x,y){
+ const chosen=fishAt(x,y);
+ if(!chosen){notify('镜头里没有鱼，试着轻点鱼身');return}
+ const distance=focusMeter();
+ const stars=distance<=9?3:distance<=24?2:1;
+ const p=photoRecord(),bonus=4*Math.max(0,stars-p.stars);
+ if(bonus){
+  if(stars===3)addWeekly('photos',p.day);
+  p.stars=stars;data.coins+=bonus;ledger('摄影 · '+species[chosen.f.kind][0],bonus);hint();save()
+ }
+ cameraMode(false);$('#msg').hidden=true;
+ openPanel('海洋摄影 · '+'★'.repeat(stars)+'☆'.repeat(3-stars),'<canvas id="print"></canvas><div class="opsCard"><b id="caption"></b><small>今日最高 '+p.stars+' 星 · 本次 +'+bonus+' 金币。每天只按最高星级结算，重拍可补差额。</small></div><div class="tools"><button id="photoBack">返回经营</button><button id="downloadShot">下载照片</button><button id="collectPhoto">加入相册</button><button class="primary" id="retry">再拍一张</button></div>');
+ $('#caption').textContent=chosen.f.name+' · '+species[chosen.f.kind][0];
+ const canvas=$('#print'),c=canvas.getContext('2d'),size=bounds(chosen.f);
+ const w=Math.min(W,H*1.5,Math.max(130,size.x*4,size.y*5)),h=w/1.5;
+ canvas.width=1080;canvas.height=720;c.imageSmoothingEnabled=false;
+ c.drawImage(sea,clamp(chosen.x-w/2,0,W-w),clamp(chosen.y-h/2,0,H-h),w,h,0,0,1080,720);
+ const shade=c.createLinearGradient(0,590,0,720);shade.addColorStop(0,'#08193900');shade.addColorStop(1,'#081939ce');
+ c.fillStyle=shade;c.fillRect(0,590,1080,130);c.fillStyle='white';c.font='bold 32px sans-serif';
+ c.fillText($('#caption').textContent,36,680,740);c.font='26px sans-serif';c.textAlign='right';c.fillText(p.day,1044,680);
+ $('#downloadShot').onclick=()=>{
+  const link=document.createElement('a');link.download='海洋摄影-'+p.day+'.png';link.href=canvas.toDataURL();link.click()
+ };
+ $('#collectPhoto').onclick=()=>{
+  const album=albumRecords();
+  if(album.length>=6){photoAlbum();return}
+  const thumb=document.createElement('canvas');thumb.width=320;thumb.height=214;
+  thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height);
+  album.unshift({id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7),name:$('#caption').textContent,kind:chosen.f.kind,stars,image:thumb.toDataURL('image/jpeg',.74)});
+  data.album=album;save();photoAlbum()
+ };
+ $('#collectPhoto').textContent=albumRecords().length>=6?'整理相册':'加入相册';
+ $('#photoBack').onclick=business;
+ $('#retry').onclick=()=>cameraMode(true)
+}
+sea.onpointerdown=e=>{
+ if(!e.isPrimary||e.button!==0||drag)return;
+ if(document.body.classList.contains('hide')){document.body.classList.remove('hide');return}
+ const x=e.clientX*W/innerWidth,y=e.clientY*H/innerHeight;
+ if(shooting){captureFish(x,y);return}
+ if(feeding){
+  if(!hall||x>=W*.043&&x<=W*.957&&y>=H*.19&&y<H*.65)feed(x,y);
+  return
+ }
+ const fish=fishAt(x,y);
+ if(!fish)return;
+ drag={fish,id:e.pointerId,startX:e.clientX,startY:e.clientY,dx:fish.x-x,dy:fish.y-y,moved:false};
+ sea.setPointerCapture(e.pointerId);sea.style.cursor='grabbing'
+};
+sea.onpointermove=e=>{
+ const x=e.clientX*W/innerWidth,y=e.clientY*H/innerHeight;
+ if(!drag){sea.style.cursor=feeding||shooting?'crosshair':fishAt(x,y)?'grab':'default';return}
+ if(drag.id!==e.pointerId)return;
+ if(hypot(e.clientX-drag.startX,e.clientY-drag.startY)>5)drag.moved=true;
+ if(drag.moved)place(drag.fish,x+drag.dx,y+drag.dy)
+};
+/** 轻点打开详情，拖动松开后从落点继续游动。 */
+function releaseFish(e){
+ if(!drag||drag.id!==e.pointerId)return;
+ const {fish,moved}=drag;
+ drag=null;sea.style.cursor='';
+ fish.vx=fish.vy=fish.next=0;
+ if(e.type==='pointerup'&&!moved)detail(fish.f)
+}
+sea.onpointerup=sea.onpointercancel=sea.onlostpointercapture=releaseFish;
+$('#hide').onclick=()=>{
+ setFeeding(false);
+ document.body.classList.add('hide')
+};
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+  if(shooting)cameraMode(false);
+  clearObservation();setFeeding(false);
+  document.body.classList.remove('hide')
+ }
+});
+// 触摸拖动后的首次轻点可能缺失合成 click，触屏直接在抬手时切换。
+const feedButton=$('#feed');
+feedButton.onpointerup=e=>{
+ if(e.pointerType==='touch' && e.isPrimary && feedButton.contains(document.elementFromPoint(e.clientX,e.clientY))){
+  e.preventDefault();
+  setFeeding(!feeding)
+ }
+};
+feedButton.onclick=e=>{
+ if(e.pointerType!=='touch' && !e.sourceCapabilities?.firesTouchEvents)setFeeding(!feeding)
+};
+
+/** 购买前显示余额与售价，付款和投放鱼苗同时完成。 */
+function addFish(preselect){
+ if(data.fish.length>=40){notify('已养到 40 条鱼');return}
+ openPanel('鱼店','<div class="market"><b class="wallet">'+data.coins+' 金币</b><span>鱼苗 65–195 币 · 饲料免费</span></div>'+
+ '<div class="opsRow"><div id="tabs"></div></div><div class="shopControls"><button id="shopBudget" aria-pressed="false">只看买得起</button><button id="shopFilter" aria-pressed="false">只看未养过</button><label>排序 <select id="shopSort"><option value="default">默认</option><option value="low">价格低到高</option><option value="high">价格高到低</option></select></label></div><div id="grid"></div><p id="trait"></p><div class="opsRow shopPlan"><button id="watchFish" type="button"></button><button id="shopPlans" type="button">采购清单</button></div><form class="row"><input aria-label="鱼儿昵称" required maxlength="16" placeholder="给它取个名字"><button id="buy" class="primary">选择鱼苗</button></form><div id="tradeNote"></div>');
+ let chosen,activeZone,unseenOnly=false,budgetOnly=false;
+ const grid=$('#grid');
+ function showGroup(zone){
+  activeZone=zone;
+  chosen=null;
+  $('#trait').textContent='';
+  grid.replaceChildren();
+  [...$('#tabs').children].forEach((el,i)=>el.classList.toggle('active',i===zone));
+  const catalog=species.map(([name],i)=>({name,i})).filter(({i})=>marine[i]?.zone===zone&&(!unseenOnly||!data.book?.[i])&&(!budgetOnly||buyPrice(i)<=data.coins));
+  const sort=$('#shopSort').value;
+  if(sort!=='default')catalog.sort((a,b)=>(buyPrice(a.i)-buyPrice(b.i))*(sort==='low'?1:-1));
+  catalog.forEach(({name,i})=>{
+   const history=data.book?.[i];
+   const btn=document.createElement('button');
+   btn.className='shopFish';
+   btn.innerHTML='<canvas width="40" height="30"></canvas>'+name+'<small>'+buyPrice(i)+' 币</small>';
+   btn.classList.toggle('beyond',buyPrice(i)>data.coins);
+   if(history){
+    const inTank=data.fish.filter(f=>f.kind===i).length;
+    const badge=document.createElement('i');
+    badge.textContent=inTank?'在养 '+inTank:history.adult?'已养成':'养过';
+    if(history.adult)badge.className='raised';
+    btn.append(badge)
+   }
+   btn.dataset.kind=i;
+   grid.append(btn);preview(btn.firstChild,i);
+   btn.onclick=()=>{
+    chosen=i;
+    for(const el of grid.children){el.classList.toggle('active',el===btn);el.setAttribute('aria-pressed',el===btn)}
+    const [tier,cost,sale]=fishTier(i),shortage=cost-data.coins;
+    $('#watchFish').disabled=false;
+    $('#watchFish').textContent=shoppingList().includes(i)?'取消关注':'加入采购清单';
+    $('#buy').disabled=shortage>0;
+    $('#buy').textContent=shortage>0?'还差 '+shortage+' 币':'购买 · '+cost+' 币';
+    $('#trait').textContent=tier+' · '+name+' · '+marine[i].layer+(marine[i].school?'群游':'活动')+' · 成鱼基础卖价 '+sale+' 币';
+    $('#tradeNote').textContent=shortage>0?'可以通过特展、摄影或海域考察攒金币。':'养成后基础收益 +'+(sale-cost)+' 币，订单和市场加价另算。';
+   }
+  });
+  $('#buy').disabled=true;
+  $('#buy').textContent='选择鱼苗';
+  $('#watchFish').disabled=true;
+  $('#watchFish').textContent='加入采购清单';
+  $('#tradeNote').textContent='';
+  if(grid.childElementCount){
+   grid.scrollTop=0;grid.firstChild.click()
+  }else{
+   grid.innerHTML='<div class="noneLeft">当前筛选下没有鱼苗。<button>清除筛选</button></div>';
+   grid.querySelector('button').onclick=()=>{
+    unseenOnly=budgetOnly=false;
+    for(const id of ['#shopFilter','#shopBudget'])$(id).setAttribute('aria-pressed','false');
+    showGroup(zone)
+   }
+  }
+ }
+ $('#shopPlans').onclick=shoppingPlan;
+ $('#watchFish').onclick=()=>{
+  if(!marine[chosen])return;
+  const list=shoppingList(),active=list.includes(chosen);
+  data.shopping=active?list.filter(kind=>kind!==chosen):[...list,chosen];
+  save();
+  $('#watchFish').textContent=active?'加入采购清单':'取消关注'
+ };
+ $('#shopBudget').onclick=()=>{
+  budgetOnly=!budgetOnly;
+  $('#shopBudget').setAttribute('aria-pressed',budgetOnly);
+  showGroup(activeZone)
+ };
+ $('#shopSort').onchange=()=>showGroup(activeZone);
+ $('#shopFilter').onclick=()=>{
+  unseenOnly=!unseenOnly;
+  $('#shopFilter').setAttribute('aria-pressed',unseenOnly);
+  showGroup(activeZone)
+ };
+ categories.forEach((name,i)=>{
+  const btn=document.createElement('button');btn.textContent=name;
+  btn.onclick=()=>showGroup(i);$('#tabs').append(btn)
+ });
+ showGroup(marine[preselect]?.zone??(sceneDay?0:2));
+ if(marine[preselect]){
+  const pick=grid.querySelector('[data-kind="'+preselect+'"]');
+  pick.click();
+  grid.scrollTop=pick.offsetTop-grid.firstChild.offsetTop
+ }
+ $('form').onsubmit=e=>{
+  e.preventDefault();const name=$('form input').value.trim();
+  if(!name){$('form input').focus();return}
+  if(!marine[chosen]||data.fish.length>=40||!panel.open)return;
+  const cost=buyPrice(chosen);
+  if(data.coins<cost)return;
+  data.coins-=cost;
+  data.shopping=shoppingList().filter(kind=>kind!==chosen);
+  const now=Date.now(),f={name,kind:chosen,born:now,last:now,full:25,meals:0,growth:0,cost,seenStage:0};
+  ledger('买入 · '+species[chosen][0],-cost);recordFish(f);
+  data.fish.push(f);if(!hall)swimmers.push(spawn(f));panel.close();hint();notify(name+' 已入住养鱼区 · 剩余 '+data.coins+' 金币');save()
+ }
+}
+$('#add').onclick=()=>addFish();
+// 图鉴奖励按养至成年的不同鱼种数计算，同一档只领取一次。
+const milestones=[[1,30],[3,60],[6,100],[12,150],[24,250],[36,400],[52,800]];
+/** 委托可盖章、考察返航或达成图鉴奖励时亮起角标。 */
+function updateRewardBadge(){
+ const count=adultKinds();
+ const available=data.fish.some(f=>{const s=sponsorship(f);return s?.hours===0&&s.meals>=2})||weeklyClaimable()||(partnerships().day!==accountDate()&&partnerReady().some(Boolean))||voyageLeft(voyage())===0||milestones.some(([n])=>n>(data.claimedKinds||0)&&n<=count);
+ $('#business').classList.toggle('reward',available);
+ $('#business').setAttribute('aria-label',available?'经营，有奖励可领取':'经营')
+}
+function adultKinds(){
+ return marine.filter((fish,i)=>fish&&data.book?.[i]?.adult===true).length
+}
+/** 在经营和图鉴中共用领取进度。依次领取，已有成鱼也能补领奖励。 */
+function goalHtml(){
+ const count=adultKinds(),goal=milestones.find(([n])=>n>(data.claimedKinds||0));
+ if(!goal)return '<section class="opsCard">已达成全图鉴 · 52 种鱼全部养成</section>';
+ const [needed,reward]=goal;
+ const action=count>=needed?'<button id="claim" class="primary">领取 '+reward+' 金币</button>':'<span>奖励 '+reward+' 金币</span>';
+ return '<section class="opsCard goal"><div class="opsRow"><strong>养成 '+needed+' 种鱼</strong>'+action+'</div>'+
+  '<div class="row"><progress value="'+Math.min(count,needed)+'" max="'+needed+'"></progress><small>已成年 '+count+' 种</small></div></section>'
+}
+function bindGoal(reopen){
+ const claim=$('#claim');
+ if(!claim)return;
+ claim.onclick=()=>{
+  const goal=milestones.find(([n])=>n>(data.claimedKinds||0));
+  if(!goal||adultKinds()<goal[0]||!claim.isConnected)return;
+  const [n,bonus]=goal;
+  data.claimedKinds=n;
+  data.coins+=bonus;
+  ledger('图鉴 · 养成 '+n+' 种',bonus);
+  hint();save();reopen()
+ }
+}
+/** 用成长时间和有效进食次数共同判断阶段，防止只显示时间造成误解。 */
+function growthTip(f){
+ const level=stage(f);
+ if(level===3)return sponsorship(f)?'成鱼 · 认养中':f.keep===true?'成鱼 · 已留养':'成鱼 · 目前可售 '+quote(f)+' 金币';
+ const days=[1,3,6][level];
+ const left=Math.max(0,days*2-f.meals);
+ const remaining=Math.max(0,days*day-f.growth);
+ const accelerated=data.nursery===true?Math.max(0,day-f.growth):0;
+ const minutes=Math.ceil((remaining-accelerated+accelerated/1.15)/60000);
+ const parts=[];
+ if(minutes>0)parts.push((minutes<60?minutes+' 分钟':Math.ceil(minutes/60)+' 小时')+'成长时间');
+ if(left)parts.push(left+' 餐');
+ return '距'+stages[level+1]+'还需 '+parts.join('、')
+}
+function feedingTip(f){
+ if(mealBites(f))return '这一餐还差 '+(pelletsPerMeal-mealBites(f))+' 颗';
+ if(hungry(f))return f.full<=0&&stage(f)<3?'饿了 · 成长暂停':'可投喂';
+ const minutes=Math.ceil((f.full-52)*14.4);
+ return (minutes<60?minutes+' 分钟':Math.floor(minutes/60)+' 小时 '+minutes%60+' 分钟')+'后可喂'
+}
+function nearAdult(f){return stage(f)===2&&progress(f)>=.8}
+/** 筛选不改变鱼缸内的排列，优先展示饱食度低或接近成年的鱼。 */
+let careRoom='all',careQuery='';
+function listFish(filter='全部'){
+ if(!data.fish.length){addFish();return}
+ data.fish.forEach(f=>update(f));
+ const residents=data.fish.filter(f=>careRoom==='all'||inHall(f)===(careRoom==='hall'));
+ openPanel('我的鱼 · '+data.fish.length,'<div class="row careRoom"><label>位置 <select id="careRoom"></select></label><small>'+residents.filter(hungry).length+' 条可喂</small></div><div class="careSearch"><input id="careQuery" type="search" placeholder="搜名字或鱼种" aria-label="搜索鱼儿"><small id="careCount" aria-live="polite"></small></div><div class="careFilters"></div><div class="list"></div>');
+ const options=[['all','全部水域'],['home','养鱼区'],['hall','展厅']];
+ for(const [value,name] of options)$('#careRoom').add(new Option(name,value,false,careRoom===value));
+ $('#careRoom').onchange=e=>{careRoom=e.target.value;listFish(filter)};
+ const groups={'全部':residents,'可投喂':residents.filter(hungry),'快成年':residents.filter(nearAdult),'可出售':residents.filter(canSell)};
+ for(const [name,rows] of Object.entries(groups)){
+  const tab=document.createElement('button');
+  tab.textContent=name+' '+rows.length;
+  tab.setAttribute('aria-pressed',filter===name);
+  tab.onclick=()=>listFish(name);
+  $('.careFilters').append(tab)
+ }
+ const fish=groups[filter];
+ if(filter==='可投喂')fish.sort((a,b)=>a.full-b.full);
+ if(filter==='快成年')fish.sort((a,b)=>progress(b)-progress(a));
+ if(!fish.length){
+  $('.list').textContent={'全部':'这个区域暂时没有鱼。','可投喂':residents.length?'这个区域的鱼都吃饱了。':'这个区域暂时没有鱼。','快成年':'成长达到 80% 的亚成鱼会出现在这里。','可出售':'养到成年后就可以出售了。'}[filter]
+ }
+ for(const f of fish){
+  const btn=document.createElement('button');
+  btn.innerHTML='<canvas width="40" height="30"></canvas><span><b></b><small>'+species[f.kind][0]+' · '+(inHall(f)?'展厅':'养鱼区')+' · '+feedingTip(f)+'</small><small>'+growthTip(f)+'</small><progress max="1" value="'+progress(f)+'"></progress></span>';
+  btn.querySelector('b').textContent=(f.keep===true?'♥ ':'')+f.name;
+  btn.dataset.search=(f.name+' '+species[f.kind][0]).toLocaleLowerCase();
+  $('.list').append(btn);preview(btn.firstChild,f.kind,stage(f));btn.onclick=()=>detail(f,filter)
+ }
+ const search=$('#careQuery');search.value=careQuery;
+ /** 只隐藏不匹配的卡片，保留输入焦点和中文组合输入。 */
+ function filterName(){
+  careQuery=search.value;
+  const keyword=careQuery.trim().toLocaleLowerCase();
+  let visible=0;
+  for(const item of $('.list').children){
+   item.hidden=!item.dataset.search.includes(keyword);
+   if(!item.hidden)visible++
+  }
+  $('#careCount').textContent=keyword?'找到 '+visible+' 条':''
+ }
+ search.oninput=e=>{if(!e.isComposing)filterName()};
+ search.oncompositionend=filterName;
+ filterName()
+}
+$('#mine').onclick=()=>listFish();
+/** 只记完成的一餐，按上海日期统计，最多留七天。 */
+function recordMeal(f){
+ const now=Date.now(),today=accountDate(),recent=mealLog(f);
+ recent[today]=(recent[today]||0)+1;
+ f.care=recent;f.lastMeal=now
+}
+/** 填入七天日期，把旧档中没有记录的日期显示为空白。 */
+function mealLog(f){
+ const D=Date.parse(accountDate()),log={};
+ for(let i=6;i>=0;i--){
+  const date=new Date(D-i*day).toISOString().slice(0,10),n=f.care?.[date];
+  if(Number.isSafeInteger(n)&&n>0)log[date]=n
+ }
+ return log
+}
+function careCard(f){
+ const D=Date.parse(accountDate()),log=mealLog(f),bites=mealBites(f);
+ const dates=Array.from({length:7},(_,i)=>new Date(D-(6-i)*day).toISOString().slice(0,10));
+ const last=Number.isSafeInteger(f.lastMeal)&&f.lastMeal>=0&&f.lastMeal<8640000000000000?new Intl.DateTimeFormat('zh-CN',{timeZone:'Asia/Shanghai',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'}).format(f.lastMeal):null;
+ const dots=Array.from({length:pelletsPerMeal},(_,i)=>'<i class="'+(i<bites?'eaten':'')+'"></i>').join('');
+ const days=dates.map((date,i)=>'<div'+(i===6?' class="today"':'')+'><small>'+(i===6?'今天':date.slice(5).replace('-','/'))+'</small><b>'+(log[date]||'–')+'</b></div>').join('');
+ return '<section class="opsCard careCard"><div class="opsRow"><b>照料记录</b><span class="pelletDots" aria-label="本餐 '+bites+' 颗">'+dots+'</span></div>'+
+  '<small>'+(last?'最近吃完一餐 '+last:'新完成的投喂会记在这里')+' · 3 颗记 1 餐</small><div class="mealDays" aria-label="最近七天的完整餐数">'+days+'</div></section>'
+}
+/** 按当前营养和每约十二小时一餐，估算离成年的时间。 */
+function adultEstimate(f){
+ const growth=Math.max(0,6*day-f.growth);
+ const quick=data.nursery===true?Math.min(growth,Math.max(0,day-f.growth)):0;
+ const growTime=growth-quick+quick/1.15;
+ const meals=Math.max(0,12-f.meals);
+ const next=hungry(f)?0:(f.full-52)*day/100;
+ const mealTime=meals>0?next+(meals-1)*day/2:0;
+ const hours=Math.ceil(Math.max(growTime,mealTime)/3600000);
+ if(!hours)return '已进入成鱼阶段';
+ const duration=hours>=48?'约 '+Math.floor(hours/24)+' 天'+(hours%24?' '+hours%24+' 小时':''):'约 '+hours+' 小时';
+ return '按约 12 小时一餐估算，距成年'+duration
+}
+function detail(f,filter="全部"){
+ update(f);
+ const age=Math.max(0,Math.floor((Date.now()-f.born)/day)),p=Math.floor(progress(f)*100);
+ const desc=species[f.kind],level=stage(f);
+ openPanel(f.name,'<canvas id="portrait" width="40" height="30"></canvas><form class="row"><input aria-label="昵称" maxlength="16" required><button>改名</button></form>'+
+ '<p>'+desc[0]+' · '+(marine[f.kind]?marine[f.kind].layer+(marine[f.kind].school?'群游':'活动'):desc[8])+' · '+stages[level]+' · '+(inHall(f)?'展厅':'养鱼区')+'<br>'+new Date(f.born).toLocaleDateString('zh-CN',{timeZone:'Asia/Shanghai'})+' 出生 · 陪伴第 '+(age+1)+' 天</p>'+
+ '饱食度 '+round(f.full)+'%<progress max="100" value="'+f.full+'"></progress><br>成长 '+p+'% · 已吃 '+f.meals+' 餐<progress max="100" value="'+p+'"></progress>'+
+ '<p>'+growthTip(f)+(level<3?'<br><small>'+adultEstimate(f)+'</small>':'')+'<br>'+feedingTip(f)+(data.nursery===true&&level===0?' · 育苗灯生效中':'')+'</p><div class="row careActions"><button class="primary" id="serve">手动投喂</button><button id="observeFish">观察这条鱼</button><button id="back">我的鱼</button></div>'+careCard(f));
+ const offer=document.createElement('div');
+ offer.className='market';
+ offer.innerHTML='<button id="keep" aria-pressed="'+(f.keep===true)+'">'+(f.keep===true?'♥ 取消留养':'♡ 留养')+'</button>'+
+  '<button id="sell" '+(canSell(f)?'class="primary"':'disabled')+'>'+(sponsorship(f)?'认养中':f.keep===true?'已保护':level===3?'出售 · '+quote(f)+' 金币':'成年基础价 '+baseSalePrice(f.kind)+' 币')+'</button>'+
+  '<small>余额 '+data.coins+' 金币 · 留养的鱼不会被出售或交付。'+(level===3?' 成鱼基础价 '+baseSalePrice(f.kind)+(marketBonus(f.kind)?' · 本周海域 +15':'')+(saleBonus()?' · 设施与标本 +'+saleBonus():'')+(salePrice(f)>baseSalePrice(f.kind)?' · 当日订单 +60':''):'')+(Number.isSafeInteger(f.cost)&&f.cost>0?' 买入 '+f.cost+' 币'+(level===3?' · 预计盈亏 '+(quote(f)>=f.cost?'+':'')+(quote(f)-f.cost)+' 币':''):'')+'</small>';
+ content.append(offer);
+ const transfer=document.createElement('button');
+ transfer.textContent=inHall(f)?'带回养鱼区':'移入展缸';
+ transfer.onclick=()=>{
+  f.display=!inHall(f);save();resize();hint();detail(f,filter)
+ };
+ $('.careActions').append(transfer);
+ $('#keep').onclick=()=>{
+  f.keep=f.keep!==true;
+  save();detail(f,filter)
+ };
+ $('#sell').onclick=()=>sellFish(f);
+ preview($('#portrait'),f.kind,level);$('form input').value=f.name;
+ $('form').onsubmit=e=>{e.preventDefault();const name=$('form input').value.trim();if(name){f.name=name;$('h2').textContent=name;save()}};
+ $('#back').onclick=()=>listFish(filter);
+ $('#observeFish').onclick=()=>observe(f);
+ $('#serve').onclick=()=>{
+  if(!visibleFish(f))changeRoom();
+  panel.close();setFeeding(true);focusFish=f;hint()
+ }
+}
+/** 上海零点更换订单。当天首次出现成鱼时，按日期从已成熟的品种中固定一种。 */
+function dailyOrders(){
+ const today=accountDate();
+ let order=data.orders;
+ if(!order||order.day!==today){
+  order=data.orders={day:today,meals:0,kind:null,done:false}
+ }
+ // 兼容旧存档，品种只使用本地鱼种表中的有效编号。
+ if(!Number.isInteger(order.meals)||order.meals<0)order.meals=0;
+ order.meals=Math.min(order.meals,2);
+ if(order.paid!==13&&order.paid!==10)order.paid=order.meals===2?10:0;
+ order.done=order.done===true;
+ if(!Number.isInteger(order.kind)||!species[order.kind])order.kind=null;
+ if(order.kind===null&&!order.done){
+  const adults=orderKinds();
+  if(adults.length){
+   const index=Math.floor(Date.parse(today)/day)%adults.length;
+   order.kind=adults[index]
+  }
+ }
+ return order
+}
+/** 将可交付的成鱼按品种去重，留养的鱼不参与报价。 */
+function orderKinds(){
+ for(const f of data.fish)update(f);
+ return [...new Set(data.fish.filter(canSell).map(f=>f.kind))]
+}
+/** 每天全缸实际进食满两餐时自动发放一次奖励，随进食一起保存。 */
+function orderMeal(){
+ const order=dailyOrders();
+ if(order.meals>=2)return 0;
+ order.meals++;
+ if(order.meals<2)return 0;
+ const reward=completeSet(0)?13:10;
+ order.paid=reward;data.coins+=reward;
+ return reward
+}
+/** 以周一为起点轮换一个收购海域，页面报价与成交共用加价。 */
+function marketZone(){
+ return Math.floor((weekStart()/day+3)/7)%categories.length
+}
+function marketBonus(kind){return marine[kind]?.zone===marketZone()?15:0}
+/** 当日首条符合订单的成鱼享受加价。 */
+function salePrice(f){
+ const order=dailyOrders();
+ return !order.done&&order.kind===f.kind&&stage(f)===3?baseSalePrice(f.kind)+60:baseSalePrice(f.kind)
+}
+/** 提供给经营面板的交付对象，出售前仍按正常流程确认。 */
+function orderFish(){
+ const order=dailyOrders();
+ if(!order.done)return data.fish.find(f=>f.kind===order.kind&&canSell(f))
+}
+/** 仅成交后核销当日加价，取消出售仍可继续交付。 */
+function orderSold(f,price){
+ const order=dailyOrders();
+ if(price===baseSalePrice(f.kind)+60&&order.kind===f.kind)order.done=true
+}
+/** 订单只展示固定文案与本地品种名称，昵称由出售确认框显示。 */
+function ordersHtml(){
+ const order=dailyOrders();
+ const name=species[order.kind]?.[0];
+ const title=name?'收购「'+name+'」':'成鱼收购';
+ const delivery=orderFish();
+ const offers=order.done?[]:orderKinds();
+ const chooser=offers.length&&(offers.length>1||!offers.includes(order.kind))?'<label class="orderChooser">交付品种 <select id="orderKind">'+offers.map(kind=>'<option value="'+kind+'" '+(kind===order.kind?'selected':'')+'>'+species[kind][0]+'</option>').join('')+'</select></label>':'';
+ const status=order.done?'已交付':delivery?'<button id="orderSell" class="primary">交付 · '+quote(delivery)+'</button>':name?'当前品种无可售成鱼':'等待可售成鱼';
+ return '<section class="opsCard"><div class="opsRow"><b>每日订单</b><small>上海时间 00:00 更新</small></div>'+
+  '<div class="opsRow"><span>进食 '+order.meals+' / 2 餐</span><b>'+((order.meals===2?'已获 ':'奖励 ')+(order.paid||(completeSet(0)?13:10))+' 金币')+'</b></div>'+
+  '<div class="opsRow"><span>'+title+'</span>'+status+'</div>'+chooser+
+  '<small>指定成鱼首条 +60 币 · 本周「'+categories[marketZone()]+'」成鱼每条 +15 币。</small></section>'
+}
+/** 确认后按成交前的报价核销订单、登记图鉴和收入。 */
+function sellFish(f){
+ const index=data.fish.indexOf(f);
+ if(index<0||!canSell(f))return;
+ const orderPrice=salePrice(f),price=quote(f),today=accountDate();
+ if(!confirm('卖掉「'+f.name+'」（'+species[f.kind][0]+'）？出售后它会离开水族馆，你将获得 '+price+' 金币。'))return;
+ if(today!==accountDate()||!data.fish.includes(f)||!canSell(f)||quote(f)!==price){
+  notify('收购报价已刷新，请重新确认');business();return
+ }
+ orderSold(f,orderPrice);
+ recordFish(f,true);addWeekly('sales',f.kind);
+ accounts().sold++;
+ ledger('出售 · '+species[f.kind][0],price);
+ data.fish.splice(index,1);
+ for(const pellet of flakes)if(pellet.owner?.f===f)pellet.owner=null;
+ swimmers=swimmers.filter(s=>s.f!==f);
+ data.coins+=price;
+ panel.close();hint();
+ notify('出售成功 · +'+price+' 金币 · 余额 '+data.coins);
+ save()
+}
+// 仅请求本地天气，最新一次成功的观测单独缓存。
+let observation=null;
+try{const value=JSON.parse(localStorage.getItem(key+'.sky'));if(value&&skies.includes(value.name)&&Number.isFinite(value.at))observation=value}catch{}
+let syncing=false,offline=false;
+function refreshSky(){
+ const hour=Number(new Intl.DateTimeFormat('en-GB',{hour:'2-digit',hourCycle:'h23',timeZone:'Asia/Shanghai'}).format(new Date()));
+ const daylight=data.light==='自动'?hour>=6&&hour<18:data.light==='白天';
+ const condition=data.sky==='天气同步'?observation?.name||'晴天':data.sky;
+ if(condition!==weather||daylight!==sceneDay){weather=condition;sceneDay=daylight;landscape()}
+ $('#weather').innerHTML=icon(!daylight?'moon':weather==='晴天'?'sun':'cloud')+(data.sky==='天气同步'?(observation?(offline?'缓存 ':'本地 '):'模拟 '):'')+weather;
+ if($('#source'))$('#source').textContent=syncing?'正在获取本地天气…':observation?(offline?'缓存 · ':'上次获取 · ')+new Date(observation.at).toLocaleString('zh-CN'):'暂无本地数据，自动模式展示模拟晴天。'
+}
+async function sync(){
+ if(syncing||data.sky!=='天气同步')return;
+ syncing=true;refreshSky();
+ try{
+  const res=await fetch('https://api.open-meteo.com/v1/forecast?latitude=31.23&longitude=121.47&current=weather_code&timezone=Asia%2FShanghai',{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(10000)});
+  if(!res.ok)throw Error();
+  const code=(await res.json()).current.weather_code;
+  if(!Number.isInteger(code)||code<0||code>99)throw Error();
+  observation={name:code>=95?'雷雨':code>=71&&code<=77||code===85||code===86?'下雪':code>=51?'雨天':code>=2?'多云':'晴天',at:Date.now()};
+  offline=false;try{localStorage.setItem(key+'.sky',JSON.stringify(observation))}catch{}
+ }catch{offline=true}
+ syncing=false;refreshSky()
+}
+/** 以品种编号保留养成记录，读旧档和打开图鉴时可重复补录。只有确认出售才累加数量。 */
+function recordFish(f,sold=false){
+ if(!marine[f.kind])return;
+ if(!data.book||typeof data.book!=='object'||Array.isArray(data.book))data.book={};
+ const old=data.book[f.kind];
+ const count=Number.isSafeInteger(old?.sold)&&old.sold>0?old.sold:0;
+ data.book[f.kind]={adult:old?.adult===true||sold||stage(f)===3,sold:count+(sold?1:0)}
+}
+
+/** 展示各鱼种达到过的最高成长阶段和累计售出数，卖掉后仍能查看。 */
+function collectionPanel(){
+ data.fish.forEach(f=>{update(f);recordFish(f)});
+ const kinds=marine.map((_,i)=>i).filter(i=>marine[i]);
+ const records=kinds.filter(i=>data.book?.[i]);
+ const adults=records.filter(i=>data.book[i].adult===true);
+ openPanel('养殖图鉴','<div class="market"><button id="bookBack">‹ 返回经营</button><b>已养 '+records.length+' / '+kinds.length+'　成年 '+adults.length+'</b></div>'+
+  '<div id="tabs"></div><div id="grid"></div><p id="trait"></p><button id="buyKind">去鱼店选购</button>'+goalHtml());
+ bindGoal(collectionPanel);
+ $('#bookBack').onclick=business;
+ const grid=$('#grid');
+ function showZone(zone){
+  grid.replaceChildren();
+  [...$('#tabs').children].forEach((button,i)=>button.classList.toggle('active',i===zone));
+  for(const kind of kinds){
+   if(marine[kind].zone!==zone)continue;
+   const record=data.book?.[kind];
+   const sold=Number.isSafeInteger(record?.sold)&&record.sold>0?record.sold:0;
+   const state=record?.adult===true?'已成年':record?'养过':'未收集';
+   const button=document.createElement('button');
+   button.innerHTML='<canvas></canvas>'+species[kind][0]+'<span style="font-size:11px;color:#e1e4ff">'+state+' · 售出 '+sold+'</span>';
+   grid.append(button);
+   preview(button.firstChild,kind);
+   if(!record)button.firstChild.style.filter='grayscale(1) opacity(.45)';
+   button.onclick=()=>{
+    for(const item of grid.children)item.classList.toggle('active',item===button);
+    const current=data.fish.filter(f=>f.kind===kind);
+    $('#buyKind').onclick=()=>addFish(kind);
+    $('#buyKind').textContent='去鱼店看'+species[kind][0];
+    $('#trait').textContent=species[kind][0]+' · 现有 '+current.length+' 条 · 其中成鱼 '+current.filter(f=>stage(f)===3).length+' 条 · 累计售出 '+sold+' 条'
+   }
+  }
+  grid.scrollTop=0;
+  grid.firstChild.click()
+ }
+ categories.forEach((name,zone)=>{
+  const button=document.createElement('button');
+  button.textContent=name;
+  button.onclick=()=>showZone(zone);
+  $('#tabs').append(button)
+ });
+ showZone(0)
+}
+
+/** 展示一次性设施，空缸购买时留足下一条鱼苗的本金。 */
+function upgradesPanel(){
+ openPanel('设施升级','<div class="market"><button id="facilityBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div>');
+ $('#facilityBack').onclick=business;
+ const reserve=data.fish.length?0:minFishPrice;
+ const facilities=[
+  ['nursery','育苗灯',80,'点亮左侧育苗灯，鱼苗阶段成长速度提升 15%'],
+  ['kiosk','纪念品店',90,'每次举办特展额外收入 3 金币，每日结算一次'],
+  ['showcase','展示缸',120,'点亮右侧珍珠贝，每卖出一条成鱼多得 20 金币']
+ ];
+ for(const [id,name,cost,description] of facilities){
+  const card=document.createElement('div');
+  card.className='market';
+  card.innerHTML='<div><b>'+name+'</b><small>'+description+'</small></div>';
+  const button=document.createElement('button');
+  const owned=data[id]===true;
+  const shortage=cost+reserve-data.coins;
+  button.textContent=owned?'已启用':cost+' 金币 · '+(shortage>0?'还差 '+shortage:'购买');
+  button.disabled=owned||shortage>0;
+  if(!button.disabled)button.className='primary';
+  button.onclick=()=>{
+   if(data[id]===true||data.coins<cost+reserve)return;
+   if(!confirm('花费 '+cost+' 金币购买'+name+'？购买后永久生效。'))return;
+   // 先按原有设施结算已经过去的时间，防止购买后追溯加速。
+   data.fish.forEach(f=>update(f));
+   data.coins-=cost;
+   data[id]=true;
+   ledger(name,-cost);
+   hint();
+   save();
+   upgradesPanel()
+  };
+  card.append(button);
+  content.append(card)
+ }
+ const note=document.createElement('p');
+ note.textContent='设施购买一次，永久生效。'+(reserve?'空缸会保留 '+reserve+' 金币购买鱼苗。':'');
+ content.append(note)
+}
+
+function climate(){
+ openPanel('天气与昼夜','<label>天气模式<select id="sky"></select></label><label>光线变化<select id="light"></select></label><p id="source"></p><small>自动昼夜按上海时间 06:00 至 18:00 为白天。天气来自 <a href="https://open-meteo.com/" target="_blank" rel="noreferrer">Open-Meteo</a>。</small>');
+ for(const [id,options] of [['sky',['天气同步',...skies]],['light',['自动','白天','夜晚']]]){
+  const select=$('#'+id);
+  options.forEach(name=>select.add(new Option(name,name,false,name===data[id])));
+  select.onchange=()=>{data[id]=select.value;save();refreshSky();if(id==='sky')sync()}
+ }
+ refreshSky()
+}
+$('#weather').onclick=climate;
+/** 导入前校验所有鱼的数据，用户确认后再整体替换。 */
+$('#config').onclick=()=>{
+ openPanel('水族馆设置','<label><input id="calm" style="flex:none;width:20px;height:20px" type="checkbox">减少背景动效</label><p>按住鱼可拖动。点「投喂」后，在点击的位置撒食。点「结束投喂」或按 Esc 退出后，点鱼查看成长。隐藏界面后点画面恢复。</p><p>'+(storageOK?'鱼儿保存在当前浏览器。更换设备或移动文件前请导出存档。':'当前无法保存，请导出备份。')+'</p><div class="row"><button id="out">导出存档</button><button id="in">导入存档</button><input hidden id="file" type="file" accept=".json"></div><p id="error" role="alert"></p>');
+ $('#calm').checked=data.calm;$('#calm').onchange=e=>{data.calm=e.target.checked;save()};
+ $('#out').onclick=()=>{
+  data.fish.forEach(f=>update(f));
+  const link=document.createElement('a');link.download='甜筒的水族馆存档.json';link.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
+ };
+ $('#in').onclick=()=>$('#file').click();
+ $('#file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  e.target.value='';
+  try{
+   const incoming=JSON.parse(await file.text());
+   if(!valid(incoming))throw Error();
+   restoreWallet(incoming);
+   if(!confirm('将用存档中的 '+incoming.fish.length+' 条鱼和 '+incoming.coins+' 金币替换当前水族馆，继续吗？'))return;
+   data=incoming;resize();data.fish.forEach(f=>recordFish(f));refreshSky();sync();hint();panel.close();notify('存档已恢复');save()
+  }catch{$('#error').textContent='无法读取此存档，请选择水族馆导出的 JSON 文件。'}
+ }
+};
+window.addEventListener('resize',resize);
+window.addEventListener('online',sync);
+/** 另一个标签完成交易后刷新本页，关闭旧报价，避免按旧余额再次成交。 */
+function readOtherTab(raw){
+ if(!raw||raw===lastStored)return false;
+ let incoming;
+ try{incoming=JSON.parse(raw)}catch{return false}
+ if(!valid(incoming))return false;
+ lastStored=raw;data=restoreWallet(incoming);
+ panel.close();cameraMode(false);setFeeding(false);
+ resize();data.fish.forEach(f=>recordFish(f));refreshSky();hint();
+ notify('已同步其他标签页的水族馆进度');
+ return true
+}
+function checkStorage(){
+ try{readOtherTab(localStorage.getItem(key))}catch{storageOK=false}
+}
+window.addEventListener('storage',e=>{if(e.key===key)checkStorage()});
+window.addEventListener('pageshow',e=>{if(e.persisted)checkStorage()});
+/** 比较最近展示的成长阶段，首次导入旧档用当前阶段作基准。 */
+function announceGrowth(){
+ const changes=[];
+ for(const f of data.fish){
+  const current=stage(f);
+  if(Number.isInteger(f.seenStage)&&current>f.seenStage)changes.push(f);
+  f.seenStage=current
+ }
+ if(!changes.length)return;
+ save();
+ if(changes.length===1)notify(changes[0].name+' 长成了'+stages[stage(changes[0])]+'！');
+ else notify(changes.length+' 条鱼进入了新的成长阶段')
+}
+function tick(){
+ data.fish.forEach(f=>{update(f);recordFish(f)});announceGrowth();updateRewardBadge();refreshSky();refreshWatch();refreshHallVisitors();feedingHint();
+ if(panel.open&&$('#books')&&!$('#guide').open&&!panel.contains(document.activeElement)){
+  const top=panel.scrollTop;business();panel.scrollTop=top
+ }
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){checkStorage();tick()}});
+setInterval(refreshVoyage,1000);
+setInterval(tick,30000);setInterval(sync,3600000);
+marine.forEach((fish,index)=>buildMarine(fish,index-10));
+resize();data.fish.forEach(f=>recordFish(f));announceGrowth();hint();refreshSky();sync();
+requestAnimationFrame(animate);
+</script>
+</body>
+</html>
