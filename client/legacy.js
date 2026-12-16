@@ -236,11 +236,16 @@ function timeNumber(ev){
   return hour * 60 + Number(match[3]);
 }
 
-/** 以上海当地日历日计算倒数，跨天日程在最后一天结束后移除。 */
+/** 以上海当地日历日计算倒数，跨天日程在最后一天结束后移除。
+    发薪日作为一条并入倒数日，按日期和日程一起排；同日时排在当天日程之后。 */
 function upcoming(){
   const today=calendarToday();
-  return calendarEvents().filter(ev=>ev.end>=today && (!ev.mine || ev.start<=addDays(today,7)))
+  const rows=calendarEvents().filter(ev=>ev.end>=today && (!ev.mine || ev.start<=addDays(today,7)))
     .map(ev=>({ev,diff:Math.round((asDay(ev.start)-asDay(today))/86400000)}));
+  const {key,diff}=nextPayday();
+  rows.push({ev:{title:"发薪日",start:key,end:key,payday:true,
+    detail:"每月 "+paydayDay+" 号"+(Number(key.slice(8))!==paydayDay?"，短月落在月末":"")},diff});
+  return rows.sort((a,b)=>a.ev.start.localeCompare(b.ev.start));
 }
 function countdownText(diff){
   return diff<0 ? "进行中" : diff===0 ? "今天" : "还有 "+diff+" 天";
@@ -248,19 +253,44 @@ function countdownText(diff){
 
 /** 点击倒数日直接查看对应日期，保留原始时间、地点和跨天范围。 */
 function agendaHtml(){
-  const events=upcoming();
-  if(!events.length) return '<div class="ag-none">暂无近期日程</div>';
-  return events.map(({ev,diff})=>{
-    const date=monthDay(ev.start)+(ev.start!==ev.end?" 至 "+monthDay(ev.end):"");
+  return upcoming().map(({ev,diff})=>{
+    const date=(ev.payday && ev.start.slice(0,4)!==calendarToday().slice(0,4) ? ev.start.slice(0,4)+"年" : "")
+      + monthDay(ev.start)+(ev.start!==ev.end?" 至 "+monthDay(ev.end):"");
+    const title=ev.payday && diff===0 ? "今天发薪" : ev.title;
     const detail=[ev.time,ev.detail].filter(Boolean).join(" · ");
     const day=diff<0 ? calendarToday() : ev.start;
     const badge=diff>0 ? '<span class="m">还有</span><b>'+diff+'</b><span class="w">天</span>' : '<strong>'+countdownText(diff)+'</strong>';
     return '<button class="ag-event" data-act="calendar" data-key="'+day+'">'
       +'<span class="cal-tile'+(diff<=0?" current":"")+'">'+badge+'</span>'
       +'<span class="ag-body"><span class="ag-when">'+esc(date)+' · 周'+WEEK[(asDay(ev.start).getUTCDay()+6)%7]+(ev.mine?" · 我的":"")+'</span>'
-      +'<strong class="ag-title">'+esc(ev.title)+'</strong>'
+      +'<strong class="ag-title">'+esc(title)+'</strong>'
       +(detail?'<span class="ag-detail">'+esc(detail)+'</span>':"")+'</span></button>';
   }).join("");
+}
+
+/* ============ 发薪日（倒数日里的一条） ============
+   没有独立卡片：下一次发薪由 upcoming() 并入倒数日列表，当天显示「今天发薪」。
+   每月几号在「自定义」里设置（1–31 号），存服务端 userState 的 dash-payday-v1，
+   默认 15 号；29–31 号遇到短月自动落在月末。只按上海当地日历日本地推算，
+   自动刷新不改动这个用户设置键。 */
+const LS_PAYDAY = "dash-payday-v1";
+const savedPayday = storeGet(LS_PAYDAY);
+let paydayDay = Number.isInteger(savedPayday?.day) && savedPayday.day >= 1 && savedPayday.day <= 31 ? savedPayday.day : 15;
+/** 本月发薪日还没过（今天算）就取本月，过了取下月；短月钳到月末。 */
+function nextPayday(){
+  const today=calendarToday(), d=asDay(today);
+  const inMonth=(y,m)=>dateKey(new Date(Date.UTC(y,m,Math.min(paydayDay,new Date(Date.UTC(y,m+1,0)).getUTCDate()))));
+  let key=inMonth(d.getUTCFullYear(),d.getUTCMonth());
+  if(key<today) key=inMonth(d.getUTCFullYear(),d.getUTCMonth()+1);
+  return {key,diff:Math.round((asDay(key)-asDay(today))/86400000)};
+}
+/** 「自定义」里的 1–31 号点选；点一下就存服务端 userState，倒数日当场跟着改。 */
+function paydaySettingHtml(){
+  return '<p class="payday-note">每月几号发薪？倒数日里显示下一次，29–31 号遇到短月自动落在月末。</p>'
+    + '<div class="payday-grid" role="group" aria-label="每月发薪日">'
+    + Array.from({length:31},(_,i)=>i+1).map(n=>
+        '<button type="button" data-act="payday-pick" data-key="'+n+'" aria-pressed="'+(paydayDay===n)+'" aria-label="每月 '+n+' 号发薪">'+n+'</button>').join("")
+    + '</div>';
 }
 
 /* ============ 天气 ============ */
@@ -1047,7 +1077,7 @@ function greetHtml(){
 /* ============ 桌面 / 手机布局 ============ */
 function railHtml(){
   let h = "";
-  if(settings.agenda && (DATA.agenda || localEvents.length)) h += agendaCardHtml();
+  if(settings.agenda) h += agendaCardHtml();
   if(settings.weather) h += weatherCardHtml();
   if(settings.aux) h += auxHtml();
   return h;
@@ -1445,6 +1475,7 @@ function renderCustomize(entering){
       : weatherLoc.name ? "当前地点 · "+esc(weatherLoc.name)+"（只在打开 Dash 时定位）"
       : "打开 Dash 时定位一次，定不到先按"+HOME_PLACE_NAME)
     + '</span>' + (weatherLoc.mode === "follow" ? '<button class="btn" type="button" data-act="weather-locate">立即定位</button>' : "") + '</div>'
+    + '<h4 class="d-h">发薪日</h4>' + paydaySettingHtml()
     + '<h4 class="d-h">显示的模块</h4>'
     + sw("agenda","首页倒数日") + sw("weather","天气") + sw("aux","辅助信息")
     + '<div class="dlg-actions"><button class="btn" type="button" data-act="cust-reset">恢复默认</button>'
@@ -1713,6 +1744,13 @@ document.addEventListener("click", e => {
       document.body.style.overflow = "hidden";
       break;
     case "close-modal": closeModal(); break;
+    case "payday-pick":
+      paydayDay = Math.min(31, Math.max(1, +key || 15));
+      storeSet(LS_PAYDAY, {day: paydayDay});
+      render(true);
+      $$('[data-act="payday-pick"]',modalWrap).forEach(b =>
+        b.setAttribute("aria-pressed", String(+b.dataset.key === paydayDay)));
+      break;
     case "mode":
     case "scheme":
       settings[act]=key;

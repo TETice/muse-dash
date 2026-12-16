@@ -275,6 +275,13 @@ button.pill:active{transform:translateY(1px)}
 .ag-when{color:var(--brand)}
 .ag-title{font-weight:720;font-size:15.5px;line-height:1.35;margin-top:1px}
 .ag-detail{color:var(--muted);font-size:13.5px;margin-top:2px;line-height:1.5}
+/* 发薪日：倒数日里的一条，日期在自定义里 1–31 号点选 */
+.payday-note{color:var(--muted);font-size:13.5px;line-height:1.6;margin:0 0 12px}
+.payday-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.payday-grid button{min-height:44px;border-radius:11px;background:var(--surface-3);font-weight:680;
+  font-size:14.5px;color:var(--ink);font-variant-numeric:tabular-nums}
+.payday-grid button:hover{background:var(--brand-tint);color:var(--brand)}
+.payday-grid button[aria-pressed="true"]{background:var(--brand);color:var(--on-brand)}
 
 /* ---------- 天气 / 辅助 ---------- */
 .festival{font-size:11px;line-height:15px;color:var(--brand);font-weight:650}

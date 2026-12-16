@@ -133,13 +133,14 @@
 
 ### `saveUserState`（saveuserstate）
 
-持久化用户自己的一项状态，刷新和换设备不丢。键是白名单枚举；水族馆存档写入时服务端把相册图片抽到二进制存储、JSON 里只留引用。每日刷新不要改动农场和水族馆存档。
+持久化用户自己的一项状态，刷新和换设备不丢。键是白名单枚举；`dash-payday-v1` 为发薪日设置 `{ "day": 1–31 }`（缺省按 15 号，短月由前端钳到月末）；水族馆存档写入时服务端把相册图片抽到二进制存储、JSON 里只留引用。每日刷新不要改动发薪日、农场和水族馆存档。
 
 - 请求：
 
 ```jsonc
 { "key": "dash-task-status-v1" | "dash-settings-v1" | "muse-dash-events-v1"
-       | "dash-cinema-v1" | "dash-cinema-visible" | "dash-farm-v1" | "dash-aquarium-v2",
+       | "dash-cinema-v1" | "dash-cinema-visible" | "dash-payday-v1"
+       | "dash-farm-v1" | "dash-aquarium-v2",
   "value": /* 任意 JSON */ }
 ```
 

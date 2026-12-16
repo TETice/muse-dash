@@ -100,8 +100,10 @@ try {
   check("updatescreen", (await action("updatescreen", { screen: dash.data.screen })).ok);
   check("setweatherlocation 固定", (await action("setweatherlocation", { mode: "fixed" })).weatherLocation.mode === "fixed");
   check("saveuserstate", (await action("saveuserstate", { key: "dash-settings-v1", value: { scheme: "catppuccin" } })).ok);
+  check("saveuserstate 发薪日", (await action("saveuserstate", { key: "dash-payday-v1", value: { day: 31 } })).ok);
   const reread = await action("getdash");
-  check("用户状态落盘重读", reread.userState["dash-settings-v1"]?.scheme === "catppuccin");
+  check("用户状态落盘重读", reread.userState["dash-settings-v1"]?.scheme === "catppuccin"
+    && reread.userState["dash-payday-v1"]?.day === 31);
 
   const weather = await action("refreshweather", { manual: true });
   check("refreshweather", Array.isArray(weather.forecast.time),
@@ -118,6 +120,9 @@ try {
 
   const page = await (await fetch(`${base}/`)).text();
   check("页面骨架", page.includes("/client/app.js") && page.includes('id="eventEditor"'));
+  const legacy = await (await fetch(`${base}/client/legacy.js`)).text();
+  check("发薪日并入倒数日", legacy.includes('dash-payday-v1') && legacy.includes('payday-pick')
+    && legacy.includes('今天发薪') && legacy.includes('短月落在月末'));
   for (const asset of ["/client/app.js", "/client/legacy.js", "/client/farm.js", "/client/aquarium.js",
     "/client/ledger.js", "/client/theme.css", "/assets/wallpapers/wallpaper-01.webp",
     "/assets/wallpapers/wallpaper-31.webp"]) {
