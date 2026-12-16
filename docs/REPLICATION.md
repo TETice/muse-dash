@@ -5,7 +5,7 @@
 `farm.js`、`aquarium.js`、`ledger.js`、`theme.css`）和服务端计算逻辑
 （`server/actions.mjs`）就是动态版那一份，差别只有三处，写在最后。
 
-先跑 `npm test`（临时目录启动服务并检查所有接口）。全绿再逐项对下面；
+先跑 `npm test`（临时目录起真服务打全部 18 个接口）。全绿再逐项对下面；
 任何一项对不上，就是没复刻成功，先看「对不上时查什么」。
 
 ## 启动
@@ -41,10 +41,17 @@
 - [ ] 新建/编辑/删除自己的日程，刷新还在；点倒数日跳到对应日期
 
 ### 记账
-- [ ] 只常驻分类统计、近 30 天消费、工资周期总结和明细；可切净支出与扣款原额。
-- [ ] 创建并改名自定义分类，明细、统计和 CSV 使用同一名称；点分类或趋势柱进入相同区间的明细。
-- [ ] 工资周期使用看板配置的发薪日，显示本期与完整上期的实际消费。
-- [ ] 手工新增和编辑支出。明细可翻月、搜索和更正分类；退款待核对与 CSV 在「更多」中。
+- [ ] 支出 / 收入 / 结余三卡；本月花了多少、发工资后花了多少（工资周期起点
+      跟随自定义发薪日，默认 15 号），净额/毛额可切
+- [ ] 收支分布图按月 / 近 30 天 / 工资周期切换，月历逐日收支，分类统计带图标
+- [ ] 短信导入分三类：扣款记支出、工资等真实入账记收入（`kind: "income"`，
+      指纹去重）、退款单独抵扣不算收入；判不准的不写、记运行备注
+- [ ] 记一笔可记支出也可记收入；自定义分类可新增、改名、选图标、区分收支
+- [ ] 待整理未知（大额优先、认领提示）、退款待办收在「更多」
+      （种子里一笔待确认可点选候选、一笔待核对不抵扣）
+- [ ] 明细：按月翻看、跨月搜索、点分类标签手动修正（可勾商家规则、
+      可恢复自动）、展开短信原文、导出 CSV（带 BOM，含收支）
+- [ ] 口径小字常驻：仅配置的银行短信、微信/现金未计入、无商家名标未知
 
 ### 农场
 - [ ] 全景像素场景可平移缩放：农舍、山崖、池塘、栅栏耕地、四季换色
@@ -72,7 +79,7 @@
 
 - [ ] 底部导航：首页 / 任务 / 日程 / 记账 / 农场 / 水族馆，安全区不挡按钮
 - [ ] 首页：日期、天气简报、倒数日、任务摘要，无横向滚动
-- [ ] 看板分标签页；日历月格用彩色圆点；记账四块内容在窄屏纵向排列
+- [ ] 看板分标签页；日历月格用彩色圆点；记账指标卡上下堆叠（周期卡在上）
 - [ ] 农场默认放大到耕地可拖动；水族馆竖屏展厅三格玻璃、游客最多三人
 - [ ] 分类选择器是底部纸张抽屉，热区够大
 
@@ -85,11 +92,11 @@ curl -s -X POST localhost:3000/api/actions -H 'content-type: application/json' \
   -d '{"action":"getledger","args":{"limit":5,"offset":0}}'
 ```
 
-- [ ] 20 个接口都在：getdash / initializedash / updatedailydata / updatebasics /
+- [ ] 18 个接口都在：getdash / initializedash / updatedailydata / updatebasics /
       updateforecast / updatescreen / setweatherlocation / refreshweather /
       saveuserstate / ingestledger / getledger / updateentrycategory / linkrefund /
       hidesubscription / setmerchantalias / dismissledgerhint / ackledgeranomaly /
-      exportledgercsv / saveledgercategory / saveledgerexpense
+      exportledgercsv
 - [ ] 非法入参整批拒绝；`data/` 与 `server/` 静态访问 404
 
 ## 和动态版仅有的三处差别（诚实清单）

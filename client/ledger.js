@@ -1,5 +1,5 @@
 /*
- * 账本只呈现服务端的净额、分类和区间汇总。银行导入与手工支出共用一份明细。
+ * 账本只呈现服务端的净额、分类和区间汇总。银行导入（含工资等入账）与手工记账共用一份明细。
  */
 const BUILTIN = {
   food: ["餐饮", "#b75f42"], transport: ["交通", "#4c77b6"], shopping: ["购物", "#af7638"],
@@ -66,7 +66,7 @@ const dateTime = new Intl.DateTimeFormat("zh-CN", {
 const money = (cents) => currency.format(cents / 100);
 const dateLabel = (date, year = false) => (year ? date.slice(0, 4) + "年" : "") + Number(date.slice(5, 7)) + "月" + Number(date.slice(8)) + "日";
 const timeLabel = (iso) => dateTime.format(new Date(iso));
-const nameOf = (entry) => entry.note || entry.displayMerchant || entry.merchant || (entry.source === "manual" ? entry.kind === "income" ? "手工收入" : "手工支出" : "未知商家");
+const nameOf = (entry) => entry.note || entry.displayMerchant || entry.merchant || (entry.source === "manual" ? entry.kind === "income" ? "手工收入" : "手工支出" : entry.kind === "income" ? "未知入账" : "未知商家");
 const rangeLabel = (from, to) => from === to ? dateLabel(from, true) : dateLabel(from, from.slice(0, 4) !== to.slice(0, 4)) + " – " + dateLabel(to);
 const PAGE_SIZE = 40;
 

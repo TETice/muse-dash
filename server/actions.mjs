@@ -371,6 +371,9 @@ const normalizeMerchant = (merchant) => merchant
     .replace(/(第[一二三四五六七八九十\d]+(分店|分公司|门店)|[\d]+号(店|门店)|分公司|分店)$/, "")
     .replace(/(集团)?(股份)?有限(责任)?公司$/, "")
     .replace(/(集团)?(股份)?有限(责任)?公司$/, "");
+/** 商家规则键分收支：支出沿用存量归一化商家名，收入加 income: 前缀——
+ *  同一家既扣款又入账（支付宝、公司代付）时两条规则互不覆盖、不串分类。 */
+const merchantRuleKey = (kind, merchant) => (kind === "income" ? "income:" : "") + normalizeMerchant(merchant);
 /** 订阅识别 v1（任务 #9 §五，克制版）：同商家（显示名合并）≥3 笔、相邻间隔
  *  中位数 6–8 天或 25–35 天、金额变异系数 ≤0.12 才报「疑似周期扣款」。
  *  餐饮为主的商家直接排除（早餐不是订阅）；间隔金额双不规则的不报，
@@ -522,7 +525,7 @@ function detectAnomalies(rows, refunded, acked, today, aliases) {
  * 解析分类后经 ingestLedger 写入（指纹去重、整批校验），板块经 getLedger
  * 读取，钱全在服务端算。双指标：本月（自然月）与工资周期（起点跟随「自定义」里的发薪日，默认 15 号）。
  * 无商家名如实标 unknown，不猜用途。 */
-const LEDGER_SCOPE = `仅${config.ledgerSourceLabel}扣款 · 微信/现金未计入 · 扣款毛额，退款未抵扣`;
+const LEDGER_SCOPE = `仅${config.ledgerSourceLabel}收支 · 微信/现金未计入 · 支出为扣款原额，退款未抵扣`;
 const LEDGER_SCOPE_NET = `仅${config.ledgerSourceLabel} · 已抵扣退款 · 微信/现金未计入`;
 // 工资参考约数（环境变量），界面占比一律带「约」。
 const LEDGER_SALARY_APPROX_CENTS = config.ledgerSalaryApproxCents;
@@ -721,34 +724,39 @@ export const Actions = {
                 throw new Error("reportFailure 不能和 entries / reportOkEmpty 同时传");
             const next = { ...base, lastRunStatus: "failed", lastRunNote: args.reportFailure, consecutiveFailures: base.consecutiveFailures + 1 };
             await saveLedgerSync(next);
-            return { ok: true, inserted: 0, skipped: 0, refundsInserted: 0, refundsMatched: 0, refundsAmbiguous: 0, refundsUnmatched: 0, consecutiveFailures: next.consecutiveFailures, lastSyncedAt: next.lastSyncedAt?.toISOString() ?? null };
+            return { ok: true, inserted: 0, skipped: 0, incomeInserted: 0, refundsInserted: 0, refundsMatched: 0, refundsAmbiguous: 0, refundsUnmatched: 0, consecutiveFailures: next.consecutiveFailures, lastSyncedAt: next.lastSyncedAt?.toISOString() ?? null };
         }
         if (args.reportOkEmpty) {
             if (args.entries)
                 throw new Error("reportOkEmpty 不能和 entries 同时传");
-            const next = { ...base, lastSyncedAt: now, lastRunNewCount: 0, lastRunStatus: "ok", lastRunNote: args.runNote ?? "窗口内无扣款短信", consecutiveFailures: 0 };
+            const next = { ...base, lastSyncedAt: now, lastRunNewCount: 0, lastRunStatus: "ok", lastRunNote: args.runNote ?? "窗口内无收支短信", consecutiveFailures: 0 };
             await saveLedgerSync(next);
-            return { ok: true, inserted: 0, skipped: 0, refundsInserted: 0, refundsMatched: 0, refundsAmbiguous: 0, refundsUnmatched: 0, consecutiveFailures: 0, lastSyncedAt: now.toISOString() };
+            return { ok: true, inserted: 0, skipped: 0, incomeInserted: 0, refundsInserted: 0, refundsMatched: 0, refundsAmbiguous: 0, refundsUnmatched: 0, consecutiveFailures: 0, lastSyncedAt: now.toISOString() };
         }
         if (!args.entries || !args.source)
             throw new Error("写入账目要同时传 source 和 entries（1–500 条）");
-        // 整批先校验，任一条非法整批拒绝，不写半批账。扣款必须带分类，退款不用。
+        // 整批先校验，任一条非法整批拒绝，不写半批账。扣款/入账必须带对应收支的分类，退款不用。
         const parsed = args.entries.map((entry, index) => {
             const txnAt = new Date(entry.txnAt);
             if (Number.isNaN(txnAt.getTime()))
                 throw new Error(`第 ${index + 1} 条 txnAt 解析不了：${entry.txnAt}`);
-            if (entry.kind !== "refund" && !entry.category) {
-                throw new Error(`第 ${index + 1} 条是扣款，必须传 category（无商家名填 unknown）`);
+            const kind = entry.kind ?? "expense";
+            if (kind === "expense" && !LEDGER_CATEGORIES.includes(entry.category)) {
+                throw new Error(`第 ${index + 1} 条是扣款，必须传支出十类 category（无商家名填 unknown）`);
+            }
+            if (kind === "income" && !Object.hasOwn(LEDGER_INCOME_LABELS, entry.category ?? "")) {
+                throw new Error(`第 ${index + 1} 条是入账，必须传收入六类 category（工资 salary，看不出填 other_income）`);
             }
             return { entry, txnAt };
         });
         const unique = new Map();
         for (const item of parsed) {
-            const key = (item.entry.kind ?? "expense") + ":" + item.entry.fingerprint;
+            // 扣款与入账共用账目表和指纹唯一约束：同一条短信批内只认第一次的判定。
+            const key = (item.entry.kind === "refund" ? "refund:" : "entry:") + item.entry.fingerprint;
             if (!unique.has(key))
                 unique.set(key, item);
         }
-        const expenses = [...unique.values()].filter((i) => i.entry.kind !== "refund");
+        const bankEntries = [...unique.values()].filter((i) => i.entry.kind !== "refund");
         const refundItems = [...unique.values()].filter((i) => i.entry.kind === "refund");
         // 商家规则只套在新行上（整批前一次性加载，批内一致）；指纹冲突跳过、
         // 旧行永不更新，所以用户手动改过的分类重读短信也纹丝不动。
@@ -756,14 +764,19 @@ export const Actions = {
         const rules = new Map(ledger.merchantRules.map((rule) => [normalizeMerchant(rule.merchant), rule.category]));
         const knownEntries = new Set(ledger.entries.map((r) => r.smsFingerprint));
         const insertedRows = [];
-        for (const { entry, txnAt } of expenses) {
+        for (const { entry, txnAt } of bankEntries) {
             if (knownEntries.has(entry.fingerprint))
                 continue; // 指纹冲突跳过，旧行永不更新
-            const ruleCategory = entry.merchant ? rules.get(normalizeMerchant(entry.merchant)) : undefined;
+            knownEntries.add(entry.fingerprint);
+            const kind = entry.kind === "income" ? "income" : "expense";
+            // 规则分收支查（收入键带前缀），且规则分类须仍属这一侧才套，防串分类。
+            const ruleHit = entry.merchant ? rules.get(merchantRuleKey(kind, entry.merchant)) : undefined;
+            const ruleCategory = ruleHit && ledgerCategoryKind(ledger, ruleHit) === kind ? ruleHit : undefined;
             const row = {
                 id: nextId(ledger.entries), txnAt,
                 amountCents: entry.amountCents,
                 merchant: entry.merchant ?? null,
+                kind,
                 category: ruleCategory ?? entry.category,
                 categoryOrigin: ruleCategory ? "rule" : "auto",
                 autoCategory: entry.category,
@@ -815,9 +828,11 @@ export const Actions = {
                     refundsUnmatched += 1;
             }
         }
+        const incomeInserted = insertedRows.filter((r) => r.kind === "income").length;
         const inserted = insertedRows.length + insertedRefunds.length;
         const skipped = args.entries.length - inserted;
         const note = [args.runNote, `新增 ${inserted} 笔，跳过重复 ${skipped} 笔`,
+            incomeInserted ? `其中收入 ${incomeInserted} 笔` : null,
             insertedRefunds.length
                 ? `其中退款 ${insertedRefunds.length} 笔（配上 ${refundsMatched}、待确认 ${refundsAmbiguous}、待核对 ${refundsUnmatched}）`
                 : null].filter(Boolean).join("；");
@@ -826,7 +841,7 @@ export const Actions = {
             lastRunStatus: "ok", lastRunNote: note, consecutiveFailures: 0,
         });
         return {
-            ok: true, inserted, skipped, refundsInserted: insertedRefunds.length,
+            ok: true, inserted, skipped, incomeInserted, refundsInserted: insertedRefunds.length,
             refundsMatched, refundsAmbiguous, refundsUnmatched,
             consecutiveFailures: 0, lastSyncedAt: now.toISOString(),
         };
@@ -1161,8 +1176,8 @@ export const Actions = {
             today,
             currentMonth,
             basis,
-            scopeNote: rows.some((row) => row.source === "manual")
-                ? config.ledgerSourceLabel + "及手工支出 · " + (net ? "净额已计退款" : "扣款原额")
+            scopeNote: allRows.some((row) => row.source === "manual")
+                ? config.ledgerSourceLabel + "收支及手工记账 · " + (net ? "净额已计退款" : "扣款原额")
                 : net ? LEDGER_SCOPE_NET : LEDGER_SCOPE,
             hasData: allRows.length > 0,
             dataStartDate: ledgerDataStart(),
@@ -1264,7 +1279,8 @@ export const Actions = {
         row.categoryOrigin = "manual";
         let syncedCount = 0;
         if (args.applyToMerchant && row.merchant) {
-            const key = normalizeMerchant(row.merchant);
+            const norm = normalizeMerchant(row.merchant);
+            const key = merchantRuleKey(row.kind ?? "expense", row.merchant);
             const rule = ledger.merchantRules.find((r) => normalizeMerchant(r.merchant) === key);
             if (rule) {
                 rule.category = next;
@@ -1272,9 +1288,9 @@ export const Actions = {
             }
             else
                 ledger.merchantRules.push({ merchant: key, category: next, createdAt: now, updatedAt: now });
-            // 历史同商家回溯只动未手动改过的行；已经是该分类+规则来源的行不重复计数。
+            // 历史同商家回溯只动同收支侧、未手动改过的行（入账规则不碰扣款，反之亦然）。
             for (const other of ledger.entries) {
-                if (other.id !== row.id && other.merchant && normalizeMerchant(other.merchant) === key
+                if (other.id !== row.id && (other.kind ?? "expense") === (row.kind ?? "expense") && other.merchant && normalizeMerchant(other.merchant) === norm
                     && other.categoryOrigin !== "manual"
                     && !(other.category === next && other.categoryOrigin === "rule")) {
                     other.category = next;

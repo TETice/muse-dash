@@ -7,6 +7,7 @@
 const STATUSES = ["needs_you", "in_progress", "watching", "waiting", "done"];
 const CATEGORIES = ["food", "transport", "shopping", "utilities", "medical",
   "entertainment", "study", "transfer", "other", "unknown"];
+const INCOME_CATEGORIES = ["salary", "bonus", "freelance", "investment", "gift", "other_income"];
 const USER_STATE_KEYS = ["dash-task-status-v1", "dash-settings-v1", "muse-dash-events-v1",
   "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-farm-v1", "dash-aquarium-v2"];
 
@@ -80,14 +81,12 @@ function screen(v) {
     obj(s, `series[${i}]`); str(s.name, "series.name"); str(s.type, "series.type"); str(s.slug, "series.slug");
   });
 }
-const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
-const LEDGER_DAY = /^\d{4}-\d{2}-\d{2}$/;
-/** 校验上海日期键，拒绝会被 Date 自动进位的日期。 */
-function ledgerDay(value, name) {
-  str(value, name, { min: 10, max: 10 });
-  const date = new Date(value + "T00:00:00Z");
-  if (!LEDGER_DAY.test(value) || !Number.isFinite(+date) || date.toISOString().slice(0, 10) !== value)
-    bad(name + " 要有效的 YYYY-MM-DD 日期");
+const MONTH = /^\d{4}-\d{2}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+function dateKey(v, name) {
+  if (typeof v !== "string" || !DATE.test(v)
+    || new Date(Date.parse(`${v}T00:00:00Z`)).toISOString().slice(0, 10) !== v) bad(`${name} 要真实日期 YYYY-MM-DD`);
+  return v;
 }
 
 const CHECKS = {
@@ -131,11 +130,11 @@ const CHECKS = {
       if (entries.length < 1 || entries.length > 500) bad("entries 要 1–500 条");
       entries.forEach((e, i) => {
         obj(e, `entries[${i}]`);
-        if (e.kind !== undefined) oneOf(e.kind, ["expense", "refund"], "kind");
+        if (e.kind !== undefined) oneOf(e.kind, ["expense", "income", "refund"], "kind");
         str(e.txnAt, "txnAt", { min: 1 });
         int(e.amountCents, "amountCents", { min: 1, max: 100000000 });
         if (e.merchant != null) str(e.merchant, "merchant", { min: 1, max: 200 });
-        if (e.category !== undefined) oneOf(e.category, CATEGORIES, "category");
+        if (e.category !== undefined) oneOf(e.category, [...CATEGORIES, ...INCOME_CATEGORIES], "category");
         if (e.channel != null) str(e.channel, "channel", { min: 1, max: 40 });
         if (e.balanceCents != null) int(e.balanceCents, "balanceCents");
         str(e.smsRaw, "smsRaw", { min: 1, max: 2000 });
@@ -148,14 +147,10 @@ const CHECKS = {
   },
   getLedger(args) {
     if (args.month !== undefined && !MONTH.test(args.month)) bad("month 要 YYYY-MM");
-    if (args.period !== undefined) oneOf(args.period, ["recent", "month"], "period");
-    if (args.compact !== undefined && typeof args.compact !== "boolean") bad("compact 要布尔值");
     if (args.category !== undefined) str(args.category, "category", { min: 1, max: 40 });
-    if (args.from !== undefined || args.to !== undefined) {
-      ledgerDay(args.from, "开始日期");
-      ledgerDay(args.to, "结束日期");
-      if (args.from > args.to) bad("开始日期不能晚于结束日期");
-    }
+    if (args.period !== undefined) oneOf(args.period, ["recent", "month"], "period");
+    if (Boolean(args.from) !== Boolean(args.to)) bad("明细日期段要同时传 from 和 to");
+    if (args.from) { dateKey(args.from, "from"); dateKey(args.to, "to"); if (args.from > args.to) bad("明细日期段不正确"); }
     if (args.basis !== undefined) oneOf(args.basis, ["net", "gross"], "basis");
     if (args.q !== undefined) str(args.q, "q", { max: 80 });
     for (const k of ["minCents", "maxCents"]) if (args[k] !== undefined) int(args[k], k, { min: 0 });
@@ -165,24 +160,24 @@ const CHECKS = {
       offset: args.offset === undefined ? 0 : int(args.offset, "offset", { min: 0 }),
     };
   },
-  updateEntryCategory(args) { int(args.id, "id", { min: 1 }); return args; },
   saveLedgerCategory(args) {
-    str(args.name, "分类名称", { min: 1, max: 20 });
-    if (args.id !== undefined) str(args.id, "分类编号", { min: 1, max: 40 });
-    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "分类类型");
-    if (args.icon !== undefined && (typeof args.icon !== "string" || !/^[a-z][a-z0-9-]{0,31}$/.test(args.icon))) bad("图标无效");
+    str(args.name, "name", { min: 1, max: 20 });
+    if (args.id !== undefined) str(args.id, "id", { min: 1, max: 40 });
+    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "kind");
+    if (args.icon !== undefined) oneOf(args.icon, ["wallet","salary","award","coins","gift","food","coffee","snack","basket","home","bolt","phone","cart","shirt","box","screen","train","car","plane","health","heart","game","film","music","book","sport","pet","people","transfer","tag"], "icon");
     return args;
   },
   saveLedgerExpense(args) {
-    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "收支类型");
-    int(args.amountCents, "金额（分）", { min: 1, max: 100000000 });
-    ledgerDay(args.date, "消费日期");
-    str(args.category, "分类", { min: 1, max: 40 });
-    str(args.note ?? "", "备注", { max: 80 });
+    int(args.amountCents, "amountCents", { min: 1, max: 100000000 });
+    dateKey(args.date, "date");
+    str(args.category, "category", { min: 1, max: 40 });
+    if (args.note !== undefined) str(args.note, "note", { max: 80 });
+    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "kind");
     if (args.id !== undefined) int(args.id, "id", { min: 1 });
-    else str(args.requestId, "本次请求编号", { min: 16, max: 80 });
+    else if (!/^[A-Za-z0-9_-]{8,64}$/.test(args.requestId ?? "")) bad("新增手工支出要带表单提交标识 requestId");
     return args;
   },
+  updateEntryCategory(args) { int(args.id, "id", { min: 1 }); return args; },
   linkRefund(args) {
     int(args.refundId, "refundId", { min: 1 });
     if (args.entryId !== undefined) int(args.entryId, "entryId", { min: 1 });

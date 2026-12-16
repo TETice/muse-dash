@@ -152,18 +152,18 @@
 
 ### `ingestLedger`（ingestledger）
 
-每晚汇总银行短信后写入。短信先分三类：扣款 `kind: "expense"`（缺省）、退款 `kind: "refund"`、其他入账不入账；判不准的不写、记进 `runNote`。整批校验、按指纹幂等去重，任一条非法整批拒绝。退款进独立表并由服务端分档自动配对（不确定停手待用户确认）。三种调用形态三选一：带 `entries`、空窗口 `{ reportOkEmpty: true }`、失败 `{ reportFailure: "原因" }`（不动上次成功时间）。
+每晚汇总银行短信后写入。短信先分三类：扣款 `kind: "expense"`（缺省）、退款 `kind: "refund"`（进退款表抵扣，不算收入）、入账 `kind: "income"`（工资转存、代付、支付宝入账等真实入账记为收入，与手工收入一起进收支总览/结余/分布/明细）；判不准是退款还是普通入账的不写、记进 `runNote`。整批校验（分类须与 kind 对应）、按指纹幂等去重，任一条非法整批拒绝。退款进独立表并由服务端分档自动配对（不确定停手待用户确认）。三种调用形态三选一：带 `entries`、空窗口 `{ reportOkEmpty: true }`、失败 `{ reportFailure: "原因" }`（不动上次成功时间）。
 
 - 请求：
 
 ```jsonc
 { "source": "sms_auto" | "backfill",          // 可省，缺省每晚汇总
   "entries": [                                 // 1–500 条
-    { "kind": "expense" | "refund",            // 可省 = expense
+    { "kind": "expense" | "income" | "refund", // 可省 = expense
       "txnAt": "2026-01-01T12:30:00+08:00",    // 带时区
       "amountCents": 2600,                     // 正整数分
-      "merchant": "青禾餐饮管理有限公司",        // 无商家名填 null
-      "category": "food",                      // 扣款必填，无商家名填 unknown 不猜；退款不用
+      "merchant": "青禾餐饮管理有限公司",        // 扣款填商家名、入账填转入方，无则 null
+      "category": "food",                      // 扣款必填支出十类（无商家名 unknown）；入账必填收入六类 salary/bonus/freelance/investment/gift/other_income（工资 salary，看不出 other_income）；退款不用
       "channel": "支付宝",                      // 可空，服务端会从原文提取
       "balanceCents": 123456,                  // 可空
       "smsRaw": "短信原文原样",
@@ -174,22 +174,19 @@
 
 虚构示例见 [`../ledger/sample-ingest.json`](../ledger/sample-ingest.json)。
 
-- 响应：`{ ok, inserted, skipped, refundsInserted, refundsMatched, refundsAmbiguous, refundsUnmatched, consecutiveFailures, lastSyncedAt | null }`（`skipped` 是指纹重复跳过的笔数）
+- 响应：`{ ok, inserted, skipped, incomeInserted, refundsInserted, refundsMatched, refundsAmbiguous, refundsUnmatched, consecutiveFailures, lastSyncedAt | null }`（`skipped` 是指纹重复跳过的笔数，`incomeInserted` 是新增里收入的笔数）
 
 ### `getLedger`（getledger）
 
-记账板块由服务端计算。默认净额，已配对退款抵扣原扣款，待确认配对的退款计入总额并在分类单列，无候选退款暂不抵扣。`basis: "gross"` 切换到扣款原额。工资周期使用 `dash-payday-v1` 的发薪日，默认为 15 日，短月取月末。日期和分类筛选只作用于明细。
+记账板块的全部数据，服务端一次算好。默认净额：已配对退款按原扣款日期抵扣，待确认配对的退款计入总额并在分类挂「退款待确认」，无候选退款不抵扣只在 `refundSummary` 明示；`basis: "gross"` 回到毛额。带搜索条件时明细跨月查全部，筛选只作用于明细不改指标。工资周期起点跟随 userState `dash-payday-v1`（自定义发薪日 1–31，缺省 15 号、短月钳月末），进度/前瞻/同期对比/上周期小结/趋势发薪标记全部按它算。
 
 - 请求：
 
 ```jsonc
 { "month": "2026-01",            // 明细月份，缺省当月
-  "period": "recent" | "month",  // 缺省沿用原按月或跨月搜索规则
-  "from": "2026-01-01", "to": "2026-01-20", // 成对传，含首尾，优先于 period
-  "category": "food",            // 内置或自定义分类编号
-  "compact": true,                // 跳过旧版异常、提示、商家排行与订阅识别
+  "category": "food",            // 明细分类过滤
   "basis": "net" | "gross",
-  "q": "面馆",                    // 匹配商家原名 / 显示名 / 渠道 / 备注
+  "q": "面馆",                    // 匹配商家原名 / 显示名 / 渠道
   "minCents": 5000, "maxCents": 20000,   // 按扣款原额
   "limit": 100,                  // 1–500
   "offset": 0 }
@@ -200,23 +197,16 @@
 ```jsonc
 { "ok": true, "generatedAt": "…", "today": "2026-01-20", "currentMonth": "2026-01",
   "basis": "net", "scopeNote": "口径一句话", "hasData": true, "dataStartDate": "2025-10-01",
-  "firstEntryDate": "2025-10-01", "customCategories": [ { "id": "custom_1", "name": "工作餐", "kind": "expense", "icon": "food" } ],
-  // 月历、近 30 天与本工资周期使用相同的收支汇总结构。
-  "calendar": { "from": "2026-01-01", "to": "2026-01-31", "expenseCents": 0, "incomeCents": 0,
-                "expenseCategories": [], "incomeCategories": [], "days": [], "pending": { "totalCents": 0, "count": 0 } },
-  "recentOverview": { /* 同 calendar */ }, "cycleOverview": { /* 同 calendar */ },
 
   // 双指标。Metric = { totalCents, count, dailyAvgCents, elapsedDays,
   //                    refundDeductedCents, refundDeductedCount }（毛额口径退款两项为 0）
   "monthMetric": { /* Metric */, "label": "…", "startDate": "2026-01-01" },
   "cycleMetric": { /* Metric */, "startDate": "2026-01-15", "endDate": "2026-02-14", "cycleDays": 31 },
-  "recentMetric": { /* Metric */, "startDate": "2025-12-22", "endDate": "2026-01-20" },
 
   "categorySummary": { "month": [ { "category": "food", "totalCents": 0, "count": 0, "share": 0.3 } ],
-                       "cycle": [ /* 同上 */ ], "recent": [ /* 同上 */ ] },
+                       "cycle": [ /* 同上 */ ] },
   // 待确认退款在分类里的挂账（正数，界面作减项）：分类合计 − 它 = 净额总额
-  "categoryPendingRefunds": { "month": { "totalCents": 0, "count": 0 }, "cycle": { "totalCents": 0, "count": 0 },
-                             "recent": { "totalCents": 0, "count": 0 } },
+  "categoryPendingRefunds": { "month": { "totalCents": 0, "count": 0 }, "cycle": { "totalCents": 0, "count": 0 } },
 
   "paydayDay": 15,   // 生效的发薪日号数（自定义 1–31，默认 15；短月实际日期钳到月末）
   "dailyTrend": [ { "date": "…", "totalCents": 0, "count": 0, "isPayday": false } ],   // 近 30 天逐日，发薪标记服务端算
@@ -262,20 +252,10 @@
 
 ### `updateEntryCategory`（updateentrycategory）
 
-手动修正一笔分类，支持内置和自定义分类编号。启用 `applyToMerchant` 会保存商家规则，并同步同商家未手动改过的账目。`revertToAuto` 仅适用于导入账目，不能同时传 `category` 或 `applyToMerchant`。
+手动修正一笔分类（只改分类，不改金额 / 时间 / 商家）。`applyToMerchant: true`（仅有商家名）同时记商家规则，历史同商家未手动改过的账目一并同步；`revertToAuto: true` 恢复写入时的自动分类（不能同时传 `category` / `applyToMerchant`）。非法分类明确报 `invalid_category`。
 
-- 请求 `{ id, category?, applyToMerchant?, revertToAuto? }`。
-- 响应 `{ entry: LedgerEntry, ruleApplied, syncedCount }`。
-
-### `saveLedgerCategory`（saveledgercategory）
-
-- 请求 `{ id?, name, kind?, icon? }`。不传 `id` 时新增，传自定义分类编号时可编辑名称和图标。`kind` 为 `expense` 或 `income`，旧分类默认支出。同一收支类型下名称限 20 字且不得重名。
-- 响应 `{ category: { id, name, kind, icon } }`。编辑沿用原编号，现有账目与商家规则仍指向该分类。
-
-### `saveLedgerExpense`（saveledgerexpense）
-
-- 请求 `{ id?, requestId?, date, amountCents, category, note?, kind? }`。新增传 `requestId` 去重，编辑传手工账目 `id`。类型默认为支出，收入传 `income`，分类须匹配类型。日期不晚于当天，金额为正数整数分，备注限 80 字。
-- 响应 `{ entry: LedgerEntry }`。账目来源为 `manual`，类型与备注随明细返回。收入不进入退款匹配。已关联退款的账目需解除配对后才能改金额、日期或转为收入。
+- 请求：`{ id, category?, applyToMerchant?, revertToAuto? }`
+- 响应：`{ entry: LedgerEntry, ruleApplied, syncedCount }`
 
 ### `linkRefund`（linkrefund）
 

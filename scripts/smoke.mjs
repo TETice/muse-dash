@@ -82,29 +82,6 @@ try {
   check("updateentrycategory 恢复自动",
     (await action("updateentrycategory", { id: someEntry.id, revertToAuto: true })).entry.categoryOrigin === "auto");
 
-  const customCategory = (await action("saveledgercategory", { name: "工作餐" })).category;
-  const manualArgs = { requestId: "smoke-manual-entry-0001", amountCents: 1875,
-    date: ledger.today, category: customCategory.id, note: "公司楼下" };
-  const manual = (await action("saveledgerexpense", manualArgs)).entry;
-  check("手工支出重试幂等", (await action("saveledgerexpense", manualArgs)).entry.id === manual.id);
-  await action("saveledgerexpense", { ...manualArgs, id: manual.id, amountCents: 1800 });
-  await action("saveledgercategory", { id: customCategory.id, name: "工作午餐" });
-  const recent = await action("getledger", { period: "recent", category: customCategory.id, q: "公司楼下", compact: true });
-  check("自定义分类、手工改账和近 30 天统计", recent.entries.length === 1 && recent.entries[0].netCents === 1800
-    && recent.customCategories.some((item) => item.id === customCategory.id && item.name === "工作午餐")
-    && recent.categorySummary.recent.some((item) => item.category === customCategory.id && item.totalCents === 1800));
-  const day = await action("getledger", { from: ledger.today, to: ledger.today, category: customCategory.id });
-  check("分类明细按指定日期过滤", day.entriesTotal === 1 && day.entries[0].date === ledger.today);
-  const incomeCategory = (await action("saveledgercategory", { name: "项目奖金", kind: "income", icon: "award" })).category;
-  const income = (await action("saveledgerexpense", { requestId: "smoke-manual-income-0001", kind: "income",
-    category: incomeCategory.id, date: ledger.today, amountCents: 5000, note: "项目补贴" })).entry;
-  const incomeView = await action("getledger", { period: "month", category: incomeCategory.id });
-  check("收入分类图标、月历及收支分离", income.kind === "income" && incomeView.entries[0].id === income.id
-    && incomeView.detailTotalCents === 0 && incomeView.detailIncomeCents === 5000
-    && incomeView.calendar.incomeCents === 5000 && incomeView.calendar.expenseCents === incomeView.monthMetric.totalCents
-    && incomeView.calendar.days.find((item) => item.date === ledger.today).incomeCents === 5000
-    && incomeView.customCategories.some((item) => item.id === incomeCategory.id && item.icon === "award"));
-
   const pending = (await action("getledger", { limit: 5, offset: 0 })).pendingRefunds.find((r) => r.candidates.length);
   const linked = await action("linkrefund", { refundId: pending.id, entryId: pending.candidates[0].id });
   check("linkrefund 手动配对", linked.matchStatus === "matched" && linked.deductedCents > 0);
@@ -114,8 +91,55 @@ try {
   check("hidesubscription", (await action("hidesubscription", { name: "不存在的订阅" })).ok);
   check("dismissledgerhint", (await action("dismissledgerhint", { key: "smoke-hint" })).ok);
   check("ackledgeranomaly", (await action("ackledgeranomaly", { entryId: someEntry.id })).ok);
+  // 自定义分类 + 手工支出：稳定编号、表单重试去重、编辑、改名、共用明细与统计
+  const cat = await action("saveledgercategory", { name: "工作餐" });
+  check("saveledgercategory 新增", cat.category.id === "custom_1");
+  const manualArgs = { requestId: "smoke-manual-0001", amountCents: 1234, date: ledger.today, category: "custom_1", note: "=冒烟手工" };
+  const manual = await action("saveledgerexpense", manualArgs);
+  const retry = await action("saveledgerexpense", manualArgs);
+  check("saveledgerexpense + 表单重试去重", manual.entry.source === "manual" && retry.entry.id === manual.entry.id);
+  const edited = await action("saveledgerexpense", { id: manual.entry.id, amountCents: 1500, date: ledger.today, category: "custom_1", note: "=冒烟手工" });
+  check("saveledgerexpense 编辑", edited.entry.amountCents === 1500);
+  const renamed = await action("saveledgercategory", { id: "custom_1", name: "加班餐" });
+  const compact = await action("getledger", { compact: true, period: "recent", category: "custom_1", limit: 5, offset: 0 });
+  check("getledger 简化版四块字段", renamed.category.name === "加班餐" && compact.customCategories[0].name === "加班餐"
+    && compact.recentMetric.totalCents > 0 && compact.categorySummary.recent.some((r) => r.category === "custom_1")
+    && compact.entries.length === 1 && compact.entries[0].note === "=冒烟手工"
+    && compact.cycleProgress === undefined && compact.firstEntryDate);
+  const incCat = await action("saveledgercategory", { name: "稿费", kind: "income", icon: "coins" });
+  const inc = await action("saveledgerexpense", { requestId: "smoke-income-0001", amountCents: 500000, date: ledger.today, category: incCat.category.id, kind: "income", note: "冒烟收入" });
+  const ov = await action("getledger", { compact: true, limit: 5, offset: 0 });
+  check("收支总览 + 分类图标", inc.entry.kind === "income" && ov.calendar.incomeCents === 500000
+    && ov.recentOverview.incomeCategories.some((r) => r.category === incCat.category.id)
+    && ov.cycleOverview.days.length > 0 && ov.customCategories.find((c) => c.id === incCat.category.id).icon === "coins"
+    && ov.detailIncomeCents === 500000);
+  // 短信入账（工资）记收入：与手工收入合并进总览/结余/分布，退款不算收入，指纹去重，分类须与 kind 对应
+  const salaryEntry = {
+    kind: "income", txnAt: new Date().toISOString(), amountCents: 700000,
+    merchant: "青禾科技有限公司", category: "salary",
+    smsRaw: "您尾号0000的账户完成工资转存交易人民币7000.00元。（冒烟测试）",
+    fingerprint: "smoke-test-salary-0001",
+  };
+  const salary = await action("ingestledger", { source: "sms_auto", entries: [salaryEntry,
+    { kind: "refund", txnAt: new Date().toISOString(), amountCents: 765432, merchant: null,
+      smsRaw: "冒烟退回测试7654.32元", fingerprint: "smoke-test-refund-0002" }] });
+  const salaryAgain = await action("ingestledger", { source: "sms_auto", entries: [salaryEntry] });
+  let badCategory = false;
+  try {
+    await action("ingestledger", { source: "sms_auto", entries: [{ ...salaryEntry, category: "food", fingerprint: "smoke-test-badcat-0003" }] });
+  } catch { badCategory = true; }
+  const ov2 = await action("getledger", { compact: true, limit: 5, offset: 0 });
+  check("ingestledger 短信工资入账记收入", salary.incomeInserted === 1 && salaryAgain.inserted === 0 && badCategory
+    && ov2.calendar.incomeCents === 1200000 && ov2.detailIncomeCents === 1200000
+    && ov2.calendar.incomeCategories.some((r) => r.category === "salary" && r.totalCents === 700000)
+    && ov2.recentOverview.incomeCents === 1200000 && ov2.cycleOverview.incomeCents >= 700000,
+    `本月收入 ¥${(ov2.calendar.incomeCents / 100).toFixed(2)}（短信工资+手工，退款未计）`);
+  const dayOnly = await action("getledger", { compact: true, from: ledger.today, to: ledger.today, limit: 50, offset: 0 });
+  check("getledger 日期段明细", dayOnly.entries.some((e) => e.id === manual.entry.id)
+    && dayOnly.entries.every((e) => e.date === ledger.today));
   const csv = await action("exportledgercsv", { scope: "all" });
-  check("exportledgercsv", csv.csv.startsWith("﻿") && csv.rowCount > 50 && csv.csv.includes("工作午餐") && csv.csv.includes("公司楼下"), `${csv.rowCount} 行`);
+  check("exportledgercsv", csv.csv.startsWith("﻿") && csv.rowCount > 50
+    && csv.csv.includes("备注") && csv.csv.includes("加班餐") && csv.csv.includes("'=冒烟手工"), `${csv.rowCount} 行`);
 
   check("updatedailydata", (await action("updatedailydata", { updatedAt: dash.data.updatedAt })).ok);
   check("updatebasics", (await action("updatebasics", { basics: dash.data.basics, basicsPlace: dash.data.basicsPlace })).ok);
