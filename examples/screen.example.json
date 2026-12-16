@@ -1,0 +1,1 @@
+{"_note":"updatescreen 示例（片名档期评分全部虚构）。真数据：大陆档期 cn 优先、未定档才用北美 us，未开分留 null，updated 填实际核对日期。","screen":{"films":[{"audience":null,"cn":"2027-01-15","critics":88,"name":"示例影片","slug":"sample_film","us":null}],"series":[{"audience":87,"critics":91,"name":"示例剧集","slug":"sample_show","type":"美漫"}],"updated":"2027-01-01"}}

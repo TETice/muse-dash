@@ -1,0 +1,14 @@
+services:
+  muse-dash:
+    build: .
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./data:/data
+    environment:
+      # 按需改，全部变量见 .env.example
+      DASH_FIRST_NAME: "甜筒"
+      HOME_PLACE_NAME: "上海"
+      HOME_PLACE_LAT: "31.23"
+      HOME_PLACE_LON: "121.47"
+    restart: unless-stopped

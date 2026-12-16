@@ -1,6 +1,6 @@
 # 服务端 actions 接口规格
 
-> 动态版的全部服务端接口，依据实际运行的 schema 整理。本仓库不含后端实现；复刻时照此实现即可让前端原样工作。文中城市、金额、商家均为示例。
+> 全部服务端接口，依据实际运行的 schema 整理；本仓库 `server/actions.mjs` 就是实现，HTTP 形状：`POST /api/actions` 带 `{action, args}`，或 `POST /api/actions/<小写名>` 请求体即 args。文中城市、金额、商家均为示例。
 >
 > 约定：action 名在代码里是驼峰（`getDash`），对外调用名小写化（`getdash`）。请求 / 响应都是 JSON；时间戳为 ISO 字符串；日期键为 `YYYY-MM-DD`（Asia/Shanghai）；记账金额一律**整数分**，支出为正数。标 `?` 的字段可省，`null` 与缺省含义不同处会注明。校验失败整批拒绝，不部分写入；错误信息是可直接给用户看的中文。
 
