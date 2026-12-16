@@ -133,7 +133,7 @@
 
 ### `saveUserState`（saveuserstate）
 
-持久化用户自己的一项状态，刷新和换设备不丢。键是白名单枚举；`dash-payday-v1` 为发薪日设置 `{ "day": 1–31 }`（缺省按 15 号，短月由前端钳到月末）；水族馆存档写入时服务端把相册图片抽到二进制存储、JSON 里只留引用。每日刷新不要改动发薪日、农场和水族馆存档。
+持久化用户自己的一项状态，刷新和换设备不丢。键是白名单枚举；`dash-payday-v1` 为发薪日设置 `{ "day": 1–31 }`（缺省按 15 号，短月钳到月末；倒数日与记账工资周期共用）；水族馆存档写入时服务端把相册图片抽到二进制存储、JSON 里只留引用。每日刷新不要改动发薪日、农场和水族馆存档。
 
 - 请求：
 
@@ -178,7 +178,7 @@
 
 ### `getLedger`（getledger）
 
-记账板块的全部数据，服务端一次算好。默认净额：已配对退款按原扣款日期抵扣，待确认配对的退款计入总额并在分类挂「退款待确认」，无候选退款不抵扣只在 `refundSummary` 明示；`basis: "gross"` 回到毛额。带搜索条件时明细跨月查全部，筛选只作用于明细不改指标。
+记账板块的全部数据，服务端一次算好。默认净额：已配对退款按原扣款日期抵扣，待确认配对的退款计入总额并在分类挂「退款待确认」，无候选退款不抵扣只在 `refundSummary` 明示；`basis: "gross"` 回到毛额。带搜索条件时明细跨月查全部，筛选只作用于明细不改指标。工资周期起点跟随 userState `dash-payday-v1`（自定义发薪日 1–31，缺省 15 号、短月钳月末），进度/前瞻/同期对比/上周期小结/趋势发薪标记全部按它算。
 
 - 请求：
 
@@ -208,7 +208,8 @@
   // 待确认退款在分类里的挂账（正数，界面作减项）：分类合计 − 它 = 净额总额
   "categoryPendingRefunds": { "month": { "totalCents": 0, "count": 0 }, "cycle": { "totalCents": 0, "count": 0 } },
 
-  "dailyTrend": [ { "date": "…", "totalCents": 0, "count": 0 } ],   // 近 30 天逐日
+  "paydayDay": 15,   // 生效的发薪日号数（自定义 1–31，默认 15；短月实际日期钳到月末）
+  "dailyTrend": [ { "date": "…", "totalCents": 0, "count": 0, "isPayday": false } ],   // 近 30 天逐日，发薪标记服务端算
   "trendDailyAvgCents": 0,
   "monthCompare": { "diffCents": 0, "previousTotalCents": 0 },      // 数据不够为 null
   "monthCompareNullReason": null,                                     // 为 null 时的人话原因

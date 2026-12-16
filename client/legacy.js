@@ -286,7 +286,7 @@ function nextPayday(){
 }
 /** 「自定义」里的 1–31 号点选；点一下就存服务端 userState，倒数日当场跟着改。 */
 function paydaySettingHtml(){
-  return '<p class="payday-note">每月几号发薪？倒数日里显示下一次，29–31 号遇到短月自动落在月末。</p>'
+  return '<p class="payday-note">每月几号发薪？倒数日里显示下一次，记账的工资周期也按这天算，29–31 号遇到短月自动落在月末。</p>'
     + '<div class="payday-grid" role="group" aria-label="每月发薪日">'
     + Array.from({length:31},(_,i)=>i+1).map(n=>
         '<button type="button" data-act="payday-pick" data-key="'+n+'" aria-pressed="'+(paydayDay===n)+'" aria-label="每月 '+n+' 号发薪">'+n+'</button>').join("")

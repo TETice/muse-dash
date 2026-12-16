@@ -336,7 +336,7 @@ function toast(msg){
 * 改动只存在内存里，刷新页面就回到初始示例。
 * ============================================================ */
 function createSampleLedgerServer() {
-const PAYDAY = 15; // 每月发工资日（示例）
+const PAYDAY = 15; // 每月发工资日（示例；整站版跟随「自定义」里的 dash-payday-v1，默认 15）
 const SALARY_APPROX_CENTS = 800000; // 示例工资约数 ¥8,000，不是任何人的真实工资
 const BIG_CENTS = 10000;
 
@@ -471,15 +471,21 @@ deductedCents: r.matchedCents || 0, matchOrigin: r.matchOrigin, matchNote: r.mat
 hint: hint || null,
 });
 
+// 某月的发薪日，29–31 号短月钳到月末，与整站版服务端同一口径
+const paydayDate = (month) => {
+const [y, m] = month.split("-").map(Number);
+const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+return month + "-" + String(Math.min(PAYDAY, last)).padStart(2, "0");
+};
+const shiftMonth = (month, n) => {
+const [y, m] = month.split("-").map(Number);
+return keyOf(new Date(Date.UTC(y, m - 1 + n, 1))).slice(0, 7);
+};
 const cycleStartOf = (key) => {
-const [y, m, d] = key.split("-").map(Number);
-const start = d >= PAYDAY? new Date(Date.UTC(y, m - 1, PAYDAY)): new Date(Date.UTC(y, m - 2, PAYDAY));
-return keyOf(start);
+const month = key.slice(0, 7);
+return paydayDate(key >= paydayDate(month)? month: shiftMonth(month, -1));
 };
-const nextPayday = (cycleStart) => {
-const [y, m] = cycleStart.split("-").map(Number);
-return keyOf(new Date(Date.UTC(y, m, PAYDAY)));
-};
+const nextPayday = (cycleStart) => paydayDate(shiftMonth(cycleStart.slice(0, 7), 1));
 
 function getLedger(args) {
 const basis = args.basis === "gross"? "gross": "net";
@@ -536,7 +542,7 @@ const trend = [];
 for (let i = 29; i >= 0; i--) {
 const date = addDays(today, -i);
 const rows = entries.filter((e) => e.date === date);
-trend.push({ date, totalCents: rows.reduce((s, e) => s + eff(e), 0), count: rows.length});
+trend.push({ date, totalCents: rows.reduce((s, e) => s + eff(e), 0), count: rows.length, isPayday: date === paydayDate(date.slice(0, 7))});
 }
 const lastMonthStart = keyOf(new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1)));
 const lastMonthSame = metric(lastMonthStart, addDays(lastMonthStart, monthMetric.elapsedDays - 1));
@@ -617,6 +623,7 @@ monthMetric: {...monthMetric, label: currentMonth, startDate: monthStart},
 cycleMetric: {...cycleMetric, startDate: cycleStart, endDate: cycleEnd, cycleDays},
 categorySummary: { month: categoryRows(monthStart, today), cycle: categoryRows(cycleStart, today)},
 categoryPendingRefunds: { month: monthMetric.pending, cycle: cycleMetric.pending},
+paydayDay: PAYDAY,
 dailyTrend: trend,
 trendDailyAvgCents: Math.round(trend.reduce((s, d) => s + d.totalCents, 0) / trend.length),
 monthCompare: { diffCents: monthMetric.totalCents - lastMonthSame.totalCents, previousTotalCents: lastMonthSame.totalCents},
@@ -750,7 +757,7 @@ csv: "\ufeff" + lines.join("\r\n"), rowCount: lines.length - 1,
 /*
  * 记账板块：银行短信扣款（干净版：示例银行卡、虚构账目，见页面内的示例数据层）。钱全在服务端 getLedger 算好（整数分），
  * 这里只格式化呈现——不求和、不算占比、不本地分类、不改写短信原文。
- * 双指标：本月 / 每月15号发工资周期；无商家名如实标「未知」，灰色斜纹沉底。
+ * 双指标：本月 / 工资周期（起点跟随自定义发薪日，默认 15 号，服务端算好）；无商家名如实标「未知」，灰色斜纹沉底。
  * 分类可手动修正：点明细行分类标签开选择器，点选即乐观保存（失败完整回滚），
  * 有商家名可勾规则记忆，手动改过的带标记且可恢复自动；只改分类，不动账目本身。
  * 任务 #7 打磨：未知大额优先认领、工资周期双轨进度与上周期同期对比、大额标记
@@ -1052,7 +1059,7 @@ function createLedger({ esc, fetchLedger, updateCategory, linkRefund, hideSubscr
         (d.totalCents ? money(d.totalCents) + "，" + d.count + " 笔" : "无扣款") + '">' +
         (today && d.totalCents ? '<span class="led-col-amount">' + moneyRound(d.totalCents) + "</span>" : "") +
         '<i style="height:' + height + 'px"></i>' +
-        (d.date.endsWith("-15") ? '<span class="led-payday" aria-hidden="true"></span>' : "") + "</button>";
+        (d.isPayday ? '<span class="led-payday" aria-hidden="true"></span>' : "") + "</button>";
     }).join("");
     const compare = data.monthCompare
       ? '<p class="led-compare">本月至今比上月同期' +

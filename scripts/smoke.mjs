@@ -105,6 +105,34 @@ try {
   check("用户状态落盘重读", reread.userState["dash-settings-v1"]?.scheme === "catppuccin"
     && reread.userState["dash-payday-v1"]?.day === 31);
 
+  // 记账工资周期跟随自定义发薪日：刚设了 31 号，周期起点/进度/前瞻/趋势标记
+  // 全部按 31 号算（短月钳月末），不再写死 15 号。
+  const custom = await action("getledger", { limit: 5, offset: 0 });
+  const paydayOf = (month) => {
+    const [y, m] = month.split("-").map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${month}-${String(Math.min(31, last)).padStart(2, "0")}`;
+  };
+  const shiftM = (month, n) => {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(Date.UTC(y, m - 1 + n, 1)).toISOString().slice(0, 7);
+  };
+  const days = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+  const thisMonth = custom.today.slice(0, 7);
+  const startMonth = custom.today >= paydayOf(thisMonth) ? thisMonth : shiftM(thisMonth, -1);
+  const expectStart = paydayOf(startMonth);
+  const expectNext = paydayOf(shiftM(startMonth, 1));
+  check("getledger 工资周期跟随发薪日 31 号", custom.paydayDay === 31
+    && custom.cycleMetric.startDate === expectStart
+    && custom.cycleMetric.cycleDays === days(expectStart, expectNext)
+    && custom.cycleMetric.elapsedDays === days(expectStart, custom.today) + 1
+    && custom.cycleForecast.remainingDays === days(custom.today, expectNext)
+    && custom.dailyTrend.every((d) => d.isPayday === (d.date === paydayOf(d.date.slice(0, 7))))
+    && (!custom.cycleSummary || custom.cycleSummary.startDate === paydayOf(shiftM(startMonth, -1))),
+    `周期 ${custom.cycleMetric.startDate} 起 / 共 ${custom.cycleMetric.cycleDays} 天`);
+  check("getledger 默认发薪日 15 号", ledger.paydayDay === 15
+    && ledger.dailyTrend.every((d) => d.isPayday === d.date.endsWith("-15")));
+
   const weather = await action("refreshweather", { manual: true });
   check("refreshweather", Array.isArray(weather.forecast.time),
     weather.status.error ? `Open-Meteo 拉不到，已如实记录：${weather.status.error}` : `Open-Meteo 真数据 ${weather.place} ${weather.current?.temperature_2m}°`);

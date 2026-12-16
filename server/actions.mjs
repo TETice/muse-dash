@@ -218,6 +218,19 @@ function shiftMonth(key, months) {
 function daysBetween(fromKey, toKey) {
     return Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86400000);
 }
+/** 发薪日：用户在「自定义」里点选的每月几号（userState dash-payday-v1，1–31），
+ *  没设过或值不合法按 15 号。记账工资周期与倒数日认同一个键，改一处两边都跟。 */
+const PAYDAY_KEY = "dash-payday-v1";
+function loadPaydayDay() {
+    const day = getState().userState[PAYDAY_KEY]?.value?.day;
+    return Number.isInteger(day) && day >= 1 && day <= 31 ? day : 15;
+}
+/** 某月（YYYY-MM）的发薪日；29–31 号遇到短月钳到月末，与倒数日同一口径。 */
+function paydayDate(month, day) {
+    const [y = 1970, m = 1] = month.split("-").map(Number);
+    const last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${month}-${String(Math.min(day, last)).padStart(2, "0")}`;
+}
 const inRange = (rows, start, end) => rows.filter((r) => r.txnAt >= start && r.txnAt < end);
 const sumCents = (rows) => rows.reduce((sum, r) => sum + r.amountCents, 0);
 /** 分类汇总按当前口径金额算：净额下全额退款行金额 0 且不计笔数。
@@ -497,7 +510,7 @@ function detectAnomalies(rows, refunded, acked, today, aliases) {
 /* ============ 记账口径（环境变量可调，见 .env.example） ============
  * 服务端读不到手机短信；由你自己的汇总脚本（或手动导入，见 examples/）
  * 解析分类后经 ingestLedger 写入（指纹去重、整批校验），板块经 getLedger
- * 读取，钱全在服务端算。双指标：本月（自然月）与工资周期（每月 15 号起点）。
+ * 读取，钱全在服务端算。双指标：本月（自然月）与工资周期（起点跟随「自定义」里的发薪日，默认 15 号）。
  * 无商家名如实标 unknown，不猜用途。 */
 const LEDGER_SCOPE = `仅${config.ledgerSourceLabel}扣款 · 微信/现金未计入 · 扣款毛额，退款未抵扣`;
 const LEDGER_SCOPE_NET = `仅${config.ledgerSourceLabel} · 已抵扣退款 · 微信/现金未计入`;
@@ -855,10 +868,13 @@ export const Actions = {
         const monthStart = `${currentMonth}-01`;
         const monthRows = inRange(rows, shanghaiMidnight(monthStart), untilTomorrow);
         const monthElapsed = Number(today.slice(8));
-        // 指标② 工资周期：每月 15 号起点，今天 <15 号取上月 15 号；周期总天数逐期实算。
-        const cycleStartMonth = Number(today.slice(8)) >= 15 ? currentMonth : shiftMonth(currentMonth, -1);
-        const cycleStart = `${cycleStartMonth}-15`;
-        const nextCycleStart = `${shiftMonth(cycleStartMonth, 1)}-15`;
+        // 指标② 工资周期：起点是自定义发薪日（默认 15 号，短月钳月末）；
+        // 本月发薪日还没到就取上月那次。进度/前瞻/同期对比/小结都从这组日期推导。
+        const paydayDay = loadPaydayDay();
+        const cycleStartMonth = today >= paydayDate(currentMonth, paydayDay)
+            ? currentMonth : shiftMonth(currentMonth, -1);
+        const cycleStart = paydayDate(cycleStartMonth, paydayDay);
+        const nextCycleStart = paydayDate(shiftMonth(cycleStartMonth, 1), paydayDay);
         const cycleRows = inRange(rows, shanghaiMidnight(cycleStart), untilTomorrow);
         const cycleElapsed = daysBetween(cycleStart, today) + 1;
         const monthMetric = metric(monthRows, monthElapsed, shanghaiMidnight(monthStart), untilTomorrow);
@@ -873,7 +889,12 @@ export const Actions = {
             const start = shanghaiMidnight(date);
             const end = shanghaiMidnight(addDays(date, 1));
             const subset = inRange(rows, start, end);
-            return { date, totalCents: rangeTotal(subset, start, end), count: subset.filter((r) => effective(r) > 0).length };
+            return {
+                date, totalCents: rangeTotal(subset, start, end),
+                count: subset.filter((r) => effective(r) > 0).length,
+                // 发薪标记服务端算：自定义号数 + 短月钳月末，前端不自己猜日期。
+                isPayday: date === paydayDate(date.slice(0, 7), paydayDay),
+            };
         });
         // 本月 vs 上月同期：账目最早一笔没覆盖到上月 1 号就说明数据不够，
         // 整行不显示数字、但给原因，界面明说不够对比（Sofia 保留项）。
@@ -894,7 +915,7 @@ export const Actions = {
             spentShare: cycleMetric.totalCents / LEDGER_SALARY_APPROX_CENTS,
         };
         // 上周期同期：上周期起点起同样天数；回填没覆盖到上周期起点就不显示。
-        const previousCycleStart = `${shiftMonth(cycleStartMonth, -1)}-15`;
+        const previousCycleStart = paydayDate(shiftMonth(cycleStartMonth, -1), paydayDay);
         const previousCycleEnd = addDays(previousCycleStart, cycleElapsed);
         const prevCycleStartAt = shanghaiMidnight(previousCycleStart);
         const prevCycleEndAt = shanghaiMidnight(previousCycleEnd < cycleStart ? previousCycleEnd : cycleStart);
@@ -925,7 +946,7 @@ export const Actions = {
         const summaryStartAt = shanghaiMidnight(previousCycleStart);
         const summaryEndAt = shanghaiMidnight(cycleStart);
         const summaryRows = inRange(rows, summaryStartAt, summaryEndAt);
-        const beforeStart = `${shiftMonth(cycleStartMonth, -2)}-15`;
+        const beforeStart = paydayDate(shiftMonth(cycleStartMonth, -2), paydayDay);
         const summaryMetric = metric(summaryRows, Math.max(1, daysBetween(previousCycleStart, cycleStart)), summaryStartAt, summaryEndAt);
         const summaryMerchants = new Map();
         for (const row of summaryRows) {
@@ -1064,6 +1085,7 @@ export const Actions = {
                 month: pendingLine(shanghaiMidnight(monthStart), untilTomorrow),
                 cycle: pendingLine(shanghaiMidnight(cycleStart), untilTomorrow),
             },
+            paydayDay,
             dailyTrend,
             trendDailyAvgCents: Math.round(dailyTrend.reduce((sum, d) => sum + d.totalCents, 0) / 30),
             monthCompare,

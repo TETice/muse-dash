@@ -1,7 +1,7 @@
 /*
  * 记账板块：银行短信扣款（口径由服务端 LEDGER_SOURCE_LABEL 配置）。钱全在服务端 getLedger 算好（整数分），
  * 这里只格式化呈现——不求和、不算占比、不本地分类、不改写短信原文。
- * 双指标：本月 / 每月15号发工资周期；无商家名如实标「未知」，灰色斜纹沉底。
+ * 双指标：本月 / 工资周期（起点跟随自定义发薪日，默认 15 号，服务端算好）；无商家名如实标「未知」，灰色斜纹沉底。
  * 分类可手动修正：点明细行分类标签开选择器，点选即乐观保存（失败完整回滚），
  * 有商家名可勾规则记忆，手动改过的带标记且可恢复自动；只改分类，不动账目本身。
  * 任务 #7 打磨：未知大额优先认领、工资周期双轨进度与上周期同期对比、大额标记
@@ -303,7 +303,7 @@ export function createLedger({ esc, fetchLedger, updateCategory, linkRefund, hid
         (d.totalCents ? money(d.totalCents) + "，" + d.count + " 笔" : "无扣款") + '">' +
         (today && d.totalCents ? '<span class="led-col-amount">' + moneyRound(d.totalCents) + "</span>" : "") +
         '<i style="height:' + height + 'px"></i>' +
-        (d.date.endsWith("-15") ? '<span class="led-payday" aria-hidden="true"></span>' : "") + "</button>";
+        (d.isPayday ? '<span class="led-payday" aria-hidden="true"></span>' : "") + "</button>";
     }).join("");
     const compare = data.monthCompare
       ? '<p class="led-compare">本月至今比上月同期' +
