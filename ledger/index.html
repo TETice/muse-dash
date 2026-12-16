@@ -1,0 +1,1693 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>记账（示例数据）</title>
+<style>
+
+:root{
+  color-scheme:light;
+  --bg:#F7F6FC; --surface:#FFFFFF; --surface-2:#F3F1FA; --surface-3:#ECE9F6;
+  --ink:#252238; --ink2:#46425B; --muted:#67637B; --faint:#706A82;
+  --line:#E6E2F1; --line-2:#D6D0E6;
+  --brand:#7150B5; --brand-hover:#5F3D9E; --brand-tint:#EEE8FD; --on-brand:#FFFFFF;
+  --cal:#8663C6; --cal-fg:#FFFFFF; --focus:#7954BF; --scrim:rgba(30,24,55,.40);
+  --c-needs:#B87316; --c-needs-fg:#7E5007; --c-needs-bg:#F7E9D2;
+  --c-prog:#356AC3;  --c-prog-fg:#2A579E;  --c-prog-bg:#E0E9F7;
+  --c-watch:#8061B3; --c-watch-fg:#644A94; --c-watch-bg:#EBE4F6;
+  --c-wait:#7A837D;  --c-wait-fg:#525B55;  --c-wait-bg:#EAEBE9;
+  --c-done:#8365C2; --c-done-fg:#61459A; --c-done-bg:#EFE9FC;
+  --tint-blue-bg:#E0E9F7; --tint-blue-fg:#2A579E;
+  --tint-green-bg:#EFE8FF; --tint-green-fg:#6A45A9;
+  --tint-peach-bg:#F8E7D3; --tint-peach-fg:#8A5410;
+  --tint-purple-bg:#EBE4F6; --tint-purple-fg:#644A94;
+  --sheen:rgba(255,255,255,.85); --paper-edge:rgba(32,37,34,.05);
+  --shadow-card:0 1px 2px rgba(32,37,34,.05),0 8px 20px -12px rgba(32,37,34,.14);
+  --shadow-lift:0 2px 4px rgba(32,37,34,.06),0 14px 28px -12px rgba(32,37,34,.20);
+  --shadow-pop:0 24px 60px -12px rgba(24,30,26,.32);
+  --r-card:16px; --r-btn:10px;
+  --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+}
+:root[data-dark="true"]{
+    color-scheme:dark;
+    --bg:#181622; --surface:#242131; --surface-2:#2C283B; --surface-3:#353048;
+    --ink:#F2EEFF; --ink2:#D9D3E8; --muted:#B6B0CA; --faint:#AAA3BF;
+    --line:#393449; --line-2:#514865;
+    --brand:#C5ACFF; --brand-hover:#DCCBFF; --brand-tint:#3C3156; --on-brand:#251B39;
+    --cal:#805BC0; --cal-fg:#FFFFFF; --focus:#C6A6FA; --scrim:rgba(10,6,21,.58);
+    --c-needs:#D99A3D; --c-needs-fg:#F0C078; --c-needs-bg:#3D2F16;
+    --c-prog:#7CA3E0;  --c-prog-fg:#A9C2F0;  --c-prog-bg:#26334C;
+    --c-watch:#AC8FD6; --c-watch-fg:#C6B0E8; --c-watch-bg:#322A48;
+    --c-wait:#98A29A;  --c-wait-fg:#BCC5BD;  --c-wait-bg:#2C332E;
+    --c-done:#AA8BE0; --c-done-fg:#D9C7FB; --c-done-bg:#41355A;
+    --tint-blue-bg:#26334C; --tint-blue-fg:#A9C2F0;
+    --tint-green-bg:#3E3359; --tint-green-fg:#D5BBFF;
+    --tint-peach-bg:#3D2C16; --tint-peach-fg:#EDBE85;
+    --tint-purple-bg:#322A48; --tint-purple-fg:#C6B0E8;
+    --sheen:rgba(255,255,255,.05); --paper-edge:rgba(0,0,0,.25);
+    --shadow-card:0 1px 2px rgba(0,0,0,.35);
+    --shadow-lift:0 10px 24px -10px rgba(0,0,0,.55);
+    --shadow-pop:0 24px 60px -12px rgba(0,0,0,.65);
+  }
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;color:var(--ink);background:var(--bg);font-family:var(--sans);
+  font-size:15px;line-height:1.55;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:none;cursor:pointer;padding:0}
+input,textarea{font:inherit;color:inherit}
+a{color:var(--focus)}
+svg{display:block;flex:none}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:6px}
+[hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:0 16px;
+  border-radius:var(--r-btn);background:linear-gradient(180deg,var(--sheen),transparent 55%),var(--surface);
+  border:1px solid var(--line-2);font-weight:650;font-size:14px;white-space:nowrap;color:var(--ink2);
+  box-shadow:0 1px 2px rgba(32,37,34,.06);transition:border-color .15s,color .15s,background .15s}
+.btn:hover{border-color:var(--muted);color:var(--ink)}
+.btn:active{transform:translateY(1px);box-shadow:none}
+.btn.primary{background:linear-gradient(180deg,rgba(255,255,255,.14),transparent 55%),var(--brand);
+  border-color:var(--brand);color:var(--on-brand)}
+.btn.primary:hover{background:var(--brand-hover);color:var(--on-brand)}
+.paper{background:linear-gradient(180deg,var(--sheen),transparent 64px),var(--surface);
+  border:1px solid var(--line);border-radius:var(--r-card);box-shadow:var(--shadow-card)}
+.toast{position:fixed;left:50%;bottom:calc(24px + var(--bottom-padding,0px));
+  transform:translateX(-50%) translateY(10px);background:var(--ink);color:var(--bg);border-radius:99px;
+  padding:8px 10px 8px 20px;font-size:14px;font-weight:650;z-index:80;opacity:0;pointer-events:none;
+  transition:opacity .18s,transform .18s,visibility .18s;visibility:hidden;max-width:calc(100vw - 32px);display:flex;align-items:center;gap:12px;
+  box-shadow:var(--shadow-pop)}
+.toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto;visibility:visible}
+.toast .undo{color:inherit;font-weight:800;background:rgba(127,127,127,.30);border-radius:99px;
+  min-height:36px;padding:0 16px;white-space:nowrap}
+.toast .msg{overflow-wrap:anywhere;line-height:1.5}
+.toast{border-radius:16px;width:max-content}
+/* ---------- 记账板块 ---------- */
+.led{max-width:980px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.led-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.led-head h1{font-size:24px;margin:0}
+.led-sync{margin:0 0 0 auto;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-sync-failed{color:#B5524A}
+.led-scope{margin:-8px 0 0;font-size:12.5px;color:var(--muted);line-height:1.6}
+.led-metrics{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.led-metric{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:16px 18px;text-align:left;width:100%}
+.led-metric.active{box-shadow:0 0 0 2px var(--brand),var(--shadow-card)}
+.led-metric-title{font-size:14px;font-weight:720;display:flex;align-items:center;gap:7px}
+.led-dot-main{width:8px;height:8px;border-radius:50%;background:var(--brand);flex:none}
+.led-metric-sub{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-metric-amount{font-size:32px;font-weight:780;color:var(--brand);font-variant-numeric:tabular-nums;line-height:1.25;white-space:nowrap}
+.led-metric-aux{font-size:13px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.led-metric-scope{font-size:11px;color:var(--faint);margin-top:6px}
+.led-skeleton{min-height:132px;opacity:.55}
+.led-mid{display:grid;grid-template-columns:55fr 45fr;gap:16px;align-items:start}
+.led-card{padding:16px 18px}
+.led-card-head{display:flex;align-items:center;gap:12px;margin-bottom:10px;flex-wrap:wrap}
+.led-card-head h2{font-size:16px;margin:0}
+.led-head-note{margin-left:auto;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-switch{margin-left:auto;display:flex;gap:2px;background:var(--surface-2);border-radius:9px;padding:2px}
+.led-switch button{min-height:36px;padding:0 13px;border-radius:7px;font-size:13px;font-weight:650;color:var(--muted)}
+.led-switch button.active{background:var(--surface);color:var(--brand);box-shadow:0 1px 3px rgba(32,37,34,.14)}
+.led-clear{font-size:12.5px;color:var(--brand);font-weight:650;min-height:36px}
+.led-cat{display:grid;grid-template-columns:118px 1fr auto;align-items:center;gap:12px;width:100%;min-height:46px;padding:4px 8px;border-radius:10px;text-align:left}
+.led-cat:hover{background:var(--surface-2)}
+.led-cat.selected{background:var(--brand-tint)}
+.led-cat.dimmed{opacity:.45}
+.led-cat-name{display:flex;align-items:center;gap:7px;font-size:14px;font-weight:650;flex-wrap:wrap}
+.led-cat-name i{width:8px;height:8px;border-radius:50%;flex:none}
+.led-cat-name small{font-size:11px;color:var(--faint);font-weight:500;width:100%;padding-left:15px}
+.led-bar{height:10px;border-radius:5px;background:var(--surface-3);overflow:hidden;display:block}
+.led-bar i{display:block;height:100%;border-radius:5px;transition:width .2s ease}
+.led-bar-unknown{background:repeating-linear-gradient(45deg,#C4C0B8 0 5px,#B3AEA4 5px 7px)}
+.led-cat-amount{font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--ink2)}
+.led-total{margin:10px 0 0;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-none{color:var(--muted);font-size:14px;margin:8px 0}
+.led-trend{position:relative;display:flex;gap:2px;height:142px;border-bottom:1px solid var(--line)}
+.led-col{flex:1;position:relative;min-width:0;padding:0}
+.led-col i{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);width:min(9px,80%);border-radius:2px 2px 0 0;background:color-mix(in srgb,var(--brand) 60%,transparent)}
+.led-col.today i{background:var(--brand)}
+.led-col.selected i{background:#B87316}
+.led-col-amount{position:absolute;top:0;left:50%;transform:translateX(-50%);font-size:10.5px;color:var(--brand);font-weight:720;white-space:nowrap;font-variant-numeric:tabular-nums}
+.led-payday{position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:0;height:0;border-left:4px solid transparent;border-right:4px solid transparent;border-top:6px solid #B87316}
+.led-avg-line{position:absolute;left:0;right:0;border-top:1px dashed #B87316;pointer-events:none}
+.led-avg-line small{position:absolute;right:0;top:-16px;font-size:10.5px;color:#B87316}
+.led-trend-note{margin:8px 0 0;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.led-compare{margin:4px 0 0;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-pager{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:13.5px;font-weight:650;font-variant-numeric:tabular-nums}
+.led-pager button{width:40px;height:40px;border-radius:9px;font-size:18px;color:var(--brand)}
+.led-pager button:disabled{color:var(--line-2);cursor:default}
+.led-chip{background:var(--brand-tint);color:var(--brand);border-radius:99px;padding:5px 12px;font-size:12.5px;font-weight:700;min-height:36px}
+.led-history{margin:0 0 8px;font-size:12.5px;color:var(--faint)}
+.led-day{position:sticky;top:64px;z-index:2;background:var(--surface-2);margin:12px -18px 2px;padding:6px 18px;font-size:12.5px;color:var(--muted);font-weight:700;font-variant-numeric:tabular-nums}
+.led-entry{display:flex;align-items:center;gap:8px;width:100%;min-height:52px;padding:4px;border-bottom:1px solid var(--line);cursor:pointer}
+.led-entry:hover{background:var(--surface-2)}
+.led-entry-open{flex:1;min-width:0;display:flex;align-items:center;text-align:left;padding:0;min-height:44px}
+.led-entry-main{flex:1;min-width:0;display:flex;flex-direction:column}
+.led-tag{flex:none;display:flex;align-items:center;min-height:44px;padding:0 2px}
+.led-tag.pending{opacity:.45}
+.led-tag-pill{position:relative;display:inline-flex;align-items:center;gap:5px;background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:5px 9px;font-size:12.5px;font-weight:650;color:var(--ink2);white-space:nowrap}
+.led-tag:hover .led-tag-pill{border-color:var(--line-2);color:var(--ink)}
+.led-tag-pill i{width:8px;height:8px;border-radius:50%;flex:none}
+.led-tag-pill svg{color:var(--faint)}
+.led-tag-manual{position:absolute;top:-3px;right:-3px;width:9px;height:9px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2px var(--surface)}
+.led-picker-wrap{position:fixed;inset:0;z-index:70;background:var(--scrim)}
+.led-picker{position:fixed;width:348px;max-width:calc(100vw - 24px);max-height:calc(100dvh - 24px);overflow-y:auto;background:linear-gradient(180deg,var(--sheen),transparent 64px),var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow-pop);padding:16px}
+.led-picker-head{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
+.led-picker-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.led-picker-title b{font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led-picker-title small{font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-picker-x{flex:none;width:36px;height:36px;display:grid;place-items:center;border-radius:9px;color:var(--muted)}
+.led-picker-x:hover{background:var(--surface-2)}
+.led-picker-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.led-pick{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 12px;border-radius:12px;background:var(--surface-2);font-size:14px;font-weight:650;text-align:left}
+.led-pick:hover{background:var(--surface-3)}
+.led-pick i{width:9px;height:9px;border-radius:50%;flex:none}
+.led-pick.current{background:var(--brand-tint);box-shadow:inset 0 0 0 2px var(--brand);color:var(--ink)}
+.led-pick-check{margin-left:auto;color:var(--brand);flex:none}
+.led-picker-rule{display:flex;align-items:center;gap:9px;width:100%;min-height:48px;margin-top:10px;padding:6px 4px;font-size:13.5px;font-weight:600;color:var(--ink2);text-align:left}
+.led-check{flex:none;width:21px;height:21px;border-radius:6px;border:1.5px solid var(--line-2);display:grid;place-items:center;color:var(--on-brand)}
+.led-check.on{background:var(--brand);border-color:var(--brand)}
+.led-picker-revert{display:block;min-height:40px;padding:4px;font-size:13px;color:var(--muted);font-weight:600}
+.led-picker-revert:hover{color:var(--brand)}
+.led-entry-name{font-size:15px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led-entry-name.unknown{color:var(--faint);font-style:italic}
+.led-entry-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-entry-amount{font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.led-entry-amount.big{font-weight:780}
+.led-raw{background:var(--surface-2);border-radius:10px;padding:11px 13px;margin:4px 0 8px}
+.led-raw p{margin:0;font-size:13px;line-height:1.65;color:var(--ink2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;word-break:break-all}
+.led-raw small{display:block;margin-top:6px;font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-end{text-align:center;font-size:12px;color:var(--faint);margin:14px 0 2px}
+.led-empty{text-align:center;padding:34px 20px}
+.led-empty p{margin:0 0 8px;font-size:15px;color:var(--ink2)}
+.led-empty small{font-size:12px;color:var(--faint)}
+.led-rhythm-row{display:grid;grid-template-columns:44px 1fr 76px;align-items:center;gap:12px;min-height:34px}
+.led-rhythm-label{font-size:13.5px;font-weight:650;color:var(--ink2)}
+.led-rhythm-bar{height:12px;border-radius:6px}
+.led-rhythm-time{background:#B3AEA4}
+.led-rhythm-spent{background:var(--brand)}
+.led-rhythm-value{font-size:13.5px;font-weight:700;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.led-rhythm-note{margin:8px 0 0;font-size:12.5px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-unknown-note{margin:0 0 6px;font-size:13px;color:var(--muted);line-height:1.65}
+.led-unknown-toggle{display:block;min-height:44px;margin:6px auto 0;padding:4px 14px;font-size:13.5px;font-weight:700;color:var(--brand)}
+.led-big-badge{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#B87316 16%,transparent);color:#96600F;font-size:11px;font-weight:760;vertical-align:1px}
+.led-rank{flex:none;width:24px;height:24px;border-radius:50%;background:var(--surface-2);border:1px solid var(--line);display:grid;place-items:center;font-size:12px;font-weight:760;color:var(--muted);font-variant-numeric:tabular-nums}
+.led-insights{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.led-merchant{display:grid;grid-template-columns:104px 1fr auto;align-items:center;gap:12px;min-height:46px;padding:4px 8px}
+.led-merchant-name{font-size:14px;font-weight:650;display:flex;flex-direction:column;min-width:0}
+.led-merchant-name small{font-size:11px;color:var(--faint);font-weight:500}
+.led-merchant-bar{background:color-mix(in srgb,var(--brand) 72%,transparent)}
+.led-basis{margin-left:0}
+.led-metric-refund{font-size:12.5px;color:#28805C;font-weight:650;font-variant-numeric:tabular-nums}
+.led-refund-note{margin:-8px 2px 0;font-size:12.5px;color:#96600F}
+.led-scope-tag{font-size:11.5px;color:var(--faint);background:var(--surface-2);border:1px solid var(--line);border-radius:99px;padding:2px 9px;font-weight:650}
+.led-channel{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:99px;background:var(--surface-2);border:1px solid var(--line);color:var(--muted);font-size:11px;font-weight:650;vertical-align:1px;white-space:nowrap}
+.led-refund-badge{display:inline-block;margin-left:7px;padding:1px 7px;border-radius:99px;background:color-mix(in srgb,#28805C 15%,transparent);color:#1E6B4B;font-size:11px;font-weight:760;vertical-align:1px;white-space:nowrap}
+.led-entry-refunded .led-entry-name{color:var(--faint)}
+.led-entry-amount.refunded{color:var(--faint);text-decoration:line-through;text-decoration-thickness:1.5px}
+.led-raw-refund{color:#1E6B4B!important}
+.led-unlink{margin-left:10px;min-height:32px;padding:2px 6px;font-size:12px;font-weight:700;color:var(--muted)}
+.led-unlink:hover{color:#B5524A}
+.led-cat-pending{cursor:default}
+.led-cat-pending .led-bar{background:repeating-linear-gradient(45deg,color-mix(in srgb,#B87316 22%,transparent) 0 5px,transparent 5px 9px)}
+.led-cat-pending .led-cat-amount{color:#96600F;font-weight:700}
+.led-merchant-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led-refund{border-top:1px solid var(--line);padding:10px 2px 12px}
+.led-refund-head{display:flex;align-items:center;gap:12px}
+.led-refund-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.led-refund-main b{font-size:17px;color:#1E6B4B;font-variant-numeric:tabular-nums}
+.led-refund-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-refund-ignore{flex:none;min-height:40px;padding:4px 12px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted)}
+.led-refund-ignore:hover{color:var(--ink);border-color:var(--line-2)}
+.led-refund-ask{margin:8px 0 8px;font-size:13px;color:var(--muted)}
+.led-refund-cands{display:flex;flex-wrap:wrap;gap:8px}
+.led-cand{display:flex;flex-direction:column;align-items:flex-start;gap:1px;min-height:52px;padding:8px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);text-align:left}
+.led-cand:hover{border-color:var(--brand);background:var(--brand-tint)}
+.led-cand b{font-size:14px;max-width:240px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led-cand small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-subs{border-top:1px dashed var(--line);margin-top:12px;padding-top:10px}
+.led-subs h3{margin:0 0 4px;font-size:13.5px;color:var(--ink2)}
+.led-sub{display:flex;align-items:center;gap:12px;min-height:52px;padding:4px 2px}
+.led-sub-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+.led-sub-main b{font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led-sub-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-search{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:2px 0 10px}
+.led-search-box{flex:1 1 220px;display:flex;align-items:center;gap:8px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px;padding:0 12px;min-height:44px;color:var(--faint)}
+.led-search-box:focus-within{border-color:var(--brand)}
+.led-search-box input{flex:1;min-width:0;border:0;background:transparent;outline:0;font:inherit;font-size:14px;color:var(--ink);min-height:44px}
+.led-bands{display:flex;flex-wrap:wrap;gap:6px}
+.led-band{min-height:40px;padding:4px 13px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);font-size:12.5px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
+.led-band.active{background:var(--brand-tint);border-color:var(--brand);color:var(--brand)}
+.led-band-clear{color:#B5524A}
+@media (max-width:900px){.led-mid,.led-insights{grid-template-columns:1fr}}
+@media (max-width:760px){
+  .led{gap:12px}
+  .led-metrics{grid-template-columns:1fr;gap:12px}
+  .led-metric-cycle{order:-1}
+  .led-metric-amount{font-size:30px}
+  .led-cat{grid-template-columns:96px 1fr auto;gap:9px;padding:4px 2px}
+  .led-merchant{grid-template-columns:88px 1fr auto;gap:9px;padding:4px 2px}
+  .led-rhythm-row{grid-template-columns:38px 1fr 68px;gap:9px}
+  .led-cat-amount{font-size:12.5px}
+  .led-day{top:56px}
+  .led-sync{margin-left:0}
+  .led-search-box{flex:1 1 100%}
+  .led-cand{flex:1 1 100%}
+  .led-cand b{max-width:100%}
+  .led-picker{left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;border-radius:20px 20px 0 0;border-bottom:0;padding:18px 16px calc(16px + var(--bottom-padding,0px))}
+}
+@media (prefers-reduced-motion:reduce){.led-bar i{transition:none}}
+:root[data-dark="true"] .led-metric-refund,:root[data-dark="true"] .led-refund-main b,:root[data-dark="true"] .led-raw-refund{color:#7FD1A8!important}
+:root[data-dark="true"] .led-refund-badge{color:#7FD1A8}
+:root[data-dark="true"] .led-refund-note,:root[data-dark="true"] .led-cat-pending .led-cat-amount,:root[data-dark="true"] .led-big-badge{color:#F0C078}
+
+/* 记账第三轮 #10–#16 */
+.led-forecast{margin:6px 0 0;font-size:13px;font-weight:650;color:var(--ink2);font-variant-numeric:tabular-nums}
+.led-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:2px 4px 10px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--brand) 7%,transparent)}
+.led-hint-text{flex:1 1 200px;font-size:12.5px;color:var(--muted);line-height:1.55}
+.led-hint-yes{min-height:40px;padding:4px 14px;border-radius:99px;background:var(--brand);color:var(--on-brand);font-size:12.5px;font-weight:750}
+.led-hint-no{min-height:40px;padding:4px 10px;border-radius:99px;font-size:12.5px;font-weight:650;color:var(--faint)}
+.led-hint-no:hover{color:var(--ink)}
+.led-anomaly{display:flex;align-items:center;gap:12px;border-top:1px solid var(--line);padding:10px 2px}
+.led-anomaly-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.led-anomaly-main b{font-size:14.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.led-anomaly-main small{font-size:12px;color:var(--faint);font-variant-numeric:tabular-nums}
+.led-anomaly-reason{font-size:12.5px;color:#96600F;font-weight:650}
+.led-summary-total{margin:2px 0 4px;font-size:24px;font-weight:780;font-variant-numeric:tabular-nums}
+.led-summary-total small{font-size:12.5px;font-weight:500;color:var(--faint)}
+.led-summary-detail h3{margin:14px 0 4px;font-size:13px;color:var(--ink2)}
+.led-summary-line{display:flex;align-items:center;gap:12px;min-height:36px;border-top:1px solid var(--line);padding:4px 2px}
+.led-summary-line span{flex:1;min-width:0;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
+.led-summary-line span i{width:8px;height:8px;border-radius:50%;flex:none}
+.led-summary-line small{font-size:11.5px;color:var(--faint);font-weight:500}
+.led-summary-line b{font-size:13.5px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.led-empty-cats{display:block;width:100%;min-height:44px;margin-top:4px;padding:6px 8px;text-align:left;font-size:12.5px;font-weight:600;color:var(--faint)}
+.led-empty-cats:hover{color:var(--brand)}
+.led-cat-empty{cursor:default;opacity:.55}
+.led-alias-edit{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px}
+.led-alias-edit label{flex:1 1 220px;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted);min-width:0}
+.led-alias-edit input{flex:1;min-width:0;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:4px 12px;font:inherit;font-size:14px;color:var(--ink)}
+.led-alias-edit input:focus{border-color:var(--brand);outline:0}
+.led-export{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px}
+.led-export>span{font-size:12.5px;font-weight:700;color:var(--muted)}
+.led-export small{font-size:11.5px;color:var(--faint)}
+:root[data-dark="true"] .led-anomaly-reason{color:#F0C078}
+
+/* 独立页面的壳（动态版里这些由 Dash 主界面提供） */
+.page{max-width:1180px;margin:0 auto;padding:22px 20px 48px}
+@media(max-width:760px){.page{padding:14px 12px 40px}}
+.clean-note{max-width:1180px;margin:0 auto;padding:14px 20px 0;color:var(--muted);font-size:13px}
+.clean-note a{color:var(--focus)}
+
+</style>
+</head>
+<body>
+<p class="clean-note">Muse Dash 的记账板块，干净版独立页面：账目全部虚构、日期按今天往前推，改动只存在内存里，刷新回到初始示例。说明见 <a href="README.md">ledger/README.md</a>，服务端接口规格见 <a href="../docs/ACTIONS.md">docs/ACTIONS.md</a>。</p>
+<main class="page" id="app"></main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+
+/* 独立页面的壳：动态版里 esc / toast / 点击委托 / 明暗模式由 Dash
+   主界面（legacy.js）提供，这里补一份等价的最小实现。 */
+const esc = s => String(s==null?"":s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+(function theme(){
+  const mq = matchMedia("(prefers-color-scheme:dark)");
+  const apply = () => { document.documentElement.dataset.dark = String(mq.matches); };
+  mq.addEventListener("change", apply); apply();
+})();
+let toastTimer = null;
+function toast(msg){
+  const el = document.getElementById("toast");
+  el.innerHTML = '<span class="msg">' + esc(msg) + "</span>";
+  el.classList.add("show");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+}
+
+/* ============================================================
+* 示例数据层（干净版专用）
+*
+* 动态版里记账的钱全部在服务端算好（getLedger 等 actions，
+* 规格见../docs/ACTIONS.md），前端只格式化呈现。这个独立页面没有
+* 服务端，所以这里用一小段页面内代码顶替那几个 action：账目全部
+* 虚构（商家、金额、短信原文都是编的），日期按「今天」往前推，
+* 什么时候打开都像一本正在记的账。统计口径照动态版的规则简化
+* 实现（净额/毛额、双指标、退款配对、分类修正等），细节规则
+* （退款分档配对、订阅识别阈值、异常哨兵）以 docs 为准。
+* 改动只存在内存里，刷新页面就回到初始示例。
+* ============================================================ */
+function createSampleLedgerServer() {
+const PAYDAY = 15; // 每月发工资日（示例）
+const SALARY_APPROX_CENTS = 800000; // 示例工资约数 ¥8,000，不是任何人的真实工资
+const BIG_CENTS = 10000;
+
+const keyOf = (d) => d.toISOString().slice(0, 10);
+const addDays = (key, n) => {
+const d = new Date(key + "T00:00:00Z");
+d.setUTCDate(d.getUTCDate() + n);
+return keyOf(d);
+};
+const daysBetween = (a, b) =>
+Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 86400000);
+const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Shanghai"}).format(new Date());
+
+/* ---------- 虚构账目：固定种子，日期相对今天 ---------- */
+let seed = 20261216;
+const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648;};
+const pick = (arr) => arr[Math.floor(rand() * arr.length)];
+const between = (lo, hi) => lo + Math.floor(rand() * (hi - lo + 1));
+
+const SHOPS = [
+// [商家（虚构）, 显示名, 分类, 渠道, 金额区间（分）, 权重]
+["青禾餐饮管理有限公司", "青禾面馆", "food", "支付宝", [1400, 3800], 6],
+["小满咖啡（示例）有限公司", "小满咖啡", "food", "支付宝", [1500, 2900], 4],
+["城东生鲜超市有限公司", "城东生鲜超市", "food", "消费", [3200, 12800], 4],
+["云朵烘焙坊", "云朵烘焙坊", "food", "支付宝", [1200, 4600], 2],
+["示例电商平台有限公司", "示例电商", "shopping", "网银在线", [2900, 32900], 4],
+["示例城市公交集团", "城市公交", "transport", "消费", [200, 600], 5],
+["示例轨道交通运营公司", "地铁", "transport", "消费", [300, 800], 4],
+["晴天大药房连锁有限公司", "晴天药房", "medical", "消费", [1800, 8600], 1],
+["星空影院管理有限公司", "星空影院", "entertainment", "支付宝", [4500, 9800], 1],
+["示例书店有限公司", "示例书店", "study", "网银在线", [2400, 12600], 1],
+["示例便利店连锁有限公司", "示例便利店", "shopping", "消费", [600, 3400], 3],
+];
+const weighted = SHOPS.flatMap((s) => Array(s[5]).fill(s));
+
+let nextId = 1;
+const entries = []; // 扣款
+const refunds = []; // 退款（独立成表，和动态版一样）
+const smsOf = (date, time, merchant, cents, balance) =>
+"您尾号0000的账户于" + date.slice(5).replace("-", "月") + "日" + time +
+(merchant? "向" + merchant: "") + "支出人民币" + (cents / 100).toFixed(2) +
+"元，余额" + (balance / 100).toFixed(2) + "元。（虚构短信）";
+
+let balance = 1234567; // 示例余额，随账目滚动
+function addEntry(date, time, merchant, display, category, channel, cents) {
+balance -= cents;
+const entry = {
+id: nextId++, date, txnAt: date + "T" + time + ":00+08:00", amountCents: cents,
+merchant, defaultDisplay: display, category, categoryOrigin: "auto", autoCategory: category,
+balanceCents: balance, smsRaw: smsOf(date, time, merchant, cents, balance),
+source: "sms_auto", channel,
+};
+entries.push(entry);
+return entry;
+}
+
+const START = addDays(today, -82);
+for (let date = START; date <= today; date = addDays(date, 1)) {
+const day = Number(date.slice(8));
+if (day === PAYDAY) balance += SALARY_APPROX_CENTS; // 工资入账不入账本，只影响示例余额
+if (day === 1) addEntry(date, "09:12", "示例电力公司", "示例电力公司", "utilities", "网银在线", between(6800, 14200));
+if (day === 3) addEntry(date, "08:40", "示例自来水公司", "示例自来水公司", "utilities", "网银在线", between(2100, 3900));
+if (day === 20) addEntry(date, "10:05", "房东（示例）", "房东（示例）", "transfer", "网银在线", 180000);
+if (day === 8) addEntry(date, "03:17", "示例云盘科技有限公司", "示例云盘会员", "entertainment", "网银在线", 2500);
+const n = between(0, 3);
+for (let i = 0; i < n; i++) {
+const time = String(between(7, 22)).padStart(2, "0") + ":" + String(between(0, 59)).padStart(2, "0");
+if (rand() < 0.14) {
+// 短信没有商家名：一律未知，不猜用途
+addEntry(date, time, null, null, "unknown", pick(["支付宝", "消费", "网银在线"]), between(500, 16800));
+} else {
+const [merchant, display, category, channel, [lo, hi]] = pick(weighted);
+addEntry(date, time, merchant, display, category, channel, between(lo, hi));
+}
+}
+}
+// 一笔近几天的大额未知，给「待核对 / 待整理」留个演示对象
+const bigUnknown = addEntry(addDays(today, -2), "21:43", null, null, "unknown", "网银在线", 48600);
+// 一串固定小额未知（工作日早上），演示认领提示
+const hintTargets = [];
+for (const back of [9, 8, 7, 6, 3, 2]) {
+hintTargets.push(addEntry(addDays(today, -back), "07:52", null, null, "unknown", "消费", 400));
+}
+
+/* 退款三例：已自动配对 / 待确认（多候选）/ 待核对（无候选） */
+const refundable = entries.filter((e) => e.category === "shopping" && e.date >= addDays(today, -20) && e.amountCents > 5000);
+const matchedTarget = refundable[0] || entries[entries.length - 5];
+refunds.push({
+id: 1, date: addDays(matchedTarget.date, 3), txnAt: addDays(matchedTarget.date, 3) + "T14:20:00+08:00",
+amountCents: matchedTarget.amountCents, merchant: matchedTarget.merchant,
+displayMerchant: matchedTarget.defaultDisplay, channel: matchedTarget.channel,
+smsRaw: "您尾号0000的账户收到退款人民币" + (matchedTarget.amountCents / 100).toFixed(2) + "元。（虚构短信）",
+matchStatus: "matched", matchOrigin: "auto", matchNote: "金额与商家都对得上",
+matchedEntryId: matchedTarget.id, matchedCents: matchedTarget.amountCents,
+});
+const ambCandidates = refundable.slice(1, 3);
+refunds.push({
+id: 2, date: addDays(today, -1), txnAt: addDays(today, -1) + "T16:08:00+08:00",
+amountCents: 9900, merchant: null, displayMerchant: null, channel: "支付宝",
+smsRaw: "您尾号0000的账户收到退款人民币99.00元。（虚构短信）",
+matchStatus: "ambiguous", matchOrigin: "auto", matchNote: null,
+matchedEntryId: null, matchedCents: null,
+candidateIds: ambCandidates.map((e) => e.id),
+});
+refunds.push({
+id: 3, date: addDays(today, -4), txnAt: addDays(today, -4) + "T11:31:00+08:00",
+amountCents: 3650, merchant: null, displayMerchant: null, channel: "网银在线",
+smsRaw: "您尾号0000的账户收到退款人民币36.50元。（虚构短信）",
+matchStatus: "unmatched", matchOrigin: "auto", matchNote: null,
+matchedEntryId: null, matchedCents: null, candidateIds: [],
+});
+
+/* 用户亲手定的东西（动态版各有一张表，永不被自动汇总覆盖） */
+const aliases = new Map(); // 商家原名 -> 显示名
+const hiddenSubs = new Set(); // 点过「不是订阅」的显示名
+const dismissedHints = new Set(); // 点过「别再提示」的规律签名
+const ackedAnomalies = new Set(); // 点过「没问题」的扣款 id
+
+const displayOf = (e) => (e.merchant && aliases.get(e.merchant)) || e.defaultDisplay || null;
+const matchedRefundsOf = (id) => refunds.filter((r) => r.matchStatus === "matched" && r.matchedEntryId === id);
+const refundedCentsOf = (e) => matchedRefundsOf(e.id).reduce((s, r) => s + (r.matchedCents || 0), 0);
+const present = (e, hint) => ({
+id: e.id, txnAt: e.txnAt, date: e.date, amountCents: e.amountCents,
+merchant: e.merchant, displayMerchant: displayOf(e), category: e.category,
+categoryOrigin: e.categoryOrigin, autoCategory: e.autoCategory,
+balanceCents: e.balanceCents, smsRaw: e.smsRaw, source: e.source, channel: e.channel,
+refundedCents: refundedCentsOf(e), netCents: e.amountCents - refundedCentsOf(e),
+refunds: matchedRefundsOf(e.id).map((r) => ({
+id: r.id, txnAt: r.txnAt, date: r.date, amountCents: r.amountCents,
+deductedCents: r.matchedCents || 0, matchOrigin: r.matchOrigin, matchNote: r.matchNote,
+})),
+hint: hint || null,
+});
+
+const cycleStartOf = (key) => {
+const [y, m, d] = key.split("-").map(Number);
+const start = d >= PAYDAY? new Date(Date.UTC(y, m - 1, PAYDAY)): new Date(Date.UTC(y, m - 2, PAYDAY));
+return keyOf(start);
+};
+const nextPayday = (cycleStart) => {
+const [y, m] = cycleStart.split("-").map(Number);
+return keyOf(new Date(Date.UTC(y, m, PAYDAY)));
+};
+
+function getLedger(args) {
+const basis = args.basis === "gross"? "gross": "net";
+const net = basis === "net";
+const eff = (e) => (net? e.amountCents - refundedCentsOf(e): e.amountCents);
+const inRange = (list, from, to) => list.filter((e) => e.date >= from && e.date <= to);
+const ambiguous = refunds.filter((r) => r.matchStatus === "ambiguous");
+const unmatched = refunds.filter((r) => r.matchStatus === "unmatched");
+
+const currentMonth = today.slice(0, 7);
+const monthStart = currentMonth + "-01";
+const cycleStart = cycleStartOf(today);
+const cycleEnd = addDays(nextPayday(cycleStart), -1);
+
+// 净额口径：已配对退款按原扣款日期抵扣；待确认的钱计入总额、分类先挂账；
+// 无候选的不抵扣。毛额口径回到扣款原额。
+function metric(from, to) {
+const rows = inRange(entries, from, to);
+const pending = net? inRange(ambiguous, from, to): [];
+const pendingCents = pending.reduce((s, r) => s + r.amountCents, 0);
+const matchedCents = net? rows.reduce((s, e) => s + refundedCentsOf(e), 0): 0;
+const total = rows.reduce((s, e) => s + eff(e), 0) - pendingCents;
+const elapsedDays = Math.max(1, daysBetween(from, to < today? to: today) + 1);
+return {
+totalCents: total, count: rows.length,
+dailyAvgCents: Math.round(total / elapsedDays), elapsedDays,
+refundDeductedCents: matchedCents + pendingCents,
+refundDeductedCount: rows.filter((e) => net && refundedCentsOf(e) > 0).length + pending.length,
+pending: { totalCents: pendingCents, count: pending.length},
+};
+}
+function categoryRows(from, to) {
+const rows = inRange(entries, from, to);
+const byCat = new Map();
+for (const e of rows) {
+const row = byCat.get(e.category) || { category: e.category, totalCents: 0, count: 0};
+row.totalCents += eff(e); row.count += 1;
+byCat.set(e.category, row);
+}
+const sum = [...byCat.values()].reduce((s, r) => s + r.totalCents, 0) || 1;
+return [...byCat.values()]
+.map((r) => ({...r, share: r.totalCents / sum}))
+.sort((a, b) => b.totalCents - a.totalCents);
+}
+
+const monthMetric = metric(monthStart, today);
+const cycleMetric = metric(cycleStart, today);
+const prevCycleStart = cycleStartOf(addDays(cycleStart, -1));
+const prevCycleEnd = addDays(cycleStart, -1);
+const prevCycle = metric(prevCycleStart, prevCycleEnd);
+const prevSameSpan = metric(prevCycleStart, addDays(prevCycleStart, cycleMetric.elapsedDays - 1));
+
+const trend = [];
+for (let i = 29; i >= 0; i--) {
+const date = addDays(today, -i);
+const rows = entries.filter((e) => e.date === date);
+trend.push({ date, totalCents: rows.reduce((s, e) => s + eff(e), 0), count: rows.length});
+}
+const lastMonthStart = keyOf(new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 2, 1)));
+const lastMonthSame = metric(lastMonthStart, addDays(lastMonthStart, monthMetric.elapsedDays - 1));
+
+const unknown = entries.filter((e) => e.category === "unknown").sort((a, b) => b.amountCents - a.amountCents);
+const hintKey = "sample-morning-400";
+const hintFor = (e) =>
+hintTargets.some((t) => t.id === e.id) && e.category === "unknown" &&!dismissedHints.has(hintKey)
+? { key: hintKey, text: "推测：工作日早上固定 ¥4.00，像通勤扣款（示例提示）", suggestedCategory: "transport"}
+: null;
+
+const merchantTotals = new Map();
+for (const e of entries) {
+const name = displayOf(e);
+if (!name) continue;
+const row = merchantTotals.get(name) || { name, totalCents: 0, count: 0};
+row.totalCents += eff(e); row.count += 1;
+merchantTotals.set(name, row);
+}
+const merchantTop = [...merchantTotals.values()].sort((a, b) => b.totalCents - a.totalCents).slice(0, 5);
+const merchantMax = merchantTop[0]? merchantTop[0].totalCents: 1;
+
+// 疑似周期扣款（简化版）：同商家 ≥3 笔、金额相同、间隔 25–35 天
+const subscriptions = [];
+for (const name of merchantTotals.keys()) {
+if (hiddenSubs.has(name)) continue;
+const rows = entries.filter((e) => displayOf(e) === name).sort((a, b) => a.date.localeCompare(b.date));
+if (rows.length < 3 || new Set(rows.map((e) => e.amountCents)).size!== 1) continue;
+const gaps = rows.slice(1).map((e, i) => daysBetween(rows[i].date, e.date));
+if (gaps.every((g) => g >= 25 && g <= 35)) {
+subscriptions.push({
+name, count: rows.length, everyDays: Math.round(gaps.reduce((a, b) => a + b, 0) / gaps.length),
+amountCents: rows[0].amountCents, lastDate: rows[rows.length - 1].date,
+});
+}
+}
+
+/* 明细：默认当月；带搜索/金额档时跨月查全部，筛选只作用于明细 */
+const searchActive = Boolean(args.q || args.minCents!= null || args.maxCents!= null);
+const detailMonth = args.month || currentMonth;
+let detail = searchActive? entries.slice(): entries.filter((e) => e.date.slice(0, 7) === detailMonth);
+if (args.category) detail = detail.filter((e) => e.category === args.category);
+if (args.q) {
+const q = args.q.toLowerCase();
+detail = detail.filter((e) =>
+[e.merchant, displayOf(e), e.channel].some((v) => v && v.toLowerCase().includes(q)));
+}
+if (args.minCents!= null) detail = detail.filter((e) => e.amountCents >= args.minCents);
+if (args.maxCents!= null) detail = detail.filter((e) => e.amountCents <= args.maxCents);
+detail.sort((a, b) => b.txnAt.localeCompare(a.txnAt) || b.id - a.id);
+const daySubtotals = [...detail.reduce((map, e) => {
+const row = map.get(e.date) || { date: e.date, totalCents: 0, count: 0};
+row.totalCents += eff(e); row.count += 1;
+return map.set(e.date, row);
+}, new Map()).values()];
+const page = detail.slice(args.offset || 0, (args.offset || 0) + (args.limit || 100));
+
+const pendingRefund = (r) => ({
+id: r.id, txnAt: r.txnAt, date: r.date, amountCents: r.amountCents,
+merchant: r.merchant, displayMerchant: r.displayMerchant, channel: r.channel,
+matchStatus: r.matchStatus, smsRaw: r.smsRaw,
+candidates: (r.candidateIds || []).map((id) => entries.find((e) => e.id === id)).filter(Boolean)
+.map((e) => ({
+id: e.id, txnAt: e.txnAt, date: e.date, amountCents: e.amountCents,
+merchant: e.merchant, displayMerchant: displayOf(e), category: e.category, channel: e.channel,
+})),
+});
+
+const cycleDays = daysBetween(cycleStart, cycleEnd) + 1;
+const remainingDays = Math.max(0, daysBetween(today, nextPayday(cycleStart)));
+const remainingCents = SALARY_APPROX_CENTS - cycleMetric.totalCents;
+const summaryRows = inRange(entries, prevCycleStart, prevCycleEnd);
+
+return {
+ok: true, generatedAt: new Date().toISOString(), today, currentMonth, basis,
+scopeNote: "示例数据 · 虚构账目", hasData: entries.length > 0, dataStartDate: START,
+monthMetric: {...monthMetric, label: currentMonth, startDate: monthStart},
+cycleMetric: {...cycleMetric, startDate: cycleStart, endDate: cycleEnd, cycleDays},
+categorySummary: { month: categoryRows(monthStart, today), cycle: categoryRows(cycleStart, today)},
+categoryPendingRefunds: { month: monthMetric.pending, cycle: cycleMetric.pending},
+dailyTrend: trend,
+trendDailyAvgCents: Math.round(trend.reduce((s, d) => s + d.totalCents, 0) / trend.length),
+monthCompare: { diffCents: monthMetric.totalCents - lastMonthSame.totalCents, previousTotalCents: lastMonthSame.totalCents},
+monthCompareNullReason: null,
+cycleProgress: {
+salaryApproxCents: SALARY_APPROX_CENTS,
+timeShare: cycleMetric.elapsedDays / cycleDays,
+spentShare: cycleMetric.totalCents / SALARY_APPROX_CENTS,
+},
+cycleCompare: {
+previousTotalCents: prevSameSpan.totalCents, previousCount: prevSameSpan.count,
+diffCents: cycleMetric.totalCents - prevSameSpan.totalCents,
+diffShare: prevSameSpan.totalCents? (cycleMetric.totalCents - prevSameSpan.totalCents) / prevSameSpan.totalCents: null,
+},
+cycleForecast: {
+remainingDays, remainingApproxCents: remainingCents,
+dailyApproxCents: remainingCents > 0 && remainingDays > 0? Math.round(remainingCents / remainingDays): null,
+},
+cycleSummary: START <= prevCycleStart? {
+startDate: prevCycleStart, endDate: prevCycleEnd,
+totalCents: prevCycle.totalCents, count: prevCycle.count, previousTotalCents: null,
+categories: categoryRows(prevCycleStart, prevCycleEnd),
+unknownCount: summaryRows.filter((e) => e.category === "unknown").length,
+unknownCents: summaryRows.filter((e) => e.category === "unknown").reduce((s, e) => s + eff(e), 0),
+refundDeductedCents: prevCycle.refundDeductedCents, refundDeductedCount: prevCycle.refundDeductedCount,
+topEntries: summaryRows.slice().sort((a, b) => eff(b) - eff(a)).slice(0, 5).map((e) => present(e)),
+merchantTop: [...summaryRows.reduce((map, e) => {
+const name = displayOf(e);
+if (!name) return map;
+const row = map.get(name) || { name, totalCents: 0, count: 0};
+row.totalCents += eff(e); row.count += 1;
+return map.set(name, row);
+}, new Map()).values()].sort((a, b) => b.totalCents - a.totalCents).slice(0, 5),
+}: null,
+anomalies: ackedAnomalies.has(bigUnknown.id) || bigUnknown.category!== "unknown"? []: [{
+entryId: bigUnknown.id, txnAt: bigUnknown.txnAt, date: bigUnknown.date,
+merchant: null, displayMerchant: null, category: bigUnknown.category,
+channel: bigUnknown.channel, amountCents: bigUnknown.amountCents,
+reasons: ["无商家名的大额扣款（示例哨兵）"],
+}],
+unknownSummary: {
+count: unknown.length, totalCents: unknown.reduce((s, e) => s + eff(e), 0),
+bigCount: unknown.filter((e) => eff(e) >= BIG_CENTS).length,
+bigTotalCents: unknown.filter((e) => eff(e) >= BIG_CENTS).reduce((s, e) => s + eff(e), 0),
+},
+unknownEntries: unknown.map((e) => present(e, hintFor(e))),
+monthTopEntries: inRange(entries, monthStart, today).sort((a, b) => eff(b) - eff(a)).slice(0, 5).map((e) => present(e)),
+merchantTop: merchantTop.map((m) => ({...m, barShare: m.totalCents / merchantMax})),
+pendingRefunds: [...ambiguous,...unmatched].map(pendingRefund),
+refundSummary: {
+ambiguousCents: ambiguous.reduce((s, r) => s + r.amountCents, 0), ambiguousCount: ambiguous.length,
+unmatchedCents: unmatched.reduce((s, r) => s + r.amountCents, 0), unmatchedCount: unmatched.length,
+},
+subscriptions,
+detailMonth, searchActive,
+detailTotalCents: detail.reduce((s, e) => s + eff(e), 0),
+entries: page.map((e) => present(e)),
+daySubtotals, entriesTotal: detail.length,
+sync: {
+lastSyncedAt: addDays(today, -1) + "T22:00:00+08:00",
+lastAttemptAt: addDays(today, -1) + "T22:00:00+08:00",
+lastRunNewCount: 3, lastRunStatus: "ok", lastRunNote: null, consecutiveFailures: 0,
+},
+};
+}
+
+return {
+fetchLedger: async (args) => getLedger(args || {}),
+async updateEntryCategory({ id, category, applyToMerchant, revertToAuto}) {
+const entry = entries.find((e) => e.id === id);
+if (!entry) throw new Error("这笔账不存在");
+if (revertToAuto) {
+entry.category = entry.autoCategory; entry.categoryOrigin = "auto";
+return { entry: present(entry), ruleApplied: false, syncedCount: 0};
+}
+entry.category = category; entry.categoryOrigin = "manual";
+let syncedCount = 0;
+if (applyToMerchant && entry.merchant) {
+for (const e of entries) {
+if (e.merchant === entry.merchant && e.id!== entry.id && e.categoryOrigin!== "manual") {
+e.category = category; e.categoryOrigin = "rule"; syncedCount += 1;
+}
+}
+}
+return { entry: present(entry), ruleApplied: Boolean(applyToMerchant && entry.merchant), syncedCount};
+},
+async linkRefund({ refundId, entryId, unlink, ignore}) {
+const refund = refunds.find((r) => r.id === refundId);
+if (!refund) throw new Error("这笔退款不存在");
+refund.matchOrigin = "manual";
+if (ignore) { refund.matchStatus = "ignored"; refund.matchedEntryId = null; refund.matchedCents = null;}
+else if (unlink) { refund.matchStatus = "unmatched"; refund.matchedEntryId = null; refund.matchedCents = null; refund.candidateIds = [];}
+else {
+const entry = entries.find((e) => e.id === entryId);
+if (!entry) throw new Error("这笔扣款不存在");
+refund.matchStatus = "matched"; refund.matchedEntryId = entry.id;
+refund.matchedCents = Math.min(refund.amountCents, entry.amountCents - refundedCentsOf(entry));
+}
+return { ok: true, matchStatus: refund.matchStatus, matchedEntryId: refund.matchedEntryId, deductedCents: refund.matchedCents || 0};
+},
+async hideSubscription({ name}) { hiddenSubs.add(name); return { ok: true};},
+async setMerchantAlias({ merchant, displayName, clear}) {
+if (clear) aliases.delete(merchant); else aliases.set(merchant, displayName);
+return { ok: true, displayName: clear? null: displayName};
+},
+async dismissLedgerHint({ key}) { dismissedHints.add(key); return { ok: true};},
+async ackLedgerAnomaly({ entryId}) { ackedAnomalies.add(entryId); return { ok: true};},
+async exportLedgerCsv({ scope, month}) {
+const rows = (scope === "all"? entries: entries.filter((e) => e.date.slice(0, 7) === (month || today.slice(0, 7))))
+.slice().sort((a, b) => a.txnAt.localeCompare(b.txnAt));
+const cell = (v) => '"' + String(v == null? "": v).replace(/"/g, '""') + '"';
+const lines = [["时间", "商家原名", "显示名", "分类", "渠道", "金额(元)", "已退(元)", "净额(元)", "来源", "类型"].map(cell).join(",")];
+for (const e of rows) {
+lines.push([e.txnAt, e.merchant || "", displayOf(e) || "", e.category, e.channel || "",
+(e.amountCents / 100).toFixed(2), (refundedCentsOf(e) / 100).toFixed(2),
+((e.amountCents - refundedCentsOf(e)) / 100).toFixed(2), e.source, "扣款"].map(cell).join(","));
+}
+for (const r of refunds) {
+if (scope!== "all" && r.date.slice(0, 7)!== (month || today.slice(0, 7))) continue;
+lines.push([r.txnAt, r.merchant || "", r.displayMerchant || "", "", r.channel || "",
+(r.amountCents / 100).toFixed(2), "", "", "sms_auto", "退款"].map(cell).join(","));
+}
+return {
+filename: "ledger-sample-" + (scope === "all"? "all": month || today.slice(0, 7)) + ".csv",
+csv: "\ufeff" + lines.join("\r\n"), rowCount: lines.length - 1,
+};
+},
+};
+}
+
+/*
+ * 记账板块：银行短信扣款（干净版：示例银行卡、虚构账目，见页面内的示例数据层）。钱全在服务端 getLedger 算好（整数分），
+ * 这里只格式化呈现——不求和、不算占比、不本地分类、不改写短信原文。
+ * 双指标：本月 / 每月15号发工资周期；无商家名如实标「未知」，灰色斜纹沉底。
+ * 分类可手动修正：点明细行分类标签开选择器，点选即乐观保存（失败完整回滚），
+ * 有商家名可勾规则记忆，手动改过的带标记且可恢复自动；只改分类，不动账目本身。
+ * 任务 #7 打磨：未知大额优先认领、工资周期双轨进度与上周期同期对比、大额标记
+ * 与本月最大五笔、商家 Top5（显示名合并同品牌）。
+ * 任务 #9 第二轮：退款抵扣净额（默认净额可切毛额，待确认配对用户点选、无候选
+ * 待核对明示不抵扣）、渠道标签、跨月搜索与金额筛选、疑似周期扣款、保留项修复。
+ * 第三轮 #10–#16：未知认领提示（只提示、点确认才落类）、周期前瞻、商家别名
+ * （展开原文里改显示名）、上周期小结、异常哨兵、导出 CSV、空分类折叠。
+ */
+const CATEGORIES = {
+  food: ["餐饮", "#C96F2E"],
+  transport: ["交通", "#356AC3"],
+  shopping: ["购物", "#B87316"],
+  utilities: ["生活缴费", "#4E7FA6"],
+  medical: ["医疗健康", "#B5524A"],
+  entertainment: ["娱乐", "#8061B3"],
+  study: ["学习考试", "#28805C"],
+  transfer: ["转账汇款", "#7A6A53"],
+  other: ["其他", "#9A938A"],
+  unknown: ["未知", "#C4C0B8"],
+};
+const WEEK = ["日", "一", "二", "三", "四", "五", "六"];
+const money = (cents) =>
+  "¥" + (Math.abs(cents) / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const moneyRound = (cents) => "¥" + Math.round(Math.abs(cents) / 100).toLocaleString("zh-CN");
+const mdLabel = (key) => Number(key.slice(5, 7)) + "月" + Number(key.slice(8)) + "日";
+const weekday = (key) => "周" + WEEK[new Date(key + "T00:00:00Z").getUTCDay()];
+const shanghaiTime = (iso) =>
+  new Intl.DateTimeFormat("zh-CN", { timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
+const shanghaiStamp = (iso) => {
+  const parts = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+  }).format(new Date(iso));
+  return mdLabel(parts.slice(0, 10)) + " " + parts.slice(11, 16);
+};
+const shareLabel = (share) => (share > 0 && share < 0.01 ? "<1%" : Math.round(share * 100) + "%");
+const pct1 = (share) => (share * 100).toFixed(1).replace(/\.0$/, "") + "%";
+const BIG_CENTS = 10000; // 大额线 ¥100，与服务端一致
+// 显示名（公司全称→认得出的店名、同品牌合并等）由服务端给，原始商家名只在展开原文与规则里用。
+const entryName = (entry) => entry.displayMerchant || entry.merchant || "未知商家";
+const shiftMonthKey = (month, delta) => {
+  const [y, m] = month.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1 + delta, 1)).toISOString().slice(0, 7);
+};
+
+function createLedger({ esc, fetchLedger, updateCategory, linkRefund, hideSubscription, setAlias, dismissHint, ackAnomaly, exportCsv, toast, rerender }) {
+  let data = null;
+  let loading = false;
+  let failed = false;
+  let scope = "cycle"; // 分类统计口径，默认工资周期
+  let filter = null;
+  let monthCursor = null; // null = 当月
+  let expandedId = null;
+  let trendDate = null;
+  let pickerId = null; // 正在改分类的账目 id
+  let pickerRule = false; // 「以后这家都归此类」勾选，默认不勾
+  let pickerAnchor = null; // 桌面浮层锚定标签的位置（手机底部抽屉不用）
+  const pending = new Set(); // 请求未返回的行，标签暂禁用防竞态
+  let refreshQueued = false;
+  let unknownExpanded = false; // 待整理未知默认只亮大额，展开才看小额
+  let summaryExpanded = false; // 上周期小结明细
+  let emptyCatsExpanded = false; // 空分类默认折叠一行
+  let aliasEditingId = null; // 正在改显示名的账目 id
+  // 净额/毛额偏好本地记住，默认净额（退回来的不算花掉）。
+  let basis = "net";
+  try { if (localStorage.getItem("dash-ledger-basis") === "gross") basis = "gross"; } catch { /* 本机存储不可用就只记这次 */ }
+  let query = "";
+  let amountBand = null; // lt50 / 50to200 / gt200 / big，金额档按扣款原额
+  let searchWantsFocus = false;
+  const BANDS = {
+    lt50: ["<¥50", { maxCents: 4999 }],
+    "50to200": ["¥50–200", { minCents: 5000, maxCents: 20000 }],
+    gt200: [">¥200", { minCents: 20001 }],
+    big: ["≥¥100 大额", { minCents: BIG_CENTS }],
+  };
+  const effectiveCents = (entry) => (data && data.basis === "gross" ? entry.amountCents : entry.netCents);
+
+  // 搜索框在整页重绘里，输入走委托监听 + 防抖；中文输入法组字中不触发，
+  // 重绘后把焦点和光标还回去，不打断打字。
+  let searchTimer = null;
+  let composing = false;
+  document.addEventListener("compositionstart", (e) => { if (e.target.id === "ledgerSearch") composing = true; });
+  document.addEventListener("compositionend", (e) => {
+    if (e.target.id !== "ledgerSearch") return;
+    composing = false;
+    queueSearch(e.target.value);
+  });
+  document.addEventListener("input", (e) => {
+    if (e.target.id === "ledgerSearch" && !composing) queueSearch(e.target.value);
+  });
+  function queueSearch(value) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      if (value.trim() === query) return;
+      query = value.trim();
+      searchWantsFocus = true;
+      expandedId = null;
+      load();
+    }, 350);
+  }
+
+  function closePicker() {
+    pickerId = null;
+    pickerRule = false;
+    pickerAnchor = null;
+  }
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && pickerId != null) { closePicker(); rerender(); }
+  });
+
+  // 乐观更新：标签/列表立刻变，后台调 action；成功静默刷新统计（保持口径/过滤/
+  // 翻月/滚动），失败把行与列表位置完整回滚，不假装成功、不自动重发。
+  // 同一笔账可能同时出现在明细、未知待整理、本月最大五笔里（各自一份副本）。
+  const entryLists = () => [data.entries, data.unknownEntries || [], data.monthTopEntries || []];
+  function findEntry(id) {
+    for (const list of entryLists()) {
+      const found = list.find((e) => e.id === id);
+      if (found) return found;
+    }
+    return null;
+  }
+
+  async function submitCategory(entry, nextCategory, nextOrigin, args, messages) {
+    const before = JSON.parse(JSON.stringify({
+      entries: data.entries, unknownEntries: data.unknownEntries,
+      monthTopEntries: data.monthTopEntries, entriesTotal: data.entriesTotal,
+      daySubtotals: data.daySubtotals, unknownSummary: data.unknownSummary,
+    }));
+    const removed = Boolean(filter && nextCategory !== filter &&
+      data.entries.some((e) => e.id === entry.id));
+    for (const list of entryLists()) {
+      for (const copy of list) {
+        if (copy.id === entry.id) { copy.category = nextCategory; copy.categoryOrigin = nextOrigin; }
+      }
+    }
+    if (nextCategory === "unknown") {
+      if (!data.unknownEntries.some((e) => e.id === entry.id)) {
+        data.unknownEntries.push({ ...entry });
+        data.unknownEntries.sort((a, b) => b.amountCents - a.amountCents);
+      }
+    } else {
+      data.unknownEntries = data.unknownEntries.filter((e) => e.id !== entry.id);
+    }
+    if (removed) {
+      data.entries = data.entries.filter((e) => e.id !== entry.id);
+      data.entriesTotal -= 1;
+      const sub = data.daySubtotals.find((d) => d.date === entry.date);
+      if (sub) { sub.count -= 1; sub.totalCents -= effectiveCents(entry); }
+    }
+    pending.add(entry.id);
+    closePicker();
+    rerender();
+    toast(messages.optimistic(removed));
+    try {
+      const result = await updateCategory(args);
+      pending.delete(entry.id);
+      const done = messages.done && messages.done(result);
+      if (done) toast(done);
+      // 还有行在途就等最后一笔一起刷新，免得刷新把乐观状态冲掉闪烁。
+      if (pending.size) refreshQueued = true;
+      else { refreshQueued = false; load(); }
+    } catch {
+      pending.delete(entry.id);
+      Object.assign(data, before);
+      rerender();
+      toast("没改成，再试一次");
+      if (refreshQueued && !pending.size) { refreshQueued = false; load(); }
+    }
+  }
+  async function load(scrollTo) {
+    loading = true;
+    failed = false;
+    closePicker();
+    try {
+      data = await fetchLedger({
+        ...(monthCursor ? { month: monthCursor } : {}),
+        ...(filter ? { category: filter } : {}),
+        basis,
+        ...(query ? { q: query } : {}),
+        ...(amountBand ? BANDS[amountBand][1] : {}),
+        limit: 500,
+        offset: 0,
+      });
+    } catch {
+      failed = true;
+    }
+    loading = false;
+    rerender();
+    if (searchWantsFocus) {
+      searchWantsFocus = false;
+      const box = document.getElementById("ledgerSearch");
+      if (box) { box.focus({ preventScroll: true }); box.setSelectionRange(box.value.length, box.value.length); }
+    }
+    if (scrollTo) document.querySelector(scrollTo)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  }
+
+  function syncLine() {
+    const s = data.sync;
+    if (s.lastRunStatus === "never") return '<p class="led-sync">尚未汇总，今晚 22:00 首次汇总</p>';
+    if (s.lastRunStatus === "failed") {
+      const until = s.lastSyncedAt ? "数据截至 " + shanghaiStamp(s.lastSyncedAt) : "还没有成功汇总过，今晚 22:00 自动重试";
+      return '<p class="led-sync led-sync-failed">上次汇总没成功' +
+        (s.lastRunNote ? "（" + esc(s.lastRunNote) + "）" : "") + " · " + until + "</p>";
+    }
+    return '<p class="led-sync">上次汇总 ' + shanghaiStamp(s.lastSyncedAt) +
+      (s.lastRunNewCount != null ? " · 新增 " + s.lastRunNewCount + " 笔" : "") + "</p>";
+  }
+
+  function metricCard(key, title, sub, metric, extra) {
+    const aux = metric.count
+      ? metric.count + " 笔 · 日均 " + moneyRound(metric.dailyAvgCents) + (extra || "")
+      : "暂无扣款记录";
+    return '<button type="button" class="paper led-metric led-metric-' + key + (scope === key ? " active" : "") +
+      '" data-act="led-scope" data-key="' + key + '" aria-pressed="' + (scope === key) +
+      '" aria-label="' + title + " " + money(metric.totalCents) + "，点按把分类统计切到这个口径" + '">' +
+      '<span class="led-metric-title">' + (key === "cycle" ? '<i class="led-dot-main"></i>' : "") + title + "</span>" +
+      '<span class="led-metric-sub">' + sub + "</span>" +
+      '<span class="led-metric-amount">' + money(metric.totalCents) + "</span>" +
+      '<span class="led-metric-aux">' + aux + "</span>" +
+      (metric.refundDeductedCents
+        ? '<span class="led-metric-refund">已抵扣退款 ' + money(metric.refundDeductedCents) +
+          " · " + metric.refundDeductedCount + " 笔</span>" : "") +
+      '<span class="led-metric-scope">' + esc(data.scopeNote) + "</span></button>";
+  }
+
+  function metricsHtml() {
+    const m = data.monthMetric;
+    const c = data.cycleMetric;
+    return '<div class="led-metrics">' +
+      metricCard("month", "本月花了多少", mdLabel(m.startDate) + " – 今天", m) +
+      metricCard("cycle", "发工资后花了多少",
+        mdLabel(c.startDate) + " – 今天 · 周期第 " + c.elapsedDays + " 天 / 共 " + c.cycleDays + " 天", c) +
+      "</div>" +
+      (data.basis === "net" && data.refundSummary.unmatchedCents
+        ? '<p class="led-refund-note">另有 ' + money(data.refundSummary.unmatchedCents) +
+          " 退款待核对，未抵扣——在下面「退款待办」里认一下</p>" : "");
+  }
+
+  function categoriesHtml() {
+    const rows = data.categorySummary[scope].slice();
+    // 未知永远沉底，不参与金额降序。
+    rows.sort((a, b) => (a.category === "unknown") - (b.category === "unknown"));
+    const metric = scope === "month" ? data.monthMetric : data.cycleMetric;
+    const head = '<div class="led-card-head"><h2>分类统计</h2>' +
+      (filter ? '<button type="button" class="led-clear" data-act="led-clear">清除过滤</button>' : "") +
+      '<div class="led-switch" role="group" aria-label="分类统计口径">' +
+      [["cycle", "工资周期"], ["month", "本月"]].map(([k, label]) =>
+        '<button type="button" class="' + (scope === k ? "active" : "") + '" data-act="led-scope" data-key="' + k +
+        '" aria-pressed="' + (scope === k) + '">' + label + "</button>").join("") +
+      "</div></div>";
+    if (!rows.length && !data.categoryPendingRefunds[scope].totalCents) return '<section class="paper led-card">' + head + '<p class="led-none">这个口径下暂无支出</p></section>';
+    const bars = rows.map((row) => {
+      const [label, color] = CATEGORIES[row.category] || [row.category, "#9A938A"];
+      const unknown = row.category === "unknown";
+      return '<button type="button" class="led-cat' + (filter === row.category ? " selected" : "") +
+        (filter && filter !== row.category ? " dimmed" : "") + '" data-act="led-cat" data-key="' + row.category +
+        '" aria-pressed="' + (filter === row.category) + '" aria-label="' + label + " " + money(row.totalCents) +
+        "，" + row.count + ' 笔，点按只看这类明细">' +
+        '<span class="led-cat-name"><i style="background:' + color + '"></i>' + label +
+        (unknown ? '<small>' + row.count + " 笔无商家名</small>" : "<small>" + row.count + " 笔</small>") + "</span>" +
+        '<span class="led-bar"><i class="' + (unknown ? "led-bar-unknown" : "") + '" style="width:' +
+        Math.max(1.5, row.share * 100) + "%" + (unknown ? "" : ";background:" + color) + '"></i></span>' +
+        '<span class="led-cat-amount">' + money(row.totalCents) + " · " + shareLabel(row.share) + "</span></button>";
+    }).join("");
+    const pending = data.categoryPendingRefunds[scope];
+    const pendingRow = pending.totalCents
+      ? '<div class="led-cat led-cat-pending"><span class="led-cat-name"><i style="background:#B87316"></i>退款待确认' +
+        "<small>" + pending.count + ' 笔，等你点选配对</small></span><span class="led-bar"></span>' +
+        '<span class="led-cat-amount">−' + money(pending.totalCents) + "</span></div>"
+      : "";
+    const emptyCats = Object.keys(CATEGORIES).filter((key) => !rows.some((r) => r.category === key));
+    const emptyHtml = emptyCats.length
+      ? '<button type="button" class="led-empty-cats" data-act="led-empty-cats" aria-expanded="' +
+        emptyCatsExpanded + '">' +
+        (emptyCatsExpanded ? "收起没花钱的分类"
+          : "另有 " + emptyCats.length + " 个分类这个口径下没花钱（" +
+            emptyCats.map((key) => CATEGORIES[key][0]).join("、") + "）") + "</button>" +
+        (emptyCatsExpanded ? emptyCats.map((key) =>
+          '<div class="led-cat led-cat-empty"><span class="led-cat-name"><i style="background:' +
+          CATEGORIES[key][1] + '"></i>' + CATEGORIES[key][0] + "<small>0 笔</small></span>" +
+          '<span class="led-bar"></span><span class="led-cat-amount">¥0.00</span></div>').join("") : "")
+      : "";
+    return '<section class="paper led-card">' + head + bars + pendingRow + emptyHtml +
+      '<p class="led-total">' + (scope === "month" ? "本月" : "工资周期") + "合计 " + money(metric.totalCents) +
+      " · " + metric.count + " 笔" +
+      (pending.totalCents ? "（分类合计减退款待确认，账对得平）" : "") + "</p></section>";
+  }
+
+  function trendHtml() {
+    const days = data.dailyTrend;
+    const max = Math.max(...days.map((d) => d.totalCents), 1);
+    const selected = days.find((d) => d.date === trendDate);
+    const bars = days.map((d) => {
+      const today = d.date === data.today;
+      const height = d.totalCents ? Math.max(4, (d.totalCents / max) * 100) : 2;
+      return '<button type="button" class="led-col' + (today ? " today" : "") + (trendDate === d.date ? " selected" : "") +
+        '" data-act="led-trend" data-key="' + d.date + '" aria-label="' + mdLabel(d.date) + " " +
+        (d.totalCents ? money(d.totalCents) + "，" + d.count + " 笔" : "无扣款") + '">' +
+        (today && d.totalCents ? '<span class="led-col-amount">' + moneyRound(d.totalCents) + "</span>" : "") +
+        '<i style="height:' + height + 'px"></i>' +
+        (d.date.endsWith("-15") ? '<span class="led-payday" aria-hidden="true"></span>' : "") + "</button>";
+    }).join("");
+    const compare = data.monthCompare
+      ? '<p class="led-compare">本月至今比上月同期' +
+        (data.monthCompare.diffCents === 0 ? "花得一样多"
+          : (data.monthCompare.diffCents > 0 ? "多花 " : "少花 ") + money(data.monthCompare.diffCents)) + "</p>"
+      : data.monthCompareNullReason
+        ? '<p class="led-compare">' + esc(data.monthCompareNullReason) + "</p>" : "";
+    return '<section class="paper led-card"><div class="led-card-head"><h2>近 30 天</h2>' +
+      '<span class="led-head-note">日均 ' + moneyRound(data.trendDailyAvgCents) + "</span></div>" +
+      '<div class="led-trend">' + bars +
+      (data.trendDailyAvgCents ? '<span class="led-avg-line" style="bottom:' +
+        (16 + Math.min(100, (data.trendDailyAvgCents / max) * 100)) + 'px"><small>日均</small></span>' : "") +
+      "</div>" +
+      '<p class="led-trend-note">' +
+      (selected
+        ? mdLabel(selected.date) + " " + weekday(selected.date) + " · " +
+          (selected.totalCents ? money(selected.totalCents) + " · " + selected.count + " 笔" : "无扣款")
+        : "点柱子看那天花了多少 · ▾ 是发工资日") + "</p>" + compare + "</section>";
+  }
+
+  // 一行账：明细、未知待整理、本月最大五笔共用。整行点展开短信原文，
+  // 分类标签是独立热区（closest 先命中标签，不串扰）；≥¥100 标大额。
+  function entryRowHtml(entry, { showDate = false, rank = null } = {}) {
+    const [label, color] = CATEGORIES[entry.category] || [entry.category, "#9A938A"];
+    const open = expandedId === entry.id;
+    const manual = entry.categoryOrigin === "manual";
+    const busy = pending.has(entry.id);
+    const big = effectiveCents(entry) >= BIG_CENTS;
+    const fullyRefunded = entry.refundedCents > 0 && entry.netCents === 0;
+    const refundBadge = fullyRefunded
+      ? '<span class="led-refund-badge">已退款</span>'
+      : entry.refundedCents > 0
+        ? '<span class="led-refund-badge">部分退款 ' + money(entry.refundedCents) + "</span>" : "";
+    return '<div class="led-entry' + (big ? " led-entry-big" : "") + (fullyRefunded && data.basis === "net" ? " led-entry-refunded" : "") + '" data-act="led-entry" data-key="' + entry.id + '">' +
+      (rank ? '<span class="led-rank" aria-hidden="true">' + rank + "</span>" : "") +
+      '<button type="button" class="led-entry-open" data-act="led-entry" data-key="' + entry.id +
+      '" aria-expanded="' + open + '" aria-label="' + esc(entryName(entry)) + " " +
+      money(entry.amountCents) + (big ? "，大额" : "") +
+      (fullyRefunded ? "，已全额退款" : entry.refundedCents > 0 ? "，已退 " + money(entry.refundedCents) : "") +
+      '，点按' + (open ? "收起" : "展开") + '短信原文">' +
+      '<span class="led-entry-main"><span class="led-entry-name' + (entry.merchant ? "" : " unknown") + '">' +
+      esc(entryName(entry)) + "</span>" +
+      "<small>" + (showDate ? mdLabel(entry.date) + " " : "") +
+      shanghaiTime(entry.txnAt) +
+      (entry.channel ? '<span class="led-channel">' + esc(entry.channel) + "</span>" : "") +
+      (big ? '<span class="led-big-badge">大额</span>' : "") + refundBadge + "</small></span></button>" +
+      '<button type="button" class="led-tag' + (busy ? " pending" : "") + '" data-act="led-tag" data-key="' + entry.id + '"' +
+      (busy ? " disabled" : "") + ' aria-haspopup="dialog" aria-label="修改分类，当前' + label +
+      (manual ? "，手动修正" : "") + (busy ? "，保存中" : "") + '">' +
+      '<span class="led-tag-pill"><i style="background:' + color + '"></i>' + label +
+      '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m5.5 9.5 6.5 6.5 6.5-6.5"/></svg>' +
+      (manual ? '<span class="led-tag-manual" aria-hidden="true"></span>' : "") + "</span></button>" +
+      '<span class="led-entry-amount' + (big ? " big" : "") + (fullyRefunded && data.basis === "net" ? " refunded" : "") + '">-' +
+      money(entry.amountCents) + "</span></div>" +
+      (open ? '<div class="led-raw"><p>' + esc(entry.smsRaw) + "</p>" +
+        (entry.merchant && entry.displayMerchant !== entry.merchant
+          ? "<small>短信商家：" + esc(entry.merchant) + "</small>" : "") +
+        (entry.balanceCents != null ? "<small>扣款后余额 " + money(entry.balanceCents) + "</small>" : "") +
+        entry.refunds.map((r) =>
+          '<small class="led-raw-refund">退款 ' + money(r.deductedCents) + " · " + mdLabel(r.date) + " " +
+          shanghaiTime(r.txnAt) + "到账 · " + (r.matchOrigin === "manual" ? "你亲手配的" : "自动配对") +
+          (r.matchNote ? " · " + esc(r.matchNote) : "") +
+          '<button type="button" class="led-unlink" data-act="led-refund-unlink" data-key="' + r.id +
+          '" aria-label="解除这笔退款的配对">解除配对</button></small>').join("") +
+        "<small>分类来源：" + (manual ? "手动修正" : entry.categoryOrigin === "rule" ? "商家规则" : "自动判定") +
+        (entry.categoryOrigin !== "auto" ? " · 自动判定：" + CATEGORIES[entry.autoCategory][0] : "") +
+        "</small>" + aliasHtml(entry) + "</div>" : "");
+  }
+
+  // 商家别名（#12）：展开原文里改显示名，只改显示，原名和账目不动。
+  function aliasHtml(entry) {
+    if (!entry.merchant) return "";
+    if (aliasEditingId !== entry.id) {
+      return '<small class="led-alias-line">显示名：' + esc(entryName(entry)) +
+        '<button type="button" class="led-unlink" data-act="led-alias-edit" data-key="' + entry.id +
+        '" aria-label="修改 ' + esc(entry.merchant) + ' 的显示名">改显示名</button></small>';
+    }
+    return '<div class="led-alias-edit"><label>把『' + esc(entry.merchant) + "』显示为" +
+      '<input id="ledgerAlias" type="text" maxlength="40" value="' + esc(entryName(entry)) +
+      '" aria-label="新的显示名" autocomplete="off"></label>' +
+      '<button type="button" class="led-hint-yes" data-act="led-alias-save" data-key="' + entry.id + '">保存</button>' +
+      '<button type="button" class="led-hint-no" data-act="led-alias-clear" data-key="' + entry.id + '">恢复默认</button>' +
+      '<button type="button" class="led-hint-no" data-act="led-alias-cancel">取消</button></div>';
+  }
+
+  // 工资周期双轨：时间走多少 vs 钱花多少，一眼看节奏；工资是推断约数。
+  function rhythmHtml() {
+    const c = data.cycleMetric;
+    const p = data.cycleProgress;
+    if (!p) return "";
+    const bar = (label, share, value, cls) =>
+      '<div class="led-rhythm-row"><span class="led-rhythm-label">' + label + "</span>" +
+      '<span class="led-bar led-rhythm-bar"><i class="' + cls + '" style="width:' +
+      (share > 0 ? Math.max(1.5, Math.min(100, share * 100)) : 0) + '%"></i></span>' +
+      '<span class="led-rhythm-value">' + value + "</span></div>";
+    const k = data.cycleCompare;
+    const compare = k
+      ? '<p class="led-compare">本周期第 ' + c.elapsedDays + " 天 " + money(c.totalCents) +
+        "，上周期同期 " + money(k.previousTotalCents) + "（" + k.previousCount + " 笔）" +
+        (k.diffCents === 0 ? "，花得一样多"
+          : "，" + (k.diffCents > 0 ? "多花 " : "少花 ") + money(k.diffCents) +
+            (k.diffShare != null && c.elapsedDays >= 4 && k.previousTotalCents >= BIG_CENTS
+              ? "（" + (k.diffShare > 0 ? "+" : "−") + pct1(Math.abs(k.diffShare)) + "）" : "")) + "</p>"
+      : "";
+    return '<section class="paper led-card"><div class="led-card-head"><h2>工资周期节奏</h2>' +
+      '<span class="led-head-note">周期第 ' + c.elapsedDays + " 天 / 共 " + c.cycleDays + " 天</span></div>" +
+      bar("时间", p.timeShare, pct1(p.timeShare), "led-rhythm-time") +
+      bar("已花", p.spentShare, "约 " + pct1(p.spentShare), "led-rhythm-spent") +
+      '<p class="led-rhythm-note">已花约占工资 ' + pct1(p.spentShare) + " · 工资约 " +
+      moneyRound(p.salaryApproxCents) + "（推断值，不是工资条实数）</p>" + forecastLine() + compare + "</section>";
+  }
+
+  // 周期前瞻（#11）：只陈述不说教；工资推断约数，剩余与日均全程带「约」。
+  function forecastLine() {
+    const f = data.cycleForecast;
+    if (!f) return "";
+    if (f.dailyApproxCents == null) {
+      return '<p class="led-forecast">距下次发工资 ' + f.remainingDays +
+        " 天 · 本周期已花超过工资约数 " + money(-f.remainingApproxCents) + "（工资是推断值）</p>";
+    }
+    return '<p class="led-forecast">距下次发工资 ' + f.remainingDays + " 天 · 还剩约 " +
+      moneyRound(f.remainingApproxCents) + "，日均可花约 " + moneyRound(f.dailyApproxCents) + "</p>";
+  }
+
+  // 异常哨兵（#14）：近 30 天待核对，只报事实；「没问题」永久消掉。
+  function anomaliesHtml() {
+    const list = data.anomalies || [];
+    if (!list.length) return "";
+    return '<section class="paper led-card led-anomaly-card"><div class="led-card-head"><h2>待核对</h2>' +
+      '<span class="led-head-note">近 30 天 · ' + list.length + " 笔看着不太寻常</span></div>" +
+      list.map((a) =>
+        '<div class="led-anomaly"><span class="led-anomaly-main"><b>' +
+        esc(a.displayMerchant || a.merchant || "未知商家") + " · -" + money(a.amountCents) + "</b>" +
+        "<small>" + mdLabel(a.date) + " " + shanghaiTime(a.txnAt) +
+        (a.channel ? " · " + esc(a.channel) : "") + " · " + CATEGORIES[a.category][0] + "</small>" +
+        a.reasons.map((r) => '<span class="led-anomaly-reason">' + esc(r) + "</span>").join("") + "</span>" +
+        '<button type="button" class="led-refund-ignore" data-act="led-anomaly-ack" data-key="' + a.entryId +
+        '" aria-label="确认 ' + mdLabel(a.date) + " " + esc(a.displayMerchant || a.merchant || "未知商家") +
+        " " + money(a.amountCents) + ' 没问题，以后别提示">没问题</button></div>').join("") +
+      '<p class="led-total">只是提醒你瞄一眼，不确定就是有问题；点「没问题」就不再报这笔。</p></section>';
+  }
+
+  // 上个工资周期小结（#13）：覆盖满的已结束周期才有；关键行常驻，明细可展开。
+  function summaryHtml() {
+    const k = data.cycleSummary;
+    if (!k) return "";
+    const compare = k.previousTotalCents == null
+      ? "再上一周期数据没覆盖满，不做对比"
+      : "再上一周期 " + money(k.previousTotalCents) + "，" +
+        (k.totalCents === k.previousTotalCents ? "花得一样多"
+          : (k.totalCents > k.previousTotalCents ? "多花 " : "少花 ") +
+            money(k.totalCents - k.previousTotalCents));
+    const detail = summaryExpanded
+      ? '<div class="led-summary-detail">' +
+        (k.categories.length
+          ? "<h3>分类</h3>" + k.categories.map((row) =>
+              '<div class="led-summary-line"><span><i style="background:' + CATEGORIES[row.category][1] +
+              '"></i>' + CATEGORIES[row.category][0] + "<small>" + row.count + " 笔</small></span><b>" +
+              money(row.totalCents) + " · " + shareLabel(row.share) + "</b></div>").join("")
+          : "") +
+        (k.topEntries.length
+          ? "<h3>最大五笔</h3>" + k.topEntries.map((e) =>
+              '<div class="led-summary-line"><span>' + esc(entryName(e)) +
+              "<small>" + mdLabel(e.date) + " · " + CATEGORIES[e.category][0] + "</small></span><b>-" +
+              money(effectiveCents(e)) + "</b></div>").join("")
+          : "") +
+        (k.merchantTop.length
+          ? "<h3>常去的店</h3>" + k.merchantTop.map((m) =>
+              '<div class="led-summary-line"><span>' + esc(m.name) + "<small>" + m.count +
+              " 笔</small></span><b>" + money(m.totalCents) + "</b></div>").join("")
+          : "") + "</div>"
+      : "";
+    return '<section class="paper led-card"><div class="led-card-head"><h2>上个工资周期小结</h2>' +
+      '<span class="led-scope-tag">' + (data.basis === "net" ? "净额" : "毛额") + "</span>" +
+      '<span class="led-head-note">' + mdLabel(k.startDate) + " – " + mdLabel(k.endDate) + "</span></div>" +
+      '<p class="led-summary-total">' + money(k.totalCents) + "<small> · " + k.count + " 笔 · " + compare + "</small></p>" +
+      '<p class="led-unknown-note">' +
+      (k.unknownCount ? "未知还剩 " + k.unknownCount + " 笔、" + money(k.unknownCents) + "。" : "未知都认完了。") +
+      (k.refundDeductedCents
+        ? "退款已抵扣 " + money(k.refundDeductedCents) + " · " + k.refundDeductedCount + " 笔。" : "") + "</p>" +
+      detail +
+      '<button type="button" class="led-unknown-toggle" data-act="led-summary-toggle" aria-expanded="' +
+      summaryExpanded + '">' + (summaryExpanded ? "收起小结" : "看分类、最大五笔和常去的店") + "</button></section>";
+  }
+
+  // 未知待整理：按金额降序，默认只亮 ≥¥100 的大额——先认这几笔占比掉得最快。
+  function unknownHtml() {
+    const s = data.unknownSummary;
+    if (!s || !s.count) return "";
+    const big = data.unknownEntries.filter((e) => effectiveCents(e) >= BIG_CENTS);
+    const small = data.unknownEntries.filter((e) => effectiveCents(e) < BIG_CENTS);
+    const rows = unknownExpanded ? data.unknownEntries : big;
+    return '<section class="paper led-card led-unknown-card"><div class="led-card-head"><h2>待整理未知</h2>' +
+      '<span class="led-scope-tag">记账以来</span>' +
+      '<span class="led-head-note">' + s.count + " 笔 · " + money(s.totalCents) + "</span></div>" +
+      '<p class="led-unknown-note">' +
+      (s.bigCount
+        ? "先认大额：¥100 以上有 " + s.bigCount + " 笔、" + money(s.bigTotalCents) +
+          "，是未知里的大头。点分类标签逐笔归位，认不出的先放着。"
+        : "都是 ¥100 以下的小额，点分类标签逐笔归位，认不出的先放着。") + "</p>" +
+      rows.map((e) => entryRowHtml(e, { showDate: true }) + hintHtml(e)).join("") +
+      (small.length
+        ? '<button type="button" class="led-unknown-toggle" data-act="led-unknown-toggle" aria-expanded="' +
+          unknownExpanded + '">' +
+          (unknownExpanded ? "收起小额" : "看全部未知（含 " + small.length + " 笔小额）") + "</button>"
+        : "") + "</section>";
+  }
+
+  // 认领提示（#10）：规律陈述或标注推测；有建议分类也得用户点才落类。
+  function hintHtml(entry) {
+    const hint = entry.hint;
+    if (!hint || pending.has(entry.id)) return "";
+    return '<div class="led-hint"><span class="led-hint-text">' + esc(hint.text) + "</span>" +
+      (hint.suggestedCategory
+        ? '<button type="button" class="led-hint-yes" data-act="led-hint-confirm" data-key="' + entry.id +
+          '" aria-label="确认把这笔归到' + CATEGORIES[hint.suggestedCategory][0] + '">归到' +
+          CATEGORIES[hint.suggestedCategory][0] + "</button>"
+        : "") +
+      '<button type="button" class="led-hint-no" data-act="led-hint-dismiss" data-key="' + entry.id +
+      '" aria-label="这条规律别再提示">别再提示</button></div>';
+  }
+
+  // 常去的店 Top5（显示名合并同品牌）+ 本月最大五笔。
+  function insightsHtml() {
+    const merchants = data.merchantTop || [];
+    const top = data.monthTopEntries || [];
+    if (!merchants.length && !top.length) {
+      const subs = subscriptionsHtml();
+      return subs ? '<section class="paper led-card">' + subs + "</section>" : "";
+    }
+    const merchantCard = merchants.length
+      ? '<section class="paper led-card"><div class="led-card-head"><h2>常去的店</h2>' +
+        '<span class="led-head-note">记账以来 Top 5</span></div>' +
+        merchants.map((m) =>
+          '<div class="led-merchant"><span class="led-merchant-name"><span class="led-merchant-label" title="' + esc(m.name) + '">' + esc(m.name) + "</span>" +
+          "<small>" + m.count + " 笔</small></span>" +
+          '<span class="led-bar"><i class="led-merchant-bar" style="width:' +
+          Math.max(1.5, m.barShare * 100) + '%"></i></span>' +
+          '<span class="led-cat-amount">' + money(m.totalCents) + "</span></div>").join("") +
+        '<p class="led-total">同品牌已合并显示，短信里的公司全称在明细展开原文里</p>' + subscriptionsHtml() + "</section>"
+      : "";
+    const topCard = top.length
+      ? '<section class="paper led-card"><div class="led-card-head"><h2>本月最大五笔</h2>' +
+        '<span class="led-head-note">¥100 以上标大额</span></div>' +
+        top.map((e, i) => entryRowHtml(e, { showDate: true, rank: i + 1 })).join("") + "</section>"
+      : "";
+    return '<div class="led-insights">' + merchantCard + topCard + "</div>";
+  }
+
+  // 退款待办：待确认配对（跨类多候选，钱已计入净额、分类挂账）+ 待核对
+  // （无候选，不抵扣）。候选点一下就配上，也可以确认不抵扣；不硬凑。
+  function refundsHtml() {
+    const list = data.pendingRefunds || [];
+    if (!list.length) return "";
+    const ambiguous = list.filter((r) => r.matchStatus === "ambiguous");
+    const unmatched = list.filter((r) => r.matchStatus === "unmatched");
+    const row = (r) =>
+      '<div class="led-refund"><div class="led-refund-head">' +
+      '<span class="led-refund-main"><b>+' + money(r.amountCents) + "</b>" +
+      "<small>" + mdLabel(r.date) + " " + shanghaiTime(r.txnAt) + " 退款到账" +
+      (r.displayMerchant ? " · " + esc(r.displayMerchant) : "") +
+      (r.channel ? '<span class="led-channel">' + esc(r.channel) + "</span>" : "") + "</small></span>" +
+      '<button type="button" class="led-refund-ignore" data-act="led-refund-ignore" data-key="' + r.id +
+      '" aria-label="确认这笔 ' + money(r.amountCents) + ' 退款不抵扣">不抵扣</button></div>' +
+      (r.candidates.length
+        ? '<p class="led-refund-ask">' + (r.matchStatus === "ambiguous"
+            ? "短信说不清退的是哪笔，你点一下：" : "可能是这几笔之一，你点一下：") + "</p>" +
+          '<div class="led-refund-cands">' + r.candidates.map((c) =>
+            '<button type="button" class="led-cand" data-act="led-link" data-key="' + r.id + ":" + c.id +
+            '" aria-label="把这笔退款配到 ' + mdLabel(c.date) + " " + esc(c.displayMerchant || c.merchant || "未知商家") +
+            " " + money(c.amountCents) + '">' +
+            "<b>" + esc(c.displayMerchant || c.merchant || "未知商家") + "</b>" +
+            "<small>" + mdLabel(c.date) + " " + shanghaiTime(c.txnAt) + " · " +
+            CATEGORIES[c.category][0] + (c.channel ? " · " + esc(c.channel) : "") +
+            " · -" + money(c.amountCents) + "</small></button>").join("") + "</div>"
+        : '<p class="led-refund-ask">30 天内没找到对得上的扣款，先不抵扣。想起来了再说，或点「不抵扣」划掉。</p>') +
+      "</div>";
+    return '<section class="paper led-card led-refund-card"><div class="led-card-head"><h2>退款待办</h2>' +
+      '<span class="led-head-note">' +
+      [ambiguous.length ? "待确认配对 " + ambiguous.length + " 笔" : "",
+       unmatched.length ? "待核对 " + unmatched.length + " 笔" : ""].filter(Boolean).join(" · ") +
+      "</span></div>" +
+      (ambiguous.length
+        ? '<p class="led-unknown-note">待确认的钱已经算进净额了，只是分类还挂着「退款待确认」——点选后归位。</p>' +
+          ambiguous.map(row).join("") : "") +
+      unmatched.map(row).join("") + "</section>";
+  }
+
+  // 疑似周期扣款：克制规则，为空整卡不显示；「不是订阅」永久隐藏该商家。
+  function subscriptionsHtml() {
+    const list = data.subscriptions || [];
+    if (!list.length) return "";
+    return '<div class="led-subs"><h3>疑似周期扣款</h3>' + list.map((sub) =>
+      '<div class="led-sub"><span class="led-sub-main"><b>' + esc(sub.name) + "</b>" +
+      "<small>约每 " + sub.everyDays + " 天 " + money(sub.amountCents) + " · 已扣 " + sub.count +
+      " 笔 · 最近 " + mdLabel(sub.lastDate) + "</small></span>" +
+      '<button type="button" class="led-refund-ignore" data-act="led-sub-hide" data-key="' + esc(sub.name) +
+      '" aria-label="' + esc(sub.name) + ' 不是订阅，以后别提示">不是订阅</button></div>').join("") + "</div>";
+  }
+
+  function entriesHtml() {
+    const month = data.detailMonth;
+    const label = month.slice(0, 4) + "年" + Number(month.slice(5)) + "月";
+    const searching = data.searchActive;
+    // 搜索跨月（记账以来全部），金额档按扣款原额；筛选只作用于明细，指标不动。
+    const searchBar = '<div class="led-search">' +
+      '<label class="led-search-box"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.8"/><path d="M20 20l-3.9-3.9"/></svg>' +
+      '<input id="ledgerSearch" type="search" value="' + esc(query) +
+      '" placeholder="搜商家或渠道，如 面馆 / 支付宝" aria-label="搜索账目，匹配商家名和支付渠道" autocomplete="off"></label>' +
+      '<div class="led-bands" role="group" aria-label="金额筛选">' +
+      Object.entries(BANDS).map(([key, [bandLabel]]) =>
+        '<button type="button" class="led-band' + (amountBand === key ? " active" : "") +
+        '" data-act="led-band" data-key="' + key + '" aria-pressed="' + (amountBand === key) + '">' +
+        bandLabel + "</button>").join("") +
+      (searching ? '<button type="button" class="led-band led-band-clear" data-act="led-search-clear">清除筛选</button>' : "") +
+      "</div></div>" +
+      (searching
+        ? '<p class="led-history">跨月搜索记账以来全部 · 找到 ' + data.entriesTotal + " 笔 · 合计 " +
+          money(data.detailTotalCents) + "（" + (data.basis === "net" ? "净额" : "毛额") +
+          "）· 筛选仅作用于明细，上面的指标不变</p>" : "");
+    const head = '<div class="led-card-head"><h2>明细' + (filter ? " · " + CATEGORIES[filter][0] : "") + "</h2>" +
+      (filter ? '<button type="button" class="led-chip" data-act="led-clear" aria-label="清除分类过滤">只看：' +
+        CATEGORIES[filter][0] + " ×</button>" : "") +
+      (searching ? "" : '<div class="led-pager">' +
+        '<button type="button" data-act="led-month" data-key="-1" aria-label="看上个月明细"' +
+        (month <= data.dataStartDate.slice(0, 7) ? " disabled" : "") + ">‹</button><span>" + label + "</span>" +
+        '<button type="button" data-act="led-month" data-key="1" aria-label="看下个月明细"' +
+        (month >= data.currentMonth ? " disabled" : "") + ">›</button></div>") + "</div>" +
+      (!searching && month !== data.currentMonth ? '<p class="led-history">正在看 ' + label + "明细，上面的指标仍是当前口径" +
+        (month === data.dataStartDate.slice(0, 7) ? " · 数据自 " + data.dataStartDate + " 起" : "") + "</p>" : "") + searchBar +
+      '<div class="led-export"><span>导出 CSV</span>' +
+      '<button type="button" class="led-band" data-act="led-export" data-key="month" aria-label="导出' +
+      label + '账目 CSV">' + Number(month.slice(5)) + ' 月</button>' +
+      '<button type="button" class="led-band" data-act="led-export" data-key="all" aria-label="导出记账以来全部账目 CSV">全部</button>' +
+      "<small>扣款与退款分行，可拿去和记账 App 对账</small></div>";
+    if (!data.entries.length) {
+      const empty = searching
+        ? '<p class="led-none">没有符合的账目，换个词或放宽金额档试试。</p>' +
+          '<button type="button" class="btn" data-act="led-search-clear">清除筛选，看全部明细</button>'
+        : filter
+          ? '<p class="led-none">' + (filter === "unknown" ? "未知都改完啦" : "这个月没有" + CATEGORIES[filter][0] + "的账目了") + "</p>" +
+            '<button type="button" class="btn" data-act="led-clear">清除过滤，看全部明细</button>'
+          : '<p class="led-none">这个月没有符合的扣款记录</p>';
+      return '<section class="paper led-card" id="ledgerEntries">' + head + empty + "</section>";
+    }
+    const subtotals = new Map(data.daySubtotals.map((d) => [d.date, d]));
+    let body = "";
+    let currentDate = null;
+    for (const entry of data.entries) {
+      if (entry.date !== currentDate) {
+        currentDate = entry.date;
+        const sub = subtotals.get(entry.date);
+        const dayLabel = entry.date === data.today ? "今天"
+          : entry.date === shiftDay(data.today, -1) ? "昨天"
+          : (entry.date.slice(0, 4) !== data.today.slice(0, 4) ? entry.date.slice(0, 4) + "年" : "") + mdLabel(entry.date);
+        body += '<h3 class="led-day" id="ledger-day-' + entry.date + '">' + dayLabel + " " + weekday(entry.date) +
+          (sub ? " · " + sub.count + " 笔 · " + money(sub.totalCents) : "") + "</h3>";
+      }
+      body += entryRowHtml(entry);
+    }
+    return '<section class="paper led-card" id="ledgerEntries">' + head + body +
+      '<p class="led-end">— 已显示全部 ' + data.entriesTotal + " 笔 —</p></section>";
+  }
+
+  function shiftDay(key, delta) {
+    const d = new Date(key + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + delta);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function pickerHtml() {
+    const entry = data && findEntry(pickerId);
+    if (!entry) return "";
+    const grid = Object.entries(CATEGORIES).map(([key, [label, color]]) => {
+      const current = entry.category === key;
+      return '<button type="button" class="led-pick' + (current ? " current" : "") +
+        '" data-act="led-pick" data-key="' + key + '" aria-pressed="' + current +
+        '" aria-label="改为' + label + (current ? "，当前分类" : "") + '">' +
+        '<i style="background:' + color + '"></i>' + label +
+        (current ? '<svg class="led-pick-check" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.6l4.4 4.4L19 7.4"/></svg>' : "") +
+        "</button>";
+    }).join("");
+    return '<div class="led-picker-wrap" data-act="led-picker-close">' +
+      '<div class="led-picker" data-act="led-picker-sheet" role="dialog" aria-label="修改这笔账的分类"' +
+      (pickerAnchor ? ' style="' + pickerAnchor + '"' : "") + ">" +
+      '<div class="led-picker-head"><div class="led-picker-title"><b>' + esc(entryName(entry)) + "</b>" +
+      "<small>" + mdLabel(entry.date) + " " + shanghaiTime(entry.txnAt) +
+      (entry.channel ? " · " + esc(entry.channel) : "") + " · -" + money(entry.amountCents) +
+      (entry.categoryOrigin === "rule" ? " · 自动判定：" + CATEGORIES[entry.autoCategory][0] : "") + "</small></div>" +
+      '<button type="button" class="led-picker-x" data-act="led-picker-close" aria-label="关闭分类选择器">' +
+      '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>' +
+      '<div class="led-picker-grid">' + grid + "</div>" +
+      (entry.merchant
+        ? '<button type="button" class="led-picker-rule" data-act="led-picker-rule" role="checkbox" aria-checked="' + pickerRule + '">' +
+          '<span class="led-check' + (pickerRule ? " on" : "") + '" aria-hidden="true">' +
+          (pickerRule ? '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.6l4.4 4.4L19 7.4"/></svg>' : "") +
+          "</span>以后『" + esc(entry.merchant) + "』都归此类</button>"
+        : "") +
+      (entry.categoryOrigin === "manual"
+        ? '<button type="button" class="led-picker-revert" data-act="led-revert">恢复自动分类（原：' +
+          CATEGORIES[entry.autoCategory][0] + "）</button>"
+        : "") +
+      "</div></div>";
+  }
+
+  function html() {
+    const basisSwitch = data && !failed && data.hasData
+      ? '<div class="led-switch led-basis" role="group" aria-label="金额口径">' +
+        [["net", "净额"], ["gross", "毛额"]].map(([k, label]) =>
+          '<button type="button" class="' + (basis === k ? "active" : "") + '" data-act="led-basis" data-key="' + k +
+          '" aria-pressed="' + (basis === k) + '">' + label + "</button>").join("") + "</div>"
+      : "";
+    const head = '<div class="led-head"><h1>记账</h1>' + basisSwitch + (data && !failed ? syncLine() : "") + "</div>" +
+      '<p class="led-scope">仅统计示例银行卡的短信（虚构演示数据），微信、现金、其他银行卡未计入；无商家名的扣款标为「未知」，不猜用途。' +
+      (basis === "net"
+        ? "现在是净额：退款已按原扣款日期抵扣，配不准的停在「退款待办」等你点选。"
+        : "现在是毛额：扣款原额，退款未抵扣。") + "</p>";
+    if (failed && !data) {
+      return '<div class="led">' + head +
+        '<section class="paper led-card led-empty"><p>记账数据没加载出来。</p>' +
+        '<button type="button" class="btn" data-act="led-retry">重试</button></section></div>';
+    }
+    if (!data) {
+      return '<div class="led">' + head +
+        '<div class="led-metrics" aria-hidden="true"><div class="paper led-skeleton"></div><div class="paper led-skeleton"></div></div>' +
+        '<p class="led-none" role="status">正在读账本…</p></div>';
+    }
+    if (!data.hasData) {
+      return '<div class="led">' + head + metricsHtml() +
+        '<section class="paper led-card led-empty"><p>还没开始记账。今晚 22:00 首次汇总银行短信，之后每天晚上自动更新。</p>' +
+        "<small>" + esc(data.scopeNote) + "</small></section></div>";
+    }
+    return '<div class="led">' + head + metricsHtml() + rhythmHtml() + unknownHtml() + anomaliesHtml() + refundsHtml() +
+      '<div class="led-mid">' + categoriesHtml() + trendHtml() + "</div>" + insightsHtml() + summaryHtml() +
+      entriesHtml() + "</div>" + pickerHtml();
+  }
+
+  function handle(act, key, el) {
+    if (!act.startsWith("led-")) return false;
+    if (act === "led-retry") { load(); return true; }
+    if (!data) return true;
+    if (act === "led-basis") {
+      if (basis === key) return true;
+      basis = key;
+      try { localStorage.setItem("dash-ledger-basis", basis); } catch { /* 记不住就算了 */ }
+      load();
+    } else if (act === "led-band") {
+      amountBand = amountBand === key ? null : key;
+      expandedId = null;
+      load();
+    } else if (act === "led-search-clear") {
+      query = "";
+      amountBand = null;
+      expandedId = null;
+      load();
+    } else if (act === "led-link" || act === "led-refund-ignore" || act === "led-refund-unlink") {
+      const args = act === "led-link"
+        ? { refundId: Number(key.split(":")[0]), entryId: Number(key.split(":")[1]) }
+        : act === "led-refund-ignore" ? { refundId: Number(key), ignore: true }
+        : { refundId: Number(key), unlink: true };
+      linkRefund(args)
+        .then(() => {
+          toast(act === "led-link" ? "配上了，净额已更新" : act === "led-refund-ignore" ? "好，这笔不抵扣" : "已解除配对，回到退款待办");
+          load();
+        })
+        .catch(() => toast("没改成，再试一次"));
+    } else if (act === "led-sub-hide") {
+      hideSubscription({ name: key })
+        .then(() => { toast("记下了，以后不提示这家"); load(); })
+        .catch(() => toast("没改成，再试一次"));
+    } else if (act === "led-summary-toggle") { summaryExpanded = !summaryExpanded; rerender(); }
+    else if (act === "led-empty-cats") { emptyCatsExpanded = !emptyCatsExpanded; rerender(); }
+    else if (act === "led-anomaly-ack") {
+      ackAnomaly({ entryId: Number(key) })
+        .then(() => { toast("好，这笔不再报了"); load(); })
+        .catch(() => toast("没改成，再试一次"));
+    } else if (act === "led-hint-dismiss") {
+      const entry = (data.unknownEntries || []).find((e) => e.id === Number(key));
+      if (!entry || !entry.hint) return true;
+      dismissHint({ key: entry.hint.key })
+        .then(() => { toast("记下了，这条规律不再提示"); load(); })
+        .catch(() => toast("没改成，再试一次"));
+    } else if (act === "led-hint-confirm") {
+      const entry = (data.unknownEntries || []).find((e) => e.id === Number(key));
+      const next = entry && entry.hint && entry.hint.suggestedCategory;
+      if (!entry || !next || pending.has(entry.id)) return true;
+      const label = CATEGORIES[next][0];
+      submitCategory(entry, next, "manual", { id: entry.id, category: next }, {
+        optimistic: () => "已归到" + label + "，未知还剩 " + data.unknownEntries.length + " 笔",
+      });
+    } else if (act === "led-alias-edit") {
+      aliasEditingId = Number(key);
+      rerender();
+      const box = document.getElementById("ledgerAlias");
+      if (box) { box.focus({ preventScroll: true }); box.select(); }
+    } else if (act === "led-alias-cancel") { aliasEditingId = null; rerender(); }
+    else if (act === "led-alias-save" || act === "led-alias-clear") {
+      const entry = findEntry(Number(key));
+      if (!entry || !entry.merchant) return true;
+      const name = document.getElementById("ledgerAlias")?.value.trim();
+      if (act === "led-alias-save" && !name) { toast("显示名不能为空"); return true; }
+      setAlias(act === "led-alias-save"
+        ? { merchant: entry.merchant, displayName: name }
+        : { merchant: entry.merchant, clear: true })
+        .then(() => {
+          aliasEditingId = null;
+          toast(act === "led-alias-save" ? "以后这家显示为『" + name + "』" : "已恢复默认显示名");
+          load();
+        })
+        .catch(() => toast("没改成，再试一次"));
+    } else if (act === "led-export") {
+      exportCsv(key === "all" ? { scope: "all" } : { scope: "month", month: data.detailMonth })
+        .then((result) => {
+          const url = URL.createObjectURL(new Blob([result.csv], { type: "text/csv;charset=utf-8" }));
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = result.filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          toast("已导出 " + result.rowCount + " 行");
+        })
+        .catch(() => toast("没导出成，再试一次"));
+    } else if (act === "led-scope") { scope = key; rerender(); }
+    else if (act === "led-cat") {
+      filter = filter === key ? null : key;
+      expandedId = null;
+      load(filter ? "#ledgerEntries" : null);
+    } else if (act === "led-clear") { filter = null; load(); }
+    else if (act === "led-unknown-toggle") { unknownExpanded = !unknownExpanded; rerender(); }
+    else if (act === "led-month") {
+      const next = shiftMonthKey(data.detailMonth, Number(key));
+      monthCursor = next === data.currentMonth ? null : next;
+      expandedId = null;
+      load();
+    } else if (act === "led-entry") {
+      expandedId = expandedId === Number(key) ? null : Number(key);
+      aliasEditingId = null;
+      rerender();
+    } else if (act === "led-tag") {
+      if (pending.has(Number(key))) return true;
+      pickerId = Number(key);
+      pickerRule = false;
+      pickerAnchor = null;
+      if (el && window.innerWidth > 760) {
+        // 桌面行内小浮层锚定标签：放得下就贴标签下方，否则上方，不遮被改的行。
+        const r = el.getBoundingClientRect();
+        const w = 348;
+        const left = Math.max(12, Math.min(r.right - w, window.innerWidth - w - 12));
+        pickerAnchor = r.bottom + 438 <= window.innerHeight
+          ? "left:" + left + "px;top:" + (r.bottom + 8) + "px"
+          : r.top - 438 >= 0
+            ? "left:" + left + "px;bottom:" + (window.innerHeight - r.top + 8) + "px"
+            : "left:" + left + "px;top:12px";
+      }
+      rerender();
+    } else if (act === "led-picker-close") { closePicker(); rerender(); }
+    else if (act === "led-picker-sheet") { /* 浮层内空白不关闭 */ }
+    else if (act === "led-picker-rule") { pickerRule = !pickerRule; rerender(); }
+    else if (act === "led-pick" || act === "led-revert") {
+      const entry = findEntry(pickerId);
+      if (!entry || pending.has(entry.id)) return true;
+      if (act === "led-revert") {
+        const autoLabel = CATEGORIES[entry.autoCategory][0];
+        submitCategory(entry, entry.autoCategory, "auto", { id: entry.id, revertToAuto: true }, {
+          optimistic: (removed) => removed
+            ? "已恢复自动分类，还剩 " + data.entriesTotal + " 笔" + CATEGORIES[filter][0]
+            : "已恢复自动分类（" + autoLabel + "）",
+        });
+      } else {
+        const label = CATEGORIES[key][0];
+        const rule = Boolean(pickerRule && entry.merchant);
+        const merchant = entry.merchant;
+        const wasUnknown = entry.category === "unknown" && key !== "unknown";
+        submitCategory(entry, key, "manual",
+          { id: entry.id, category: key, ...(rule ? { applyToMerchant: true } : {}) }, {
+            optimistic: (removed) => rule
+              ? "已改为" + label + "，『" + merchant + "』以后都归" + label
+              : wasUnknown
+                ? "已改为" + label + "，未知还剩 " + data.unknownEntries.length + " 笔"
+                : removed
+                  ? "已改为" + label + "，还剩 " + data.entriesTotal + " 笔" + CATEGORIES[filter][0]
+                  : "已改为" + label,
+            done: (result) => rule && result.syncedCount > 0
+              ? "已改为" + label + "，『" + merchant + "』以后都归" + label + "（另有 " + result.syncedCount + " 笔已同步）"
+              : null,
+          });
+      }
+    } else if (act === "led-trend") {
+      trendDate = trendDate === key ? null : key;
+      if (trendDate && key.slice(0, 7) !== data.detailMonth) {
+        monthCursor = key.slice(0, 7) === data.currentMonth ? null : key.slice(0, 7);
+        filter = null;
+        load("#ledger-day-" + key);
+      } else {
+        rerender();
+        if (trendDate) document.getElementById("ledger-day-" + key)?.scrollIntoView({ block: "center", behavior: "smooth" });
+      }
+    }
+    return true;
+  }
+
+  return {
+    html,
+    handle,
+    enter() { if (!loading) load(); },
+  };
+}
+
+
+/* 接线：动态版这八个函数是服务端 actions（规格见 ../docs/ACTIONS.md），
+   独立页面换成上面的示例数据层，前端代码一字未改口径。 */
+const server = createSampleLedgerServer();
+const ledger = createLedger({
+  esc,
+  fetchLedger: (args) => server.fetchLedger(args),
+  updateCategory: (args) => server.updateEntryCategory(args),
+  linkRefund: (args) => server.linkRefund(args),
+  hideSubscription: (args) => server.hideSubscription(args),
+  setAlias: (args) => server.setMerchantAlias(args),
+  dismissHint: (args) => server.dismissLedgerHint(args),
+  ackAnomaly: (args) => server.ackLedgerAnomaly(args),
+  exportCsv: (args) => server.exportLedgerCsv(args),
+  toast, rerender,
+});
+function rerender(){ document.getElementById("app").innerHTML = ledger.html(); }
+document.addEventListener("click", (e) => {
+  const el = e.target.closest ? e.target.closest("[data-act]") : null;
+  if (!el) return;
+  ledger.handle(el.getAttribute("data-act"), el.getAttribute("data-key"), el);
+});
+rerender();
+ledger.enter();
+
+</script>
+</body>
+</html>
