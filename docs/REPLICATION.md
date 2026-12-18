@@ -5,7 +5,7 @@
 `farm.js`、`aquarium.js`、`ledger.js`、`theme.css`）和服务端计算逻辑
 （`server/actions.mjs`）就是动态版那一份，差别只有三处，写在最后。
 
-先跑 `npm test`（临时目录起真服务打全部 21 个接口）。全绿再逐项对下面；
+先跑 `npm test`（临时目录起真服务打全部 20 个接口）。全绿再逐项对下面；
 任何一项对不上，就是没复刻成功，先看「对不上时查什么」。
 
 ## 启动
@@ -92,9 +92,10 @@ curl -s -X POST localhost:3000/api/actions -H 'content-type: application/json' \
   -d '{"action":"getledger","args":{"limit":5,"offset":0}}'
 ```
 
-- [ ] 21 个接口都在：getdash / getbootperf / initializedash / updatedailydata / updatebasics /
+- [ ] 20 个接口都在：getdash / initializedash / updatedailydata / updatebasics /
       updateforecast / updatescreen / setweatherlocation / refreshweather /
-      saveuserstate / ingestledger / getledger / updateentrycategory / linkrefund /
+      saveuserstate / ingestledger / saveledgercategory / saveledgerexpense /
+      getledger / updateentrycategory / linkrefund /
       hidesubscription / setmerchantalias / dismissledgerhint / ackledgeranomaly /
       exportledgercsv
 - [ ] 非法入参整批拒绝；`data/` 与 `server/` 静态访问 404

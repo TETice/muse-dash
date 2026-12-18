@@ -86,13 +86,6 @@
 
 每日刷新查预报应先读 `weatherLocation`：无坐标 / 被拒 / 固定模式时用固定城市。
 
-### `getBootPerf`（getbootperf）
-
-读回天气开屏动画埋点：前端每次播放后把记录写进 userState `dash-boot-perf-v1`（最近 10 条、新→旧），本接口原样返回，供自测流畅度与跳过延迟。
-
-- 请求：`{}`
-- 响应：`{ records: [{ at, tier: "sunny"|"cloudy"|"rain"|"snow", totalMs, frames, avgFps, worstFrameMs, droppedFrames, skipped, skipLatencyMs, skipAtMs, dpr, viewportW, viewportH }] }`，无记录时为空数组。
-
 ### `initializeDash`（initializedash）
 
 仅在数据库为空时写入初始数据，已有数据时不做任何覆盖。请求 `{}`，响应 `{ ok, coreUpdatedAt }`。

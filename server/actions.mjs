@@ -609,11 +609,6 @@ export const Actions = {
             homePlace: HOME_PLACE,
         };
     },
-    /** 开屏动画埋点读回：最近 10 条（新→旧），前端播放时写 dash-boot-perf-v1。 */
-    async getBootPerf() {
-        const records = getState().userState["dash-boot-perf-v1"]?.value;
-        return { records: Array.isArray(records) ? records.slice(0, 10) : [] };
-    },
     async initializeDash() {
         const { updatedAt } = await loadCore();
         return { ok: true, coreUpdatedAt: updatedAt.toISOString() };
@@ -1438,7 +1433,7 @@ export const Actions = {
 };
 /** 对外调用名小写化（getdash），驼峰也认。校验失败整批拒绝，不部分写入。 */
 const BY_LOWER = Object.fromEntries(Object.keys(Actions).map((name) => [name.toLowerCase(), name]));
-export const READ_ONLY = new Set(["getDash", "getBootPerf", "getLedger", "exportLedgerCsv", "initializeDash"]);
+export const READ_ONLY = new Set(["getDash", "getLedger", "exportLedgerCsv", "initializeDash"]);
 export async function runAction(name, args) {
     const canonical = BY_LOWER[String(name).toLowerCase()];
     if (!canonical)
