@@ -86,7 +86,7 @@ try{
 }catch(e){ DATA = null; }
 const app = document.getElementById("app");
 if(!DATA){
-  app.innerHTML = '<div class="page"><div class="paper error-box">数据暂时读不出来，请让 Muse 重新生成。</div></div>';
+  app.innerHTML = '<div class="page"><div class="paper error-box">首页暂时无法加载，请稍后重试。</div></div>';
   return;
 }
 const TASKS = [];
@@ -174,6 +174,7 @@ applyTheme();
 const saveSettings = () => storeSet(LS_SETTINGS, settings);
 
 const state = {
+  homeExpanded: new Set(),
   view: settings.defaultView,
   filter: "all",
   query: "",
@@ -263,9 +264,13 @@ function countdownText(diff){
   return diff<0 ? "进行中" : diff===0 ? "今天" : "还有 "+diff+" 天";
 }
 
-/** 点击倒数日直接查看对应日期，保留原始时间、地点和跨天范围。 */
-function agendaHtml(){
-  return upcoming().map(({ev,diff})=>{
+/**
+ * 将选中的倒数日显示成可打开日历的条目，保留原始时间、地点和跨天范围。
+ *
+ * @param rows 要显示的倒数日条目
+ */
+function agendaHtml(rows){
+  return rows.map(({ev,diff})=>{
     const date=(ev.payday && ev.start.slice(0,4)!==calendarToday().slice(0,4) ? ev.start.slice(0,4)+"年" : "")
       + monthDay(ev.start)+(ev.start!==ev.end?" 至 "+monthDay(ev.end):"");
     const title=ev.payday && diff===0 ? "今天发薪" : ev.title;
@@ -309,7 +314,6 @@ function paydaySettingHtml(){
 /** 优先识别预报里的天气现象，避免把后面的降雨概率当成正在下雨。 */
 function weatherIcon(label){
   const s=String(label||"").replace(/(?:降雨|降水|下雨)概率[^，,。；;]*/g,"");
-  if(/空气质量|AQI/.test(s)) return "leaf";
   if(/雷/.test(s)) return "bolt";
   if(/雪/.test(s)) return "snow";
   if(/雨/.test(s) && !/无雨|没雨|不下雨/.test(s)) return "rain";
@@ -359,7 +363,9 @@ async function updateWeather(manual=false){
   weatherBusy=true;
   retryAt=Date.now()+300000;
   try{ applyWeatherResult(await bridge.refreshWeather(manual)); }
-  catch{ return; }
+  catch{
+    // 刷新失败时仍重绘卡片，恢复刷新按钮并显示上次预报。
+  }
   finally{ weatherBusy=false; }
   if(!settings.weather) return;
   paintWeatherBits();
@@ -414,27 +420,28 @@ function skyHtml(key,w){
   const label=now ? (WEATHER_LABELS[now.weather_code] || w.label) : w.label;
   const type=weatherIcon(label);
   const headline=now && Number.isFinite(now.temperature_2m) ? Math.round(now.temperature_2m)+'° '+label : label;
-  const nowText=now ? [Number.isFinite(now.apparent_temperature)?'体感 '+Math.round(now.apparent_temperature)+'°':'',Number.isFinite(now.relative_humidity_2m)?'湿度 '+Math.round(now.relative_humidity_2m)+'%':'',Number.isFinite(now.wind_speed_10m)?'风 '+Math.round(now.wind_speed_10m)+' km/h':''].filter(Boolean).join('　') : '';
+  const daily=['最高 '+w.hi+'°','最低 '+w.lo+'°'];
+  if(Number.isFinite(w.rain)) daily.push('最高降水概率 '+w.rain+'%');
+  const live=now ? [Number.isFinite(now.apparent_temperature)?'体感 '+Math.round(now.apparent_temperature)+'°':'',Number.isFinite(now.relative_humidity_2m)?'湿度 '+Math.round(now.relative_humidity_2m)+'%':'',Number.isFinite(now.wind_speed_10m)?'风 '+Math.round(now.wind_speed_10m)+' km/h':''].filter(Boolean) : [];
   return '<div class="sky sky-'+type+'" aria-hidden="true">'+image+'<i></i><b></b></div>'
-    +'<div class="sky-copy"><span>'+esc(weatherPlace)+' · '+monthDay(key)+(now?' · '+esc(now.time.slice(11,16))+' 实况':'')+'</span><strong>'+headline+'</strong><span>最高 '+w.hi+'°　最低 '+w.lo+'°'+(Number.isFinite(w.rain)?'　最高降水概率 '+w.rain+'%':'')+'</span>'+(nowText?'<span>'+nowText+'</span>':'')+'</div>';
+    +'<div class="sky-copy"><span>'+esc(weatherPlace)+' · '+monthDay(key)+(now?' · '+esc(now.time.slice(11,16))+' 实况':'')+'</span><strong>'+headline+'</strong>'
+    +[daily,live].filter(values=>values.length).map(values=>'<span class="sky-metrics">'+values.map(value=>'<span>'+value+'</span>').join("")+'</span>').join("")+'</div>';
 }
 function weatherPhoto(){
   return skyHtml(calendarDate,settings.weather && weatherDay(calendarDate));
 }
 function weatherCardHtml(){
-  const key=calendarToday(), w=weatherDay(key), basics=DATA.basics||[];
-  // 自由文本提醒可能混入日程，手机首页只展示预报和实况。
-  const showReminders=!isMobile() && key===baseKey && (DATA.basicsPlace||HOME_PLACE_NAME)===weatherPlace;
+  const key=calendarToday(), w=weatherDay(key);
+  // 首页两端都从预报和实况取数据，避免自由文本提醒混入日程。
   return '<section class="paper rail-card sky-card" aria-label="天气"><div class="sky-cover">'+skyHtml(key,w)
     +(w?"":'<div class="sky-copy">'+esc(weatherPlace)+' · 暂无今日预报</div>')+'</div>'
-    +(showReminders?basics.map((b,i)=>'<div class="wx-row">'+icon(weatherIcon(b.label)==="leaf"?"leaf":"cloud",17)+'<span>'+esc((i===0 && w?"早间提醒 · ":"")+b.label)+'</span></div>').join(""):"")
-    +'<button data-act="calendar" data-key="'+key+'">在日历中查看 ›</button> '+weatherCredit()+'</section>';
+    +'<div class="sky-foot"><button class="sky-calendar" type="button" data-act="calendar" data-key="'+key+'" aria-label="在日历中查看今日天气">'+icon("cal",15)+'日历</button>'+weatherCredit()+'</div></section>';
 }
 /** 标明上次成功取得预报的日期，区分离线内置数据。 */
 function weatherCredit(){
   const when=forecastAt?new Date(forecastAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 更新":forecast?.time?.length?monthDay(forecast.time[0])+" 数据":"等待更新";
   const source=forecast?.source && !forecastAt ? esc(forecast.source) : '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>';
-  return source+' · '+when+'<span data-weather-status></span> <button class="weather-refresh-btn" type="button" data-act="refresh-weather">刷新天气</button>';
+  return '<span class="weather-credit">'+source+' · '+when+'</span><button class="weather-refresh-btn" type="button" data-act="refresh-weather">刷新天气</button><span data-weather-status role="status"></span>';
 }
 /** 日历格子的真实天气元素：数量克制，雨就稀稀落落几丝，不加模糊层和重色罩，
     格子保持本身底色，日期、农历和事件条始终在上层清晰可读。位置按日期定种子，不跳。 */
@@ -537,15 +544,39 @@ function openCalendar(day=baseKey){
   render(false);
 }
 
-/** 翻月时保留选中的日号，目标月较短时选中最后一天。 */
-function shiftCalendar(step){
+/**
+ * 切换日历的日期，翻月时保留日号，较短月份选到月末。
+ *
+ * @param step 前进或后退的单位数，0 表示回到今天
+ * @param control 触发日期切换的按钮
+ */
+function shiftCalendar(step,control){
   if(!step) calendarDate=calendarToday();
   else if(calendarMode==="month"){
     const d=asDay(calendarDate), y=d.getUTCFullYear(), m=d.getUTCMonth()+step;
     const day=Math.min(d.getUTCDate(),new Date(Date.UTC(y,m+1,0)).getUTCDate());
     calendarDate=dateKey(new Date(Date.UTC(y,m,day)));
   }else calendarDate=addDays(calendarDate,step*(calendarMode==="week"?7:1));
-  render(true);
+  renderCalendar(control);
+}
+
+/**
+ * 重绘日历后保留按钮焦点。跳转到某天的详情时，让手机滚动到详情位置。
+ *
+ * @param control 触发重绘的按钮
+ * @param revealDetails 是否跳到选中日的详情
+ */
+function renderCalendar(control,revealDetails=false){
+  const {act,key}=control.dataset;
+  const restoreFocus=document.activeElement===control;
+  render(!revealDetails);
+  if(revealDetails){
+    if(restoreFocus) $(".cal-dayhead h3",app)?.focus({preventScroll:true});
+    if(isMobile()) $(".cal-agenda",app)?.scrollIntoView({block:"start"});
+  }else if(restoreFocus){
+    const next=$$(".calendar button[data-act]",app).find(el=>el.dataset.act===act && el.dataset.key===key);
+    next?.focus({preventScroll:true});
+  }
 }
 
 /** 提取明确的时刻用于排列日程；未标时间的来源保留原文。 */
@@ -563,7 +594,7 @@ function timelineHtml(events,first,week){
       const hour=eventTime(ev) || (ev.mine?"全天":"未定时");
       const span=ev.start===ev.end?"":monthDay(ev.start)+" – "+monthDay(ev.end);
       const label=week ? "周"+WEEK[i]+" "+Number(day.slice(8))+"日" : (hour.match(/\d{1,2}[:：]\d{2}/)||[hour])[0];
-      const hint=[ev.mine?"我的":"Muse",hour!==label?hour:"",span].filter(Boolean).join(" · ");
+      const hint=[ev.mine?"我的日程":"同步日程",hour!==label?hour:"",span].filter(Boolean).join(" · ");
       const attrs=week?'button data-act="cal-detail" data-key="'+day+'"':'article';
       slots.push('<div class="cal-slot"><time>'+esc(label)+'</time><'+attrs+' class="cal-event'+(ev.mine?' mine':'')+'">'
         + (!week && ev.mine?'<button data-act="cal-edit" data-id="'+esc(ev.id)+'">编辑</button>':"")
@@ -662,10 +693,10 @@ function cinemaHtml(films){
         + (cinemaExpanded?"收起":"展开全部 "+upcoming.length+" 部")+'<span class="chev">'+icon("chevD",17,2)+'</span></button>':"")
       :'<p>暂无后续档期</p>')
     + '<details class="screen-update"><summary>更新档期 · '+esc(imported.updated||screenData.updated)+'</summary>'
-    + '<p>大陆优先，未确认时显示北美档期。烂番茄评分与档期由 Muse 每天核验写入；也可导入保存的原页，补充未来 60 天新鲜度 ≥ 80% 的北美新片，导入结果会保存到 Dash。</p>'
+    + '<p>优先显示中国大陆档期。可导入已保存的烂番茄页面，补充未来 60 天新鲜度达到 80% 的北美新片。</p>'
     + '<a href="'+rtPage+'" target="_blank" rel="noopener noreferrer">打开原页 ↗</a>'
     + '<label>导入原页<input type="file" accept=".html,.htm" id="cinemaFile"></label><p id="cinemaMsg" role="status"></p></details>'
-    + '<h3>双高分精选</h3><p>🍅 新鲜度和 🍿 爆米花指数均 ≥ 80%<br>评分核对于 '+esc(screenData.updated)+'</p>'
+    + '<h3>双高分精选</h3><p>🍅 新鲜度和 🍿 爆米花指数均 ≥ 80%<br>评分更新于 '+esc(screenData.updated)+'</p>'
     + '<div class="genre">'+["美漫","美剧","英剧","电影"].map(k=>'<button data-act="genre" data-key="'+k+'" aria-pressed="'+(genre===k)+'">'+k+'</button>').join("")+'</div>'
     + '<div class="cinema-picks">'+picks.map(f=>screenCard(f,true)).join("")+'</div></div>';
 }
@@ -677,7 +708,6 @@ document.addEventListener("change",async e=>{
   msg.textContent="未识别到符合条件的新片，已保留原片单。";
 });
 
-/** 按周一到周日绘制网格，手机用彩色圆点标记当天安排。 */
 /** 西方节日单独展示，不修改国务院放假与调休标记。 */
 function westernDay(key){
   const fixed={"02-14":"情人节","03-17":"圣帕特里克节","04-01":"愚人节","10-31":"万圣节前夜","11-01":"万圣节","12-24":"平安夜","12-25":"圣诞节","12-31":"跨年夜"};
@@ -687,6 +717,7 @@ function westernDay(key){
   if(month===6 && weekday===0 && n>=15 && n<=21) return "父亲节";
   return fixed[key.slice(5)]||"";
 }
+/** 绘制日历和所选日期的安排，日期格会随屏幕切换标题或圆点预览。 */
 function calendarHtml(){
   const d=asDay(calendarDate), year=d.getUTCFullYear(), month=d.getUTCMonth();
   const today=calendarToday(), events=calendarEvents(), films=showCinema?movies():[];
@@ -701,40 +732,47 @@ function calendarHtml(){
     const lunar=lunarDate(key,true);
     const fest=westernDay(key), info=holiday(key), premieres=films.filter(f=>f.date===key);
     const cls=" "+info.style+(chosen?" chosen":"")+(key===today?" today":"")+(i%7>4?" weekend":"")+(key.slice(0,7)!==calendarDate.slice(0,7)?" other":"");
-    return '<button class="cal-cell'+cls+'" data-act="cal-date" data-key="'+key+'" aria-pressed="'+chosen+'" aria-label="'+key+' '+info.text+' '+fest+' '+esc(lunar)+'，'+items.length+' 项日程">'
+    return '<button type="button" class="cal-cell'+cls+'" data-act="cal-date" data-key="'+key+'" aria-pressed="'+chosen+'"'
+      + (key===today?' aria-current="date"':"")+' aria-label="'+key+' '+info.text+' '+fest+' '+esc(lunar)+'，'+items.length+' 项日程'+(premieres.length?'，'+premieres.length+' 部上映':'')+'">'
       + (info.tag?'<span class="day-flag">'+info.tag+'</span>':"")
-      + '<span class="cal-num">'+Number(key.slice(8))+'</span>'
+      + '<span class="cal-cell-date"><span class="cal-num">'+Number(key.slice(8))+'</span>'
       + (lunar?'<span class="cal-lunar'+(lunar.endsWith("月")?' lunar-month':'')+'">'+esc(lunar)+'</span>':"")
-      + (info.tag?'<span class="holiday-title">'+info.text+'</span>':"")
+      + '</span>'+(info.tag?'<span class="holiday-title">'+info.text+'</span>':"")
       + (fest?'<span class="festival">'+fest.replace("（美国）","")+'</span>':"")
+      + (items.length||premieres.length?'<span class="cal-marks" aria-hidden="true">':"")
       + items.slice(0,2).map(ev=>'<span class="cal-mark'+(ev.mine?" mine":"")+'">'+esc((ev.time?ev.time+" ":"")+ev.title)+'</span>').join("")
       + (premieres.length?'<span class="cal-mark film-mark">'+esc(premieres[0].name)+(premieres.length>1?' +'+(premieres.length-1):'')+'</span>':"")
-      + (items.length>2?'<span class="cal-more">+'+(items.length-2)+'</span>':"")+'</button>';
+      + (items.length>2?'<span class="cal-more">+'+(items.length-2)+'</span>':"")
+      + (items.length||premieres.length?'</span>':"")+'</button>';
   }).join("");
   const releaseToday=films.filter(f=>f.date===calendarDate);
   const selected=onDay(calendarDate), weekDay=WEEK[(d.getUTCDay()+6)%7];
   const coming=events.filter(ev=>ev.start>calendarDate).slice(0,3);
-  const unit=monthly?"月":calendarMode==="week"?"周":"天";
+  const week=calendarMode==="week";
+  const weekStart=addDays(first,-offset);
+  const weekRange=monthDay(weekStart)+" – "+monthDay(addDays(weekStart,6));
+  const unit=monthly?"月":week?"周":"天";
+  const period=monthly?year+"年"+(month+1)+"月":week?weekRange:monthDay(calendarDate)+" · 周"+weekDay;
   return '<section class="calendar'+(monthly?"":" short")+'">'
-    + '<div class="cal-head">'+(isMobile()?'<h1>日历</h1>':'<button class="cal-back" data-act="calendar-back">'+icon("chevR",18)+'返回任务</button>')
-    + '<button class="film-toggle" aria-pressed="'+showCinema+'" data-act="cinema-toggle">影视</button>'
-    + '<button class="cal-plus" data-act="cal-edit">＋ 新建日程</button></div>'
-    + '<div class="cal-tools"><div class="cal-shift"><h2>'+year+'年 '+(month+1)+'月</h2>'
-    + '<button class="cal-prev" data-act="cal-shift" data-key="-1" aria-label="上一'+unit+'">'+icon("chevR",18)+'</button>'
-    + '<button data-act="cal-shift" data-key="0">今天</button>'
-    + '<button data-act="cal-shift" data-key="1" aria-label="下一'+unit+'">'+icon("chevR",18)+'</button></div>'
-    + '<div class="view-seg">'+modes.map(([key,label])=>'<button class="'+(calendarMode===key?"active":"")+'" aria-pressed="'+(calendarMode===key)+'" data-act="cal-mode" data-key="'+key+'">'+label+'</button>').join("")+'</div></div>'
+    + '<div class="cal-head"><div class="cal-heading">'+(isMobile()?"":'<button class="cal-back" type="button" data-act="calendar-back" aria-label="返回首页">'+icon("chevR",18)+'</button>')+'<h1>日历</h1></div>'
+    + '<div class="cal-actions"><button class="film-toggle" type="button" aria-pressed="'+showCinema+'" data-act="cinema-toggle">影视</button>'
+    + '<button class="cal-plus" type="button" data-act="cal-edit">＋ 新建日程</button></div></div>'
+    + '<div class="cal-tools"><div class="cal-shift"><h2>'+period+'</h2><div class="cal-nav" role="group" aria-label="切换日期">'
+    + '<button class="cal-prev" type="button" data-act="cal-shift" data-key="-1" aria-label="上一'+unit+'">'+icon("chevR",18)+'</button>'
+    + '<button type="button" data-act="cal-shift" data-key="0">今天</button>'
+    + '<button type="button" data-act="cal-shift" data-key="1" aria-label="下一'+unit+'">'+icon("chevR",18)+'</button></div></div>'
+    + '<div class="view-seg" role="group" aria-label="日历视图">'+modes.map(([key,label])=>'<button type="button" class="'+(calendarMode===key?"active":"")+'" aria-pressed="'+(calendarMode===key)+'" data-act="cal-mode" data-key="'+key+'">'+label+'</button>').join("")+'</div></div>'
     + '<div class="cal-layout">'
     + (calendarMode==="day"?"":'<div class="cal-paper paper"><div class="cal-week">'+WEEK.map(w=>'<span>周'+w+'</span>').join("")+'</div>'
-    + '<div class="cal-grid'+(monthly?"":" strip")+'">'+cells+'</div><div class="cal-tags"><span>Muse 日程</span><span class="mine">我的日程</span>'+(showCinema?'<span class="cinema-key">上映</span>':'')+'</div></div>')
-    + '<aside class="cal-agenda paper"><div class="cal-agenda-scroll"><div class="cal-photo">'+weatherPhoto()+'</div><div class="cal-dayhead"><h3>'+(calendarMode==="week"?"本周日程":monthDay(calendarDate)+' 周'+weekDay)
-    + (lunarDate(calendarDate)?'<small class="cal-lunar">'+(calendarMode==="week"?monthDay(calendarDate)+" · ":"")+'农历'+esc(lunarDate(calendarDate))+'</small>':"")+'</h3><span>'+(calendarMode==="week"?monthDay(addDays(first,-offset))+" – "+monthDay(addDays(first,6-offset)):selected.length+' 项日程'+(releaseToday.length?' · '+releaseToday.length+' 部上映':''))+'</span></div>'
+    + '<div class="cal-grid'+(monthly?"":" strip")+'">'+cells+'</div><div class="cal-tags"><span>同步日程</span><span class="mine">我的日程</span>'+(showCinema?'<span class="cinema-key">上映</span>':'')+'</div></div>')
+    + '<aside class="cal-agenda paper"><div class="cal-agenda-scroll"><div class="cal-photo">'+weatherPhoto()+'</div><div class="cal-dayhead"><h3 tabindex="-1">'+(week?"周日程":monthDay(calendarDate)+' 周'+weekDay)
+    + (lunarDate(calendarDate)?'<small class="cal-lunar">'+(week?monthDay(calendarDate)+" · ":"")+'农历'+esc(lunarDate(calendarDate))+'</small>':"")+'</h3><span>'+(week?weekRange:selected.length+' 项日程'+(releaseToday.length?' · '+releaseToday.length+' 部上映':''))+'</span></div>'
     + (westernDay(calendarDate)?'<div class="day-note">'+monthDay(calendarDate)+' · '+westernDay(calendarDate)+'</div>':"")
     + (holiday(calendarDate).text?'<div class="day-note '+holiday(calendarDate).style+'">'+monthDay(calendarDate)+' · '+holiday(calendarDate).text+'</div>':"")
     + releaseToday.map(f=>screenCard(f,false)).join("")
-    + (!monthly ? timelineHtml(events,calendarMode==="week"?addDays(first,-offset):calendarDate,calendarMode==="week") : selected.length?selected.map(ev=>'<article class="cal-event'+(ev.mine?" mine":"")+'">'
+    + (!monthly ? timelineHtml(events,week?weekStart:calendarDate,week) : selected.length?selected.map(ev=>'<article class="cal-event'+(ev.mine?" mine":"")+'">'
       + (ev.mine?'<button data-act="cal-edit" data-id="'+esc(ev.id)+'">编辑</button>':"")
-      + '<small>'+esc([ev.mine?"我的":"Muse",ev.start!==ev.end?monthDay(ev.start)+" – "+monthDay(ev.end):"",ev.time || (ev.mine?"全天":"")].filter(Boolean).join(" · "))+'</small>'
+      + '<small>'+esc([ev.mine?"我的日程":"同步日程",ev.start!==ev.end?monthDay(ev.start)+" – "+monthDay(ev.end):"",ev.time || (ev.mine?"全天":"")].filter(Boolean).join(" · "))+'</small>'
       + '<strong>'+esc(ev.title)+'</strong>'+(ev.detail?'<p>'+esc(ev.detail)+'</p>':"")+'</article>').join(""):releaseToday.length?"":'<div class="cal-empty">当天暂无日程</div>')
     + '<button class="cal-side-add" data-act="cal-edit">＋ 添加到'+monthDay(calendarDate)+'</button>'
     + (calendarMode!=="week" && coming.length?'<div class="cal-next">接下来</div>'+coming.map(ev=>'<button class="cal-up" data-act="cal-date" data-key="'+ev.start+'"><span>'+monthDay(ev.start)+'</span><b>'+esc(ev.title)+'</b>'+icon("chevR",16)+'</button>').join(""):"")
@@ -755,7 +793,7 @@ function editEvent(id,watchTitle=""){
     + '<div class="cal-pair"><label>开始日期<input type="date" name="start" required value="'+ev.start+'"></label><label>结束日期<input type="date" name="end" required value="'+ev.end+'"></label></div>'
     + '<div class="cal-pair" id="hours"><label>开始时间<input type="time" name="from" value="'+esc(ev.from||"09:00")+'"></label><label>结束时间<input type="time" name="until" value="'+esc(ev.until||"10:00")+'"></label></div>'
     + '<label>地点或备注<textarea name="detail" rows="2">'+esc(ev.detail)+'</textarea></label>'
-    + '<div class="cal-fine">保存到 Dash，刷新和换设备都能看到；不会同步至系统日历。</div><p role="alert"></p>'
+    + '<div class="cal-fine">保存后可以在 Muse Dash 中查看。</div><p role="alert"></p>'
     + '<div class="cal-buttons">'+(old?'<button type="button" class="cal-remove">删除</button>':"")
     + '<button type="button" class="btn cancel">取消</button><button class="btn primary">保存</button></div></form>';
   const form=$("form",dialog), f=form.elements, error=$("[role=alert]",dialog);
@@ -814,10 +852,15 @@ function auxHtml(){
   }
   return h;
 }
+/** 预览最近的倒数日，展开后仍按日期顺序查看其余条目。 */
 function agendaCardHtml(){
-  return '<section class="paper rail-card" aria-label="倒数日">'
-    + '<div class="rail-card-head"><h2 class="sec-title">倒数日</h2><button class="cal-link" data-act="calendar">'+icon("cal",17)+'打开日历'+icon("chevR",14)+'</button></div>'
-    + agendaHtml() + '</section>';
+  const rows=upcoming(), limit=isMobile()?2:4;
+  const shown=state.homeExpanded.has("agenda")?rows:rows.slice(0,limit);
+  return '<section class="paper rail-card agenda-card" aria-label="倒数日">'
+    + '<div class="rail-card-head"><div class="agenda-heading"><h2 class="sec-title">倒数日</h2><span class="cnt">'+rows.length+' 项</span></div>'
+    + '<div class="agenda-actions">'+homeMoreHtml("agenda",rows.length-limit)
+    + '<button class="cal-link" type="button" data-act="calendar" aria-label="打开日历">'+icon("cal",16)+'日历</button></div></div>'
+    + agendaHtml(shown) + '</section>';
 }
 
 /* ============ 任务：统计 / 筛选 / 卡片 ============ */
@@ -866,11 +909,40 @@ function taskCardHtml(t){
     + '</div></div></article>';
 }
 const taskListHtml = list => '<div class="paper task-list">' + list.map(taskCardHtml).join("") + '</div>';
-function sectionHead(label, n, statusKey){
+function sectionHead(label, n, statusKey, action=""){
   return '<div class="sec-head">'
     + (statusKey ? '<span class="dot dot-'+statusKey+'"></span>' : "")
     + '<h2 class="sec-title">'+esc(label)+'</h2>'
-    + (n == null ? "" : '<span class="cnt">'+n+' 项</span>') + '</div>';
+    + (n == null ? "" : '<span class="cnt">'+n+' 项</span>') + action + '</div>';
+}
+
+/**
+ * 有更多条目时显示展开按钮，展示当前折叠状态。
+ *
+ * @param key 首页分组键
+ * @param remaining 默认折叠的条数
+ */
+function homeMoreHtml(key, remaining){
+  if(remaining<=0) return "";
+  const expanded=state.homeExpanded.has(key);
+  return '<button class="home-more" type="button" data-act="home-more" data-key="'+key+'" aria-expanded="'+expanded+'">'
+    +(expanded?"收起":"展开 "+remaining+" 项")+icon("chevD",14)+'</button>';
+}
+
+/**
+ * 首页按组展示任务和总数，展开后用原有任务卡处理该组的其余条目。
+ *
+ * @param label 分组标题
+ * @param list 当前分组的任务
+ * @param key 分组键
+ * @param limit 默认展示条数
+ */
+function taskPreviewHtml(label,list,key,limit){
+  if(!list.length) return "";
+  const shown=state.homeExpanded.has(key)?list:list.slice(0,limit);
+  return '<section class="task-preview">'
+    +sectionHead(label,list.length,key==="needs_you"?"needs_you":"in_progress",homeMoreHtml(key,list.length-limit))
+    +taskListHtml(shown)+'</section>';
 }
 function emptyHtml(msg, showAll){
   return '<div class="paper empty"><p>'+esc(msg)+'</p>'
@@ -886,7 +958,7 @@ function doneBlockHtml(done){
     + (state.doneExpanded ? taskListHtml(done) : "");
 }
 
-/** 关键词和状态共同筛选，全部清单按状态排列，已完成默认折叠。 */
+/** 电脑首页按组预览未完成任务，搜索和筛选结果直接显示全部匹配项。 */
 function listViewHtml(){
   if(!TASKS.length) return emptyHtml("暂时没有任务。");
   const list = queried();
@@ -897,6 +969,11 @@ function listViewHtml(){
   const active = ordered.filter(t => statusOf(t.item) !== "done");
   const done = byStatus(ordered, "done");
   if(!active.length) return emptyHtml("当前没有未完成的任务。") + doneBlockHtml(done);
+  if(!isMobile()){
+    return taskPreviewHtml("待处理",byStatus(active,"needs_you"),"needs_you",5)
+      +taskPreviewHtml("进行与跟进",active.filter(t=>statusOf(t.item)!=="needs_you"),"follow_up",5)
+      +doneBlockHtml(done);
+  }
   return taskListHtml(active) + doneBlockHtml(done);
 }
 
@@ -1049,21 +1126,23 @@ function greetHtml(){
   const start = c.needs_you ? '<button class="flow-start" type="button" data-act="start-review">逐项处理'+icon("start",16,2)+'</button>' : "";
   const summary = c.needs_you ? '有 <b>'+c.needs_you+'</b> 件事等你处理' : c.all === c.done && c.all ? "所有任务已完成" : "当前没有待处理的事";
   return '<section class="greet">' + dailyArt()
-    + '<div class="welcome"><h1>'+greetingWord()+'，'+esc(DATA.profile.firstName||"")+'</h1>'
+    + '<div class="greet-main"><div class="welcome"><h1>'+greetingWord()+'，'+esc(DATA.profile.firstName||"")+'</h1>'
     + '<div class="greet-sub">'+summary+(c.in_progress ? '<span> · '+c.in_progress+' 项进行中</span>' : '')+'</div></div>'
-    + start + '</section>';
+    + start + '</div></section>';
 }
 
 /* ============ 桌面 / 手机布局 ============ */
+const copyrightHtml='<footer class="dash-copyright">© ice-cream</footer>';
+
 function railHtml(){
   let h = "";
-  if(settings.agenda) h += agendaCardHtml();
   if(settings.weather) h += weatherCardHtml();
+  if(settings.agenda) h += agendaCardHtml();
   if(settings.aux) h += auxHtml();
   return h;
 }
 function desktopHtml(){
-  if(state.mobilePage === "agenda") return topbarHtml()+'<main class="page">'+calendarHtml()+'</main>';
+  if(state.mobilePage === "agenda") return topbarHtml()+'<main class="page">'+calendarHtml()+copyrightHtml+'</main>';
   if(state.mobilePage === "ledger") return topbarHtml()+'<main class="page">'+ledger.html()+'</main>';
   if(state.mobilePage === "farm") return topbarHtml()+'<main class="page">'+farm.html()+'</main>';
   if(state.mobilePage === "aquarium") return topbarHtml()+'<main class="page">'+aquarium.html()+'</main>';
@@ -1078,24 +1157,17 @@ function desktopHtml(){
     +     '<div id="taskRegion">'+taskRegionHtml()+'</div>'
     +   '</main>'
     +   (rail ? '<aside class="rail">'+rail+'</aside>' : "")
-    + '</div></div>';
+    + '</div>'+copyrightHtml+'</div>';
 }
-/** 手机首页依次显示今日天气和最近一条倒数日，下面保留任务快捷操作。 */
+/** 手机首页展示今日天气和最近的倒数日，再按优先级展开任务。 */
 function mobileHomeHtml(){
   const needs = byStatus(TASKS, "needs_you");
   const rest = TASKS.filter(t => ["in_progress","watching","waiting"].includes(statusOf(t.item)));
-  const near = settings.agenda ? upcoming()[0] : null;
   let h = '<div class="m-date">'+esc(DATA.dateLabel)+'</div>' + greetHtml();
   if(settings.weather) h += weatherCardHtml();
-  if(near){
-    const time = near.ev.time || (String(near.ev.detail||"").match(/(?:上午|下午|晚上|中午)?\s*\d{1,2}[:：]\d{2}/)||[""])[0].trim();
-    const day = countdownText(near.diff);
-    const when = [day,time].filter(Boolean).join(" ");
-    h += '<button class="paper nearest" type="button" data-act="calendar" data-key="'+addDays(calendarToday(),Math.max(0,near.diff))+'">'
-       + icon("cal",20) + '<span><strong>'+esc(when)+'</strong> '+esc(near.ev.title)+'</span>'+icon("chevR",16)+'</button>';
-  }
-  if(needs.length) h += sectionHead("待处理", needs.length, "needs_you") + taskListHtml(needs);
-  if(rest.length) h += sectionHead("进行与跟进", rest.length, "in_progress") + taskListHtml(rest);
+  if(settings.agenda) h += agendaCardHtml();
+  h += taskPreviewHtml("待处理",needs,"needs_you",3)
+    +taskPreviewHtml("进行与跟进",rest,"follow_up",2);
   if(!needs.length && !rest.length) h += emptyHtml(TASKS.length ? "任务都完成了，可在「任务」中查看或恢复。" : "当前没有任务。");
   return h + '<p class="mobile-update">'+esc(DATA.updatedAt)+' 更新</p>';
 }
@@ -1116,9 +1188,10 @@ function mobileHtml(){
     body = calendarHtml() + (settings.aux ? '<div class="rail">'+auxHtml()+'</div>' : "");
   }
   const n = counts().needs_you;
+  const copyright=page==="home"||page==="agenda"?copyrightHtml:"";
   const nav = [["home","首页","home"],["tasks","任务","list"],["agenda","日历","cal"],["ledger","记账","wallet"],["farm","农场","leaf"],["aquarium","水族馆","fish"]];
   return topbarHtml()
-    + '<div class="page mobile-'+page+(settings.density==="compact"?" compact":"")+'">'+body+'</div>'
+    + '<div class="page mobile-'+page+(settings.density==="compact"?" compact":"")+'">'+body+copyright+'</div>'
     + '<nav class="bottom-nav" aria-label="主导航">'
     + nav.map(([k,label,ic]) =>
         '<button type="button" class="'+(page===k?"active":"")+'" data-act="mobile-page" data-key="'+k+'" aria-current="'+(page===k?"page":"false")+'">'
@@ -1594,15 +1667,20 @@ document.addEventListener("click", e => {
   switch(act){
     case "calendar": openCalendar(key||baseKey); break;
     case "calendar-back": state.mobilePage = "home"; render(false); break;
-    case "cal-mode": calendarMode = key; render(true); break;
-    case "cal-detail": calendarMode="day"; calendarDate=key; render(false); break;
-    case "cal-date": calendarDate = key; render(true); break;
-    case "cal-shift": shiftCalendar(+key); break;
+    case "home-more":
+      if(state.homeExpanded.has(key)) state.homeExpanded.delete(key);
+      else state.homeExpanded.add(key);
+      render(true);
+      $(`.home-more[data-key="${key}"]`,app)?.focus({preventScroll:true});
+      break;
+    case "cal-mode": calendarMode = key; renderCalendar(el); break;
+    case "cal-detail": calendarMode="day"; calendarDate=key; renderCalendar(el,true); break;
+    case "cal-date": calendarDate = key; renderCalendar(el,el.classList.contains("cal-up")); break;
+    case "cal-shift": shiftCalendar(+key,el); break;
     case "film-date":
       calendarDate=key;
       calendarMode="month";
-      render(false);
-      if(isMobile()) $(".cal-agenda").scrollIntoView({block:"start"});
+      renderCalendar(el,true);
       break;
     case "cinema-toggle":
       showCinema=!showCinema;
@@ -1621,7 +1699,12 @@ document.addEventListener("click", e => {
       if(item) editEvent(null,"观看《"+item.name+"》");
       break;
     }
-    case "refresh-weather": el.disabled=true; el.textContent="更新中…"; updateWeather(true); break;
+    case "refresh-weather":
+      if(weatherBusy) break;
+      el.disabled=true;
+      el.textContent="更新中…";
+      updateWeather(true);
+      break;
     case "cal-edit": editEvent(id); break;
     case "start-review": {
       reviewIds = byStatus(TASKS,"needs_you").map(t => t.item.id);

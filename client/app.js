@@ -36,11 +36,10 @@ function paintWeatherStatus() {
   const slot = document.querySelector("[data-weather-status]");
   if (!slot) return;
   const s = weatherStatus;
-  const time = (iso) => iso ? new Date(iso).toLocaleString("zh-CN", { timeZone: "Asia/Shanghai", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
   const text = !s ? ""
-    : s.running ? " · 天气更新中…"
-    : s.error ? ` · 天气更新失败，显示的是上次数据${s.asOf ? `（上次成功 ${time(s.asOf)}）` : ""}。`
-    : s.late ? " · 天气更新比平时慢，显示的是上次数据。"
+    : s.running ? "天气更新中…"
+    : s.error ? (s.asOf ? "暂时无法更新，仍显示上次预报。" : "天气暂时无法更新。")
+    : s.late ? "天气更新比平时慢。"
     : "";
   if (slot.textContent !== text) slot.textContent = text;
 }
@@ -52,7 +51,7 @@ async function main() {
   try {
     data = await action("getdash");
   } catch {
-    root.innerHTML = '<div class="dash-loading"><div><p>数据暂时读不出来。确认服务端在跑（npm start）。</p>'
+    root.innerHTML = '<div class="dash-loading"><div><p>页面暂时无法加载，请重试。</p>'
       + '<button class="btn primary" type="button" id="dash-retry">重新加载</button></div></div>';
     document.getElementById("dash-retry").onclick = () => location.reload();
     return;
@@ -68,7 +67,7 @@ async function main() {
       .catch(() => undefined)
       .then(() => action("saveuserstate", { key, value: snapshot }))
       .then(() => showSaveError(""))
-      .catch(() => showSaveError("刚才的修改没保存成功，请检查服务端后再试一次。"));
+      .catch(() => showSaveError("刚才的修改未能保存，请稍后重试。"));
     queues.set(key, next);
     return true;
   };
@@ -82,10 +81,16 @@ async function main() {
     storeGet: (key) => key in state ? JSON.parse(JSON.stringify(state[key])) : null,
     storeSet,
     refreshWeather: async (manual) => {
-      const result = await action("refreshweather", { manual: Boolean(manual) });
-      weatherStatus = result.status;
-      requestAnimationFrame(paintWeatherStatus);
-      return result;
+      try {
+        const result = await action("refreshweather", { manual: Boolean(manual) });
+        weatherStatus = result.status;
+        return result;
+      } catch (error) {
+        weatherStatus = { error: true, asOf: weatherStatus?.asOf };
+        throw error;
+      } finally {
+        requestAnimationFrame(paintWeatherStatus);
+      }
     },
     weatherLocation: data.weatherLocation,
     setWeatherLocation: (args) => action("setweatherlocation", args),
