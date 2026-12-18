@@ -350,9 +350,11 @@ function applyWeatherResult(result){
 function paintWeatherBits(){
   app.querySelectorAll(".sky-card").forEach(el=>el.outerHTML=weatherCardHtml());
   const photo=app.querySelector(".cal-photo"), credit=app.querySelector(".cal-weather-source");
+  const weatherSummary=app.querySelector('[data-cal-section="weather"] .cal-section-meta');
   paintCalendarWeather();
   if(credit) credit.innerHTML=weatherCredit();
   if(photo) photo.innerHTML=weatherPhoto();
+  if(weatherSummary) weatherSummary.textContent=calendarForecastText();
 }
 async function updateWeather(manual=false){
   const today=calendarToday();
@@ -426,7 +428,13 @@ function skyHtml(key,w){
     +[daily,live].filter(values=>values.length).map(values=>'<span class="sky-metrics">'+values.map(value=>'<span>'+value+'</span>').join("")+'</span>').join("")+'</div>';
 }
 function weatherPhoto(){
-  return skyHtml(calendarDate,settings.weather && weatherDay(calendarDate));
+  const w=weatherDay(calendarDate);
+  return w?skyHtml(calendarDate,w):"";
+}
+/** 为所选日期的天气折叠项显示预报摘要。 */
+function calendarForecastText(){
+  const w=weatherDay(calendarDate);
+  return w?w.label+" · "+w.lo+"°–"+w.hi+"°":"暂无预报";
 }
 function weatherCardHtml(){
   const key=calendarToday(), w=weatherDay(key);
@@ -569,17 +577,40 @@ function renderCalendar(control,revealDetails=false){
   const restoreFocus=document.activeElement===control;
   render(!revealDetails);
   if(revealDetails){
-    if(restoreFocus) $(".cal-dayhead h3",app)?.focus({preventScroll:true});
-    if(isMobile()) $(".cal-agenda",app)?.scrollIntoView({block:"start"});
-  }else if(restoreFocus){
-    const next=$$(".calendar button[data-act]",app).find(el=>el.dataset.act===act && el.dataset.key===key);
-    next?.focus({preventScroll:true});
+    const cinema=act==="film-date"?$('[data-cal-section="cinema"]',app):null;
+    if(cinema) cinema.open=true;
+    const heading=cinema?$("summary",cinema):$(".cal-dayhead h3",app);
+    if(restoreFocus) heading?.focus({preventScroll:true});
+    if(cinema) heading?.scrollIntoView({block:"nearest"});
+    else if(isMobile()) $(".cal-agenda",app)?.scrollIntoView({block:"start"});
+  }else{
+    if(act==="cal-date" || act==="cal-shift" || act==="cal-mode"){
+      const panel=$(".cal-agenda-scroll",app);
+      if(panel) panel.scrollTop=0;
+    }
+    if(restoreFocus){
+      const next=$$(".calendar button[data-act]",app).find(el=>el.dataset.act===act && el.dataset.key===key);
+      next?.focus({preventScroll:true});
+    }
   }
 }
 
 /** 提取明确的时刻用于排列日程；未标时间的来源保留原文。 */
 function eventTime(ev){
   return ev.time || (String(ev.detail||"").match(/(?:上午|下午|晚上|中午)?\s*\d{1,2}[:：]\d{2}(?:\s*[–—-]\s*\d{1,2}[:：]\d{2})?/g)||[]).map(x=>x.trim()).join("、");
+}
+
+/**
+ * 短地点或备注直接显示，长备注可单独展开阅读。
+ *
+ * @param note 日程的地点或备注
+ */
+function calendarNoteHtml(note){
+  const text=String(note||"").trim();
+  if(!text) return "";
+  const content='<p>'+esc(text)+'</p>';
+  if(text.length<=60 && !text.includes("\n")) return content;
+  return '<details class="cal-event-note"><summary>查看备注</summary>'+content+'</details>';
 }
 
 /** 日视图按时间展示详情，周视图按星期汇总，点击一项定位到当天。 */
@@ -592,12 +623,12 @@ function timelineHtml(events,first,week){
       const hour=eventTime(ev) || (ev.mine?"全天":"未定时");
       const span=ev.start===ev.end?"":monthDay(ev.start)+" – "+monthDay(ev.end);
       const label=week ? "周"+WEEK[i]+" "+Number(day.slice(8))+"日" : (hour.match(/\d{1,2}[:：]\d{2}/)||[hour])[0];
-      const hint=[ev.mine?"我的日程":"同步日程",hour!==label?hour:"",span].filter(Boolean).join(" · ");
+      const hint=[ev.mine?"我的日程":"",hour!==label?hour:"",span].filter(Boolean).join(" · ");
       const attrs=week?'button data-act="cal-detail" data-key="'+day+'"':'article';
       slots.push('<div class="cal-slot"><time>'+esc(label)+'</time><'+attrs+' class="cal-event'+(ev.mine?' mine':'')+'">'
         + (!week && ev.mine?'<button data-act="cal-edit" data-id="'+esc(ev.id)+'">编辑</button>':"")
-        + '<small>'+esc(hint)+'</small><strong>'+esc(ev.title)+'</strong>'
-        + (!week && ev.detail?'<span class="slot-info">'+esc(ev.detail)+'</span>':"")
+        + (hint?'<small>'+esc(hint)+'</small>':"")+'<strong>'+esc(ev.title)+'</strong>'
+        + (!week?calendarNoteHtml(ev.detail):"")
         + (week?'</button>':'</article>')+'</div>');
     }
   }
@@ -715,6 +746,21 @@ function westernDay(key){
   if(month===6 && weekday===0 && n>=15 && n<=21) return "父亲节";
   return fixed[key.slice(5)]||"";
 }
+
+/**
+ * 将日期详情中的附加信息放到独立的折叠区，默认收起。
+ *
+ * @param key 分组键，用于在重绘时保留展开状态
+ * @param title 分组标题
+ * @param meta 分组摘要
+ * @param content 展开后的内容
+ */
+function calendarSectionHtml(key,title,meta,content){
+  return '<details class="cal-section" data-cal-section="'+key+'"><summary><strong>'+esc(title)+'</strong>'
+    +(meta?'<span class="cal-section-meta">'+esc(meta)+'</span>':"")+icon("chevD",15)+'</summary>'
+    +'<div class="cal-section-body">'+content+'</div></details>';
+}
+
 /** 绘制日历和所选日期的安排，日期格会随屏幕切换标题或圆点预览。 */
 function calendarHtml(){
   const d=asDay(calendarDate), year=d.getUTCFullYear(), month=d.getUTCMonth();
@@ -748,9 +794,25 @@ function calendarHtml(){
   const coming=events.filter(ev=>ev.start>calendarDate).slice(0,3);
   const week=calendarMode==="week";
   const weekStart=addDays(first,-offset);
-  const weekRange=monthDay(weekStart)+" – "+monthDay(addDays(weekStart,6));
+  const weekEnd=addDays(weekStart,6), weekRange=monthDay(weekStart)+" – "+monthDay(weekEnd);
   const unit=monthly?"月":week?"周":"天";
   const period=monthly?year+"年"+(month+1)+"月":week?weekRange:monthDay(calendarDate)+" · 周"+weekDay;
+  const count=week?events.filter(ev=>ev.start<=weekEnd && ev.end>=weekStart).length:selected.length;
+  const lunar=lunarDate(calendarDate), fest=westernDay(calendarDate), dayInfo=holiday(calendarDate);
+  const tone=dayInfo.style?" "+dayInfo.style:"";
+  const subtitle=[!week&&lunar?"农历"+lunar:"",count+" 项日程"].filter(Boolean).join(" · ");
+  const entries=monthly?selected.map(ev=>{
+    const span=ev.start!==ev.end?monthDay(ev.start)+" – "+monthDay(ev.end):"";
+    const hint=[ev.time||(ev.mine?"全天":""),span,ev.mine?"我的日程":""].filter(Boolean).join(" · ");
+    return '<article class="cal-event'+(ev.mine?" mine":"")+'">'
+      + (ev.mine?'<button type="button" data-act="cal-edit" data-id="'+esc(ev.id)+'">编辑</button>':"")
+      + (hint?'<small>'+esc(hint)+'</small>':"")+'<strong>'+esc(ev.title)+'</strong>'
+      + calendarNoteHtml(ev.detail)+'</article>';
+  }):[];
+  const schedule=!monthly?timelineHtml(events,week?weekStart:calendarDate,week)
+    : entries.length?entries.slice(0,3).join("")
+      +(entries.length>3?calendarSectionHtml("more-events","更多日程",(entries.length-3)+" 项",entries.slice(3).join("")):"")
+      : '<div class="cal-empty">当天暂无日程</div>';
   return '<section class="calendar'+(monthly?"":" short")+'">'
     + '<div class="cal-head"><div class="cal-heading">'+(isMobile()?"":'<button class="cal-back" type="button" data-act="calendar-back" aria-label="返回首页">'+icon("chevR",18)+'</button>')+'<h1>日历</h1></div>'
     + '<div class="cal-actions"><button class="film-toggle" type="button" aria-pressed="'+showCinema+'" data-act="cinema-toggle">影视</button>'
@@ -763,20 +825,19 @@ function calendarHtml(){
     + '<div class="cal-layout">'
     + (calendarMode==="day"?"":'<div class="cal-paper paper"><div class="cal-week">'+WEEK.map(w=>'<span>周'+w+'</span>').join("")+'</div>'
     + '<div class="cal-grid'+(monthly?"":" strip")+'">'+cells+'</div><div class="cal-tags"><span>同步日程</span><span class="mine">我的日程</span>'+(showCinema?'<span class="cinema-key">上映</span>':'')+'</div></div>')
-    + '<aside class="cal-agenda paper"><div class="cal-agenda-scroll"><div class="cal-photo">'+weatherPhoto()+'</div><div class="cal-dayhead"><h3 tabindex="-1">'+(week?"周日程":monthDay(calendarDate)+' 周'+weekDay)
-    + (lunarDate(calendarDate)?'<small class="cal-lunar">'+(week?monthDay(calendarDate)+" · ":"")+'农历'+esc(lunarDate(calendarDate))+'</small>':"")+'</h3><span>'+(week?weekRange:selected.length+' 项日程'+(releaseToday.length?' · '+releaseToday.length+' 部上映':''))+'</span></div>'
-    + (westernDay(calendarDate)?'<div class="day-note">'+monthDay(calendarDate)+' · '+westernDay(calendarDate)+'</div>':"")
-    + (holiday(calendarDate).text?'<div class="day-note '+holiday(calendarDate).style+'">'+monthDay(calendarDate)+' · '+holiday(calendarDate).text+'</div>':"")
-    + releaseToday.map(f=>screenCard(f,false)).join("")
-    + (!monthly ? timelineHtml(events,week?weekStart:calendarDate,week) : selected.length?selected.map(ev=>'<article class="cal-event'+(ev.mine?" mine":"")+'">'
-      + (ev.mine?'<button data-act="cal-edit" data-id="'+esc(ev.id)+'">编辑</button>':"")
-      + '<small>'+esc([ev.mine?"我的日程":"同步日程",ev.start!==ev.end?monthDay(ev.start)+" – "+monthDay(ev.end):"",ev.time || (ev.mine?"全天":"")].filter(Boolean).join(" · "))+'</small>'
-      + '<strong>'+esc(ev.title)+'</strong>'+(ev.detail?'<p>'+esc(ev.detail)+'</p>':"")+'</article>').join(""):releaseToday.length?"":'<div class="cal-empty">当天暂无日程</div>')
-    + '<button class="cal-side-add" data-act="cal-edit">＋ 添加到'+monthDay(calendarDate)+'</button>'
-    + (calendarMode!=="week" && coming.length?'<div class="cal-next">接下来</div>'+coming.map(ev=>'<button class="cal-up" data-act="cal-date" data-key="'+ev.start+'"><span>'+monthDay(ev.start)+'</span><b>'+esc(ev.title)+'</b>'+icon("chevR",16)+'</button>').join(""):"")
-    + (showCinema?cinemaHtml(films):"")
-    + '</div></aside></div>'
-    + (settings.weather?'<p class="cal-source cal-weather-source">'+weatherCredit()+'</p>':"")
+    + '<aside class="cal-agenda paper"><div class="cal-agenda-inner"><div class="cal-dayhead"><div><h3 tabindex="-1">'
+    + (week?"周日程":monthDay(calendarDate)+' 周'+weekDay)+'</h3><small class="cal-day-meta">'+esc(subtitle)+'</small></div>'
+    + '<button class="cal-side-add" type="button" data-act="cal-edit" aria-label="添加到'+monthDay(calendarDate)+'">＋</button></div>'
+    + '<div class="cal-agenda-scroll">'
+    + (fest || dayInfo.text?'<div class="cal-day-notes">'+(fest?'<span class="day-note">'+esc(fest)+'</span>':"")
+      +(dayInfo.text?'<span class="day-note'+tone+'">'+esc(dayInfo.text)+'</span>':"")+'</div>':"")
+    + '<div class="cal-schedule">'+schedule+'</div>'
+    + '<div class="cal-sections">'
+    + (settings.weather?calendarSectionHtml("weather","天气",calendarForecastText(),'<div class="cal-photo">'+weatherPhoto()+'</div><div class="cal-source cal-weather-source">'+weatherCredit()+'</div>'):"")
+    + (!week && coming.length?calendarSectionHtml("upcoming","接下来",coming.length+" 项",coming.map(ev=>'<button class="cal-up" type="button" data-act="cal-date" data-key="'+ev.start+'"><span>'+monthDay(ev.start)+'</span><b>'+esc(ev.title)+'</b>'+icon("chevR",16)+'</button>').join("")):"")
+    + (showCinema?calendarSectionHtml("cinema","影视",releaseToday.length?"当天 "+releaseToday.length+" 部":"",
+      (releaseToday.length?'<h4 class="cal-release-title">当天上映</h4>'+releaseToday.map(f=>screenCard(f,false)).join(""):"")+cinemaHtml(films)):"")
+    + '</div></div></div></aside></div>'
     + '<p class="cal-source">休 · 放假　班 · 调休上班　'+(holidayPlans[year]?'<a target="_blank" rel="noopener noreferrer" href="'+holidayPlans[year].link+'">'+year+' 年国务院放假安排 ↗</a>':"该年调休安排未收录")+'</p></section>';
 }
 
@@ -811,6 +872,14 @@ function editEvent(id,watchTitle=""){
     if(entry) calendarDate=entry.start;
     dialog.close();
     render(true);
+    // 新日程如果排在折叠项里，展开后让刚保存的内容直接可见。
+    if(entry){
+      const event=$(`[data-cal-section="more-events"] [data-act="cal-edit"][data-id="${CSS.escape(entry.id)}"]`,app);
+      if(event){
+        event.closest(".cal-section").open=true;
+        event.closest(".cal-event").scrollIntoView({block:"nearest"});
+      }
+    }
   };
   $(".cancel",dialog).onclick=()=>dialog.close();
   if(old) $(".cal-remove",dialog).onclick=e=>{
@@ -850,15 +919,17 @@ function auxHtml(){
   }
   return h;
 }
-/** 预览最近的倒数日，展开后仍按日期顺序查看其余条目。 */
+/** 预览最近的倒数日，展开后在卡片内按日期顺序滚动查看全部条目。 */
 function agendaCardHtml(){
   const rows=upcoming(), limit=isMobile()?2:4;
-  const shown=state.homeExpanded.has("agenda")?rows:rows.slice(0,limit);
+  const expanded=rows.length>limit && state.homeExpanded.has("agenda");
+  const shown=expanded?rows:rows.slice(0,limit);
   return '<section class="paper rail-card agenda-card" aria-label="倒数日">'
     + '<div class="rail-card-head"><div class="agenda-heading"><h2 class="sec-title">倒数日</h2><span class="cnt">'+rows.length+' 项</span></div>'
     + '<div class="agenda-actions">'+homeMoreHtml("agenda",rows.length-limit)
     + '<button class="cal-link" type="button" data-act="calendar" aria-label="打开日历">'+icon("cal",16)+'日历</button></div></div>'
-    + agendaHtml(shown) + '</section>';
+    + '<div class="agenda-list"'+(expanded?' tabindex="0" role="region" aria-label="倒数日列表"':"")+'>'
+    + agendaHtml(shown) + '</div></section>';
 }
 
 /* ============ 任务：统计 / 筛选 / 卡片 ============ */
@@ -1201,6 +1272,9 @@ function mobileHtml(){
 
 function render(preserveScroll){
   const y = preserveScroll ? window.scrollY : 0;
+  const agendaY = preserveScroll ? $(".agenda-list[tabindex]",app)?.scrollTop : 0;
+  const calendarY = preserveScroll ? $(".cal-agenda-scroll",app)?.scrollTop : 0;
+  const calendarSections = preserveScroll ? $$("[data-cal-section][open]",app).map(section=>section.dataset.calSection) : [];
   aquarium.unmount();
   if(settings.weather) updateWeather();
   app.innerHTML = isMobile() ? mobileHtml() : desktopHtml();
@@ -1209,6 +1283,20 @@ function render(preserveScroll){
   bindSearch();
   bindDrag();
   showActiveChip();
+  // 首页的任务或设置变动导致重绘时，保留展开列表的位置。
+  if(agendaY){
+    const agendaList=$(".agenda-list[tabindex]",app);
+    if(agendaList) agendaList.scrollTop=agendaY;
+  }
+  // 日历因编辑或设置而重绘时，先恢复展开项，再恢复栏内滚动的位置。
+  for(const key of calendarSections){
+    const section=$(`[data-cal-section="${key}"]`,app);
+    if(section) section.open=true;
+  }
+  if(calendarY){
+    const panel=$(".cal-agenda-scroll",app);
+    if(panel) panel.scrollTop=calendarY;
+  }
   window.scrollTo(0, y);
 }
 /** 切换到靠后的状态时，确保横向标签栏内仍看得见所选状态。 */
@@ -1675,7 +1763,12 @@ document.addEventListener("click", e => {
     case "cinema-toggle":
       showCinema=!showCinema;
       storeSet("dash-cinema-visible",showCinema);
-      render(true); break;
+      renderCalendar(el);
+      if(showCinema){
+        const section=$('[data-cal-section="cinema"]',app);
+        if(section) section.open=true;
+      }
+      break;
     case "genre":
       genre=key;
       $(".cinema").outerHTML=cinemaHtml(movies());
