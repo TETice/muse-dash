@@ -24,7 +24,7 @@ docker compose up    # Node 版本锁死在 Dockerfile，数据挂 ./data
 
 | 路径 | 内容 |
 | --- | --- |
-| `index.html` + `client/` | Dash 前端：`app.js` 接同源接口，`legacy.js` 主界面，`farm.js` 农场（实时生长版），`aquarium.js` 水族馆（像素玻璃展厅），`ledger.js` 记账，`theme.css` 全部样式 |
+| `index.html` + `client/` | Dash 前端：`app.js` 接同源接口，`legacy.js` 主界面，`farm.js` 农场（实时生长版），`aquarium.js` 水族馆（像素玻璃展厅），`ledger.js` 记账，`boot.js` 天气开屏动画，`theme.css` 全部样式 |
 | `server/` | 零依赖 Node 服务端：`index.mjs` HTTP 与定时天气，`actions.mjs` 接口实现，`validate.mjs` 入参校验，`store.mjs` JSON 文件库，`config.mjs` 环境变量 |
 | `seed/seed.mjs` | 首次启动虚构种子，字段形状与真实数据一致、日期相对生成 |
 | `assets/wallpapers/` | 31 张真实风景壁纸（`npm start` / Docker 首次启动自动下载缺失的，已有的跳过；来源在 `client/wallpapers.js`） |
@@ -60,6 +60,8 @@ docker compose up    # Node 版本锁死在 Dockerfile，数据挂 ./data
 Dash 动态版改了什么，仓库同批更新、更新日志写清；展厅画面以像素玻璃幕墙版为准，融合新玩法时不得覆盖。细则见 [docs/REPLICATION.md](docs/REPLICATION.md) 末节。
 
 ## 更新日志
+
+- 2026-12-18：同步手机端天气修复并补天气开屏动画。手机首页只显示一张天气卡（在倒数日上方）、日历页不再重复天气卡、手机天气卡不混入自由文本提醒；新增 2 秒天气开屏（晴=阳光城市、多云/阴/雾=云缝光柱、雨/雷雨=雨后露珠、雪=积雪暖窗，冷启动播、点击跳过、reduced-motion 不播、「自定义」可关），档位认同一上海日历日的天气快照、温度小字只在快照 3 小时内显示，跨日回退晴天景不编造温度；播放埋点存 userState `dash-boot-perf-v1`（最近 10 条），新增只读接口 `getbootperf` 读回帧率/掉帧/跳过延迟，接口总数 21。
 
 - 2026-12-16：记账收入打通。短信导入分扣款 / 退款 / 入账三类，工资等真实入账经 `ingestledger` 的 `kind: "income"` 记为收入（收入六类、指纹去重、商家规则按收支隔离），与手工收入一起进收支三卡、结余、分布图、月历、分类、明细和 CSV；退款仍单独抵扣、不算收入。记账页同步为收支总览版（分布图按月 / 近 30 天 / 工资周期切换、分类图标、自定义分类区分收支），验收清单记账节已按现行界面改写。
 - 2026-12-16：记账工资周期跟随自定义发薪日。`getledger` 读 userState `dash-payday-v1`（默认 15 号、29–31 号短月钳月末），周期起点/进度/前瞻/上周期同期对比/上周期小结/近 30 天趋势发薪标记（服务端 `isPayday`，响应另带 `paydayDay`）全部按它算，不再写死 15 号；默认 15 号时数字与此前一致。自定义里改一次，倒数日和记账一起跟。

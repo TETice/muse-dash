@@ -9,7 +9,7 @@ const CATEGORIES = ["food", "transport", "shopping", "utilities", "medical",
   "entertainment", "study", "transfer", "other", "unknown"];
 const INCOME_CATEGORIES = ["salary", "bonus", "freelance", "investment", "gift", "other_income"];
 const USER_STATE_KEYS = ["dash-task-status-v1", "dash-settings-v1", "muse-dash-events-v1",
-  "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-farm-v1", "dash-aquarium-v2"];
+  "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-farm-v1", "dash-aquarium-v2", "dash-boot-perf-v1"];
 
 const bad = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -91,6 +91,7 @@ function dateKey(v, name) {
 
 const CHECKS = {
   getDash: () => ({}),
+  getBootPerf: () => ({}),
   initializeDash: () => ({}),
   updateDailyData(args) {
     if (args.profile !== undefined) profile(args.profile);

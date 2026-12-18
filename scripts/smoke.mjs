@@ -41,7 +41,7 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const health = await (await fetch(`${base}/api/health`)).json();
-  check("health", health.ok && health.actions.length === 20, `${health.actions.length} 个接口`);
+  check("health", health.ok && health.actions.length === 21, `${health.actions.length} 个接口`);
 
   const dash = await action("getdash");
   const tasks = dash.data.groups.flatMap((g) => g.items);
@@ -148,6 +148,9 @@ try {
   check("setweatherlocation 固定", (await action("setweatherlocation", { mode: "fixed" })).weatherLocation.mode === "fixed");
   check("saveuserstate", (await action("saveuserstate", { key: "dash-settings-v1", value: { scheme: "catppuccin" } })).ok);
   check("saveuserstate 发薪日", (await action("saveuserstate", { key: "dash-payday-v1", value: { day: 31 } })).ok);
+  check("getbootperf 空记录", Array.isArray((await action("getbootperf")).records));
+  await action("saveuserstate", { key: "dash-boot-perf-v1", value: [{ at: "2026-01-01T00:00:00.000Z", tier: "sunny", totalMs: 2002, frames: 120, avgFps: 60, worstFrameMs: 20, droppedFrames: 1, skipped: false, skipLatencyMs: null, skipAtMs: null, dpr: 2, viewportW: 390, viewportH: 844 }] });
+  check("getbootperf 读回埋点", (await action("getbootperf")).records[0]?.totalMs === 2002);
   const reread = await action("getdash");
   check("用户状态落盘重读", reread.userState["dash-settings-v1"]?.scheme === "catppuccin"
     && reread.userState["dash-payday-v1"]?.day === 31);
@@ -198,8 +201,10 @@ try {
   const legacy = await (await fetch(`${base}/client/legacy.js`)).text();
   check("发薪日并入倒数日", legacy.includes('dash-payday-v1') && legacy.includes('payday-pick')
     && legacy.includes('今天发薪') && legacy.includes('短月落在月末'));
+  check("天气开屏接入", legacy.includes("playBootAnimation") && legacy.includes("bootAnim"));
+  check("手机天气不重复", !legacy.includes("weatherBrief") && !legacy.includes("m-wx"));
   for (const asset of ["/client/app.js", "/client/legacy.js", "/client/farm.js", "/client/aquarium.js",
-    "/client/ledger.js", "/client/theme.css", "/assets/wallpapers/wallpaper-01.webp",
+    "/client/ledger.js", "/client/boot.js", "/client/theme.css", "/assets/wallpapers/wallpaper-01.webp",
     "/assets/wallpapers/wallpaper-31.webp"]) {
     check(`静态资源 ${asset}`, (await fetch(base + asset)).ok);
   }

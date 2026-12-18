@@ -14,6 +14,7 @@
 import { createFarm } from "./farm.js";
 import { createAquarium } from "./aquarium.js";
 import { createLedger } from "./ledger.js";
+import { playBootAnimation, BOOT_PERF_KEY } from "./boot.js";
 
 export function mountDash(bridge) {
 
@@ -148,9 +149,10 @@ let settings = {
   weather:     oldSettings.weather !== undefined ? !!oldSettings.weather : oldSettings.glance !== false,
   agenda:      oldSettings.agenda  !== undefined ? !!oldSettings.agenda  : oldSettings.comingUp !== false,
   aux:         oldSettings.aux     !== undefined ? !!oldSettings.aux     : (oldSettings.forYou !== false || oldSettings.shared !== false),
-  doneExpanded: !!oldSettings.doneExpanded
+  doneExpanded: !!oldSettings.doneExpanded,
+  bootAnim: oldSettings.bootAnim !== false
 };
-const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false};
+const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false, bootAnim:true};
 /** 明暗模式与强调色独立选择，系统切换主题时保留用户指定的颜色。 */
 function applyTheme(){
   const root=document.documentElement;
@@ -1425,6 +1427,13 @@ function themeSample(key){
   const [name,light,dark,bg,night,surface,,,,accent]=schemes[key];
   return '<i aria-hidden="true" style="--paper:'+(key==="catppuccin"?bg:surface||"#fff")+';--night:'+(night||"#242131")+';--light:'+(accent||light)+';--dark:'+dark+'">Aa</i>'+name;
 }
+/** 开屏开关下显示最近一次埋点自测结果（帧率/掉帧/跳过延迟），没有就如实说。 */
+function bootPerfHtml(){
+  const rec=(storeGet(BOOT_PERF_KEY)||[])[0];
+  const text=rec?("上次开屏 "+rec.totalMs+"ms · 约 "+rec.avgFps+"fps · 掉帧 "+rec.droppedFrames
+    +(rec.skipped?" · 跳过延迟 "+rec.skipLatencyMs+"ms":"")):"还没有开屏记录，冷启动打开一次就有。";
+  return '<p class="payday-note">'+esc(text)+'</p>';
+}
 function renderCustomize(entering){
   const seg = (act, cur, opts) => '<div class="seg3" role="group">'
     + opts.map(([k,label]) => '<button type="button" class="'+(cur===k?"active":"")+'" data-act="'+act+'" data-key="'+k+'" aria-pressed="'+(cur===k)+'">'+label+'</button>').join("")
@@ -1452,6 +1461,7 @@ function renderCustomize(entering){
     + '<h4 class="d-h">发薪日</h4>' + paydaySettingHtml()
     + '<h4 class="d-h">显示的模块</h4>'
     + sw("agenda","首页倒数日") + sw("weather","天气") + sw("aux","辅助信息")
+    + '<h4 class="d-h">开屏动画</h4>' + sw("bootAnim","天气开屏（2 秒，点击跳过）") + bootPerfHtml()
     + '<div class="dlg-actions"><button class="btn" type="button" data-act="cust-reset">恢复默认</button>'
     + '<button class="btn primary" type="button" data-act="close-modal">完成</button></div>'
     + '</div></div>';
@@ -1786,6 +1796,11 @@ document.addEventListener("keydown", e => {
 mqMobile.addEventListener("change", () => { closeMenu(); render(false); });
 
 render(false);
+/* 天气开屏：冷启动播 2 秒当日天气景，读本地快照零等待；热恢复不重播。 */
+playBootAnimation({ enabled: settings.bootAnim, storeGet, storeSet,
+  snapshot: { code: currentWeather?.weather_code ?? null,
+    label: weatherDay(calendarToday())?.label || "",
+    temp: currentWeather?.temperature_2m, place: weatherPlace, fetchedAt: forecastAt } });
 locateWeather();
 // 页面跨过当地午夜后，刷新倒数日和首页照片。
 let shownDay=calendarToday();
