@@ -319,35 +319,6 @@ function weatherIcon(label){
   return "cloud";
 }
 
-/** 绘制一段预报的天空；降水强度控制粒子数量和落下速度。 */
-function weatherScene(label){
-  const type=weatherIcon(label);
-  const heavy=/大雨|大雪|暴雨|暴雪/.test(label);
-  const cloud='<path class="wx-cloudbank" fill="#fff" d="M52 53a12 12 0 0 1 2-24 22 22 0 0 1 42-4 15 15 0 1 1 7 28Z"/>';
-  let art="";
-  if(type==="sun" || type==="cloud"){
-    art='<g class="wx-rays" stroke="#ffaf33" stroke-width="3.2" stroke-linecap="round">'
-      + Array.from({length:12},(_,i)=>'<path transform="rotate('+i*30+' 96 43)" d="M96 11v6"/>').join("")
-      + '</g><circle cx="96" cy="43" r="20" fill="#ffbd47"/><circle cx="96" cy="43" r="14" fill="#ffd46a"/>';
-  }
-  if(type==="cloud") art+='<g transform="translate(1 15) scale(.94)">'+cloud+'</g>';
-  if(["rain","snow","bolt","overcast"].includes(type)){
-    art+='<g transform="translate(45 1) scale(.82)" opacity=".5">'+cloud+'</g>'+cloud;
-  }
-  if(["rain","snow","bolt"].includes(type)){
-    const snow=type==="snow", n=heavy?20:/小雨|小雪/.test(label)?8:13;
-    for(let i=0;i<n;i++){
-      const x=50+i*61/n, y=54+i%4*6;
-      const speed=(snow?3.1:heavy ? .65 : 1.1)+(i%4)*.12;
-      const style=' style="--speed:'+speed+'s;--delay:-'+(i*0.43).toFixed(2)+'s"';
-      art+=snow ? '<circle class="wx-flake" cx="'+x+'" cy="'+y+'" r="2.1" fill="white"'+style+'/>'
-       : '<path class="wx-drop" d="M'+x+' '+y+'l-2.4 6" stroke="#3e72bc" stroke-width="2" stroke-linecap="round"'+style+'/>';
-    }
-  }
-  if(type==="bolt") art+='<path class="wx-flash" d="M84 40 69 61h11l-5 19 23-27H86l6-13Z" fill="#ffdc63" stroke="#efb23c"/>';
-  if(type==="fog" || type==="wind") art+='<g class="'+(type==="fog"?"wx-mist":"wx-gust")+'" stroke="white" stroke-width="5" fill="none" stroke-linecap="round"><path d="M36 27h84M20 43h116M48 59h74"/></g>';
-  return '<div class="wx-scene wx-'+type+'" aria-hidden="true"><svg viewBox="0 0 160 86">'+art+'</svg></div>';
-}
 /** 按当地日期匹配预报，过期后不挪用其他日期的温度。地点默认跟随手机定位，
     weatherPlace 是当前这份快照实际的地点，换城市刷新成功前不冒充新地点。 */
 let forecast=DATA.forecast, currentWeather=bridge.weather?.current || null;
@@ -374,8 +345,7 @@ function applyWeatherResult(result){
 }
 function paintWeatherBits(){
   app.querySelectorAll(".sky-card").forEach(el=>el.outerHTML=weatherCardHtml());
-  const brief=app.querySelector(".m-wx"), photo=app.querySelector(".cal-photo"), credit=app.querySelector(".cal-weather-source");
-  if(brief) brief.innerHTML=weatherBrief();
+  const photo=app.querySelector(".cal-photo"), credit=app.querySelector(".cal-weather-source");
   paintCalendarWeather();
   if(credit) credit.innerHTML=weatherCredit();
   if(photo) photo.innerHTML=weatherPhoto();
@@ -449,15 +419,13 @@ function skyHtml(key,w){
 function weatherPhoto(){
   return skyHtml(calendarDate,settings.weather && weatherDay(calendarDate));
 }
-function weatherBrief(){
-  const w=weatherDay(calendarToday());
-  return w?weatherScene(w.label)+esc(weatherPlace)+' '+w.label+' '+w.lo+'°–'+w.hi+'°':esc(weatherPlace)+" · 暂无预报";
-}
 function weatherCardHtml(){
   const key=calendarToday(), w=weatherDay(key), basics=DATA.basics||[];
+  // 自由文本提醒可能混入日程，手机首页只展示预报和实况。
+  const showReminders=!isMobile() && key===baseKey && (DATA.basicsPlace||HOME_PLACE_NAME)===weatherPlace;
   return '<section class="paper rail-card sky-card" aria-label="天气"><div class="sky-cover">'+skyHtml(key,w)
     +(w?"":'<div class="sky-copy">'+esc(weatherPlace)+' · 暂无今日预报</div>')+'</div>'
-    +(key===baseKey && (DATA.basicsPlace||HOME_PLACE_NAME)===weatherPlace?basics.map((b,i)=>'<div class="wx-row">'+icon(weatherIcon(b.label)==="leaf"?"leaf":"cloud",17)+'<span>'+esc((i===0 && w?"早间提醒 · ":"")+b.label)+'</span></div>').join(""):"")
+    +(showReminders?basics.map((b,i)=>'<div class="wx-row">'+icon(weatherIcon(b.label)==="leaf"?"leaf":"cloud",17)+'<span>'+esc((i===0 && w?"早间提醒 · ":"")+b.label)+'</span></div>').join(""):"")
     +'<button data-act="calendar" data-key="'+key+'">在日历中查看 ›</button> '+weatherCredit()+'</section>';
 }
 /** 标明上次成功取得预报的日期，区分离线内置数据。 */
@@ -1110,14 +1078,13 @@ function desktopHtml(){
     +   (rail ? '<aside class="rail">'+rail+'</aside>' : "")
     + '</div></div>';
 }
-/** 首页先显示最近安排，任务保留直接完成、改状态和打开详情的入口。 */
+/** 手机首页依次显示今日天气和最近一条倒数日，下面保留任务快捷操作。 */
 function mobileHomeHtml(){
   const needs = byStatus(TASKS, "needs_you");
   const rest = TASKS.filter(t => ["in_progress","watching","waiting"].includes(statusOf(t.item)));
   const near = settings.agenda ? upcoming()[0] : null;
-  const wx = settings.weather && weatherBrief();
-  let h = '<div class="m-date"><span>'+esc(DATA.dateLabel)+'</span>'
-    + (wx ? '<span class="m-wx">'+wx+'</span>' : "")+'</div>' + greetHtml();
+  let h = '<div class="m-date">'+esc(DATA.dateLabel)+'</div>' + greetHtml();
+  if(settings.weather) h += weatherCardHtml();
   if(near){
     const time = near.ev.time || (String(near.ev.detail||"").match(/(?:上午|下午|晚上|中午)?\s*\d{1,2}[:：]\d{2}/)||[""])[0].trim();
     const day = countdownText(near.diff);
@@ -1144,10 +1111,7 @@ function mobileHtml(){
   } else if(page === "aquarium"){
     body = aquarium.html();
   } else {
-    body = calendarHtml() + '<div class="rail">'
-      + (settings.weather ? weatherCardHtml() : "")
-      + (settings.aux ? auxHtml() : "")
-      + '</div>';
+    body = calendarHtml() + (settings.aux ? '<div class="rail">'+auxHtml()+'</div>' : "");
   }
   const n = counts().needs_you;
   const nav = [["home","首页","home"],["tasks","任务","list"],["agenda","日历","cal"],["ledger","记账","wallet"],["farm","农场","leaf"],["aquarium","水族馆","fish"]];

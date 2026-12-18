@@ -378,33 +378,13 @@ button.pill:active{transform:translateY(1px)}
   .cal-flake{transform:none}
   .cal-ripple,.cal-flash{display:none}
 }
-.wx-scene{position:relative;width:52px;height:30px;overflow:hidden;border-radius:9px;background:linear-gradient(150deg,var(--sky),#6799ce)}
-.wx-scene svg{width:100%;height:100%}
-.m-wx .wx-scene{width:32px;height:22px}
 @media(max-width:1023px){.sky-cover{margin-inline:-16px}}
 @media(max-width:760px){
   .sky-cover{margin:-16px -17px 8px}
   .sky-copy{font-size:12px;gap:2px}
   .sky-copy strong{font-size:22px}
-  .wx-scene{width:90%;height:23px}
   .festival{display:block;font-size:10px;line-height:12px;overflow-wrap:anywhere}
 }
-.wx-sun{--sky:#ffe3a5}.wx-cloud{--sky:#b5d9ff}.wx-rain{--sky:#97b5de}.wx-snow{--sky:#a5bde5}
-.wx-bolt{--sky:#8585ba}.wx-fog{--sky:#bbc6d9}.wx-wind{--sky:#a9cfee}.wx-overcast{--sky:#a2b1c7}
-.wx-cloudbank{animation:wxDrift 7s ease-in-out infinite alternate}
-.wx-rays{transform-origin:96px 43px;animation:wxSpin 25s linear infinite}
-.wx-drop{animation:wxFall var(--speed) linear infinite;animation-delay:var(--delay)}
-.wx-flake{animation:wxSnow var(--speed) ease-in-out infinite;animation-delay:var(--delay)}
-.wx-mist{animation:wxDrift 4s ease-in-out infinite alternate}
-.wx-gust{stroke-dasharray:65 140;animation:wxWind 2.8s linear infinite}
-.wx-flash{animation:wxBolt 5s ease-in-out infinite}
-@keyframes wxDrift{from{transform:translateX(-11px)}to{transform:translateX(13px)}}
-@keyframes wxSpin{to{transform:rotate(360deg)}}
-@keyframes wxFall{from{transform:translate(5px,-7px);opacity:0}20%,70%{opacity:1}to{transform:translate(-9px,30px);opacity:0}}
-@keyframes wxSnow{0%{transform:translate(0,-4px);opacity:0}30%{opacity:1}55%{transform:translate(6px,14px)}100%{transform:translate(-6px,34px);opacity:0}}
-@keyframes wxWind{to{stroke-dashoffset:-205}}
-@keyframes wxBolt{0%,68%,100%{opacity:.38}78%{opacity:1}}
-[data-dark=true] .wx-scene{filter:brightness(.78)}
 .lens-face .lunar-label{margin-top:4px;font-size:11px}
 .lens-face:has(.lunar-label) b{font-size:37px}
 .cal-lunar{display:block;font-size:12px;color:var(--muted);line-height:16px;white-space:nowrap}
@@ -581,10 +561,7 @@ body:has(.panel) .toast{top:12px;bottom:auto;width:max-content}
   .icon-btn,.search-trigger,.cust-btn{width:44px;height:44px}
   .search-trigger,.cust-btn{padding:0;background:transparent;box-shadow:none;border:none;color:var(--ink2);justify-content:center}
   .page{padding:12px 14px calc(90px + var(--bottom-padding,0px))}
-  .m-date{display:flex;align-items:center;justify-content:space-between;gap:6px;color:var(--muted);font-size:12.5px;font-weight:550;
-    font-variant-numeric:tabular-nums;margin:0 2px 10px;flex-wrap:wrap}
-  .m-wx{display:flex;align-items:center;gap:6px}
-  .m-date svg{color:var(--brand)}
+  .m-date{color:var(--muted);font-size:12.5px;font-weight:550;font-variant-numeric:tabular-nums;margin:0 2px 10px}
   .greet{display:block;min-height:0;padding:15px 17px 10px;margin-bottom:10px;border-radius:16px}
   .greet{height:98px}
   .greet::after{background:linear-gradient(95deg,#f5effff7,#efe6ffbd 37%,#3021511a 74%)}
@@ -639,6 +616,7 @@ body:has(.panel) .toast{top:12px;bottom:auto;width:max-content}
   .kcol-head{display:none}
   .kcol .task{cursor:pointer}
   .rail-card{padding:16px 17px 12px}
+  .mobile-home .sky-card{margin-bottom:10px}
   .nearest{display:flex;gap:10px;align-items:center;width:100%;padding:13px 14px;text-align:left;min-height:54px;border-radius:13px;
     font-size:13.5px;line-height:1.5}
   .nearest>svg{color:var(--brand)}
