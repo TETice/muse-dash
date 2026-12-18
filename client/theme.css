@@ -120,8 +120,9 @@ svg{display:block;flex:none}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(318px,29%);gap:24px;align-items:start}
 .layout.full{grid-template-columns:minmax(0,1fr)}
 .main-col,.task-copy{min-width:0}
-.rail{display:flex;flex-direction:column;gap:16px;min-width:0;position:sticky;top:82px}
-.rail:has(.agenda-card .home-more[aria-expanded=true]){position:static}
+.rail{--rail-top:82px;display:flex;flex-direction:column;gap:16px;min-width:0;position:sticky;top:var(--rail-top)}
+/* 倒数日展开后侧栏仍吸顶，高度不足时可在侧栏内查看下方的卡片。 */
+.layout>.rail:has(.agenda-list[tabindex]){max-height:calc(100dvh - var(--rail-top) - 12px);overflow-y:auto}
 .dash-copyright{margin-top:24px;padding-top:14px;border-top:1px solid var(--line);text-align:center;color:var(--muted);font-size:12px}
 .task-title,.task-summary,.ag-body,.d-title,.d-detail,.d-lead,.d-info,.opt-card,.cmp,.reply-options,.task-meta,.wx-text{overflow-wrap:anywhere}
 .paper{background:linear-gradient(180deg,var(--sheen),transparent 64px),var(--surface);
@@ -949,7 +950,7 @@ body:has(#eventEditor[open]){overflow:hidden}
 .dash-save-error{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(18px + var(--bottom-padding,0px));z-index:120;background:#7a271a;color:white;border-radius:12px;padding:10px 14px;font-size:13px;box-shadow:var(--shadow-pop)}
 
 /* 倒数日和日历详情共用卡片内滚动样式。 */
-.agenda-list[tabindex],.calendar:not(.short) .cal-agenda-scroll{
+.layout>.rail:has(.agenda-list[tabindex]),.agenda-list[tabindex],.calendar:not(.short) .cal-agenda-scroll{
   overscroll-behavior-y:contain;scrollbar-width:thin;scrollbar-color:var(--line-2) transparent}
 .agenda-list[tabindex]::-webkit-scrollbar,.calendar:not(.short) .cal-agenda-scroll::-webkit-scrollbar{width:6px}
 .agenda-list[tabindex]::-webkit-scrollbar-track,.calendar:not(.short) .cal-agenda-scroll::-webkit-scrollbar-track{background:transparent}
