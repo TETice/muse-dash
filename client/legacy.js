@@ -327,6 +327,7 @@ function weatherIcon(label){
 /** 按当地日期匹配预报，过期后不挪用其他日期的温度。地点默认跟随手机定位，
     weatherPlace 是当前这份快照实际的地点，换城市刷新成功前不冒充新地点。 */
 let forecast=DATA.forecast, currentWeather=bridge.weather?.current || null;
+let weatherSource=bridge.weather?.source || forecast?.source || "";
 const HOME_PLACE_NAME=bridge.homePlace?.name || "上海";
 let weatherPlace=bridge.weather?.place || HOME_PLACE_NAME;
 let weatherLoc=bridge.weatherLocation || {mode:"follow",denied:false,lat:null,lon:null,name:null};
@@ -340,12 +341,13 @@ function weatherDay(key){
   return WEATHER_LABELS[code]?{label:WEATHER_LABELS[code],hi:Math.round(hi),lo:Math.round(lo),rain:forecast.precipitation_probability_max?.[i]}:null;
 }
 
-/** 服务端按当前地点（定位坐标或固定城市）从 Open-Meteo 更新；失败保留上次快照，状态行如实说明。 */
+/** 同步服务端返回的快照，地点、来源和更新时间跟随同一份预报。 */
 function applyWeatherResult(result){
   if(!result?.forecast) return;
   forecast=result.forecast;
   currentWeather=result.current || null;
   forecastAt=result.fetchedAt ? Date.parse(result.fetchedAt) : 0;
+  weatherSource=result.source || forecast.source || "";
   if(result.place) weatherPlace=result.place;
 }
 function paintWeatherBits(){
@@ -377,11 +379,11 @@ async function refreshForPlace(){
   retryAt=0;
   if(state.mobilePage !== "aquarium") render(true);
 }
-/** 只在打开 Dash 或设置里手动点时请求一次定位，不后台追踪；坐标先砍到小数点后 2 位再存。
-    被拒就记住、不再自动弹窗，回退固定城市，设置里可手动重新开启。 */
+/** 仅在打开页面或手动定位时申请权限。被拒后读取服务端保留的快照，设置里可重新定位。 */
 function locateWeather(manual=false){
   if(weatherLoc.mode !== "follow" || (weatherLoc.denied && !manual) || !navigator.geolocation) return;
   navigator.geolocation.getCurrentPosition(async pos => {
+    if(weatherLoc.mode !== "follow") return;
     const lat=Math.round(pos.coords.latitude*100)/100, lon=Math.round(pos.coords.longitude*100)/100;
     if(!manual && !weatherLoc.denied && weatherLoc.lat !== null
       && Math.abs(weatherLoc.lat-lat) < 0.02 && Math.abs(weatherLoc.lon-lon) < 0.02) return;
@@ -391,12 +393,15 @@ function locateWeather(manual=false){
     await refreshForPlace();
     if(manual){ toast("天气地点已切换到"+weatherPlace); if(!modalWrap.hidden) renderCustomize(); }
   }, async error => {
+    if(weatherLoc.mode !== "follow") return;
     if(error && error.code === 1){
-      try{ weatherLoc=(await bridge.setWeatherLocation({mode:"follow",denied:true})).weatherLocation; }catch{}
-      if(weatherPlace !== HOME_PLACE_NAME) await refreshForPlace();
+      try{
+        weatherLoc=(await bridge.setWeatherLocation({mode:"follow",denied:true})).weatherLocation;
+        await refreshForPlace();
+      }catch{}
     }
     if(manual){
-      toast(error && error.code === 1 ? "定位被拒绝，天气先按"+HOME_PLACE_NAME+"显示" : "这次没定到位，天气先按"+weatherPlace+"显示");
+      toast((error?.code === 1 ? "定位被拒绝" : "这次没定到位")+"，当前显示"+weatherPlace+"天气");
       if(!modalWrap.hidden) renderCustomize();
     }
   }, {timeout:10000, maximumAge:600000});
@@ -437,18 +442,31 @@ function calendarForecastText(){
   const w=weatherDay(calendarDate);
   return w?w.label+" · "+w.lo+"°–"+w.hi+"°":"暂无预报";
 }
+
+/** 只展示同一天、同地点的天气提示，从旧的混合提醒中取有明确天气含义的分句。 */
+function weatherRemindersHtml(key){
+  if((DATA.basicsDate || baseKey)!==key || DATA.basicsPlace!==weatherPlace) return "";
+  const advice=/天气|气温|温差|体感|降温|保暖|添衣|加衣|穿厚|冷空气|高温|低温|防晒|紫外线|有雨|下雨|降雨|降水|[小中大暴阵细毛]雨|[带备撑](?:一把|把)?伞|雨伞|雨具|雨衣|积水|[雨冰霜]雪|有雪|下雪|路面结冰|大风|阵风|风寒|阴天|晴天|多云|雾霾|大雾|能见度|空气质量|AQI|PM2\.5|(?:最高|最低)\s*[+-]?\d+(?:\.\d+)?\s*[°℃度]/i;
+  const agenda=/门诊|医院|就医|复诊|复查|挂号|注射|打针|接种|第[一二三四五六七八九十\d]+针|听力检测|取药|病历|预约|会议|面试|身份证|赶车|登机/;
+  const reminders=(DATA.basics || []).map(({label}) => String(label || "").split(/[\n，,。；;]+/)
+    .map((part) => part.trim()).filter((part) => advice.test(part) && !agenda.test(part)).join("，")).filter(Boolean);
+  if(!reminders.length) return "";
+  return '<div class="sky-reminders"><h3>出行提醒</h3><ul>'
+    +reminders.map((label)=>'<li>'+esc(label)+'</li>').join("")+'</ul></div>';
+}
+
 function weatherCardHtml(){
   const key=calendarToday(), w=weatherDay(key);
-  // 首页两端都从预报和实况取数据，避免自由文本提醒混入日程。
   return '<section class="paper rail-card sky-card" aria-label="天气"><div class="sky-cover">'+skyHtml(key,w)
     +(w?"":'<div class="sky-copy">'+esc(weatherPlace)+' · 暂无今日预报</div>')+'</div>'
+    +weatherRemindersHtml(key)
     +'<div class="sky-foot"><button class="sky-calendar" type="button" data-act="calendar" data-key="'+key+'" aria-label="在日历中查看今日天气">'+icon("cal",15)+'日历</button>'+weatherCredit()+'</div></section>';
 }
-/** 标明上次成功取得预报的日期，区分离线内置数据。 */
+/** 显示当前快照的实际来源和日期，只有 Open-Meteo 的预报附上该站链接。 */
 function weatherCredit(){
   const when=forecastAt?new Date(forecastAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 更新":forecast?.time?.length?monthDay(forecast.time[0])+" 数据":"等待更新";
-  const source=forecast?.source && !forecastAt ? esc(forecast.source) : '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>';
-  return '<span class="weather-credit">'+source+' · '+when+'</span><button class="weather-refresh-btn" type="button" data-act="refresh-weather">刷新天气</button><span data-weather-status role="status"></span>';
+  const source=weatherSource==="Open-Meteo" ? '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>' : esc(weatherSource);
+  return '<span class="weather-credit">'+(source?source+' · ':"")+when+'</span><button class="weather-refresh-btn" type="button" data-act="refresh-weather">刷新天气</button><span data-weather-status role="status"></span>';
 }
 /** 日历格子的真实天气元素：数量克制，雨就稀稀落落几丝，不加模糊层和重色罩，
     格子保持本身底色，日期、农历和事件条始终在上层清晰可读。位置按日期定种子，不跳。 */
@@ -1607,7 +1625,7 @@ function renderCustomize(entering){
     + '<h4 class="d-h">天气地点</h4>' + seg("weather-loc", weatherLoc.mode, [["follow","跟随定位"],["fixed","固定"+HOME_PLACE_NAME]])
     + '<div class="switch-row"><span class="lbl" style="font-size:13px;color:var(--muted)">'
     + (weatherLoc.mode === "fixed" ? "固定"+HOME_PLACE_NAME+"，已清除定位坐标"
-      : weatherLoc.denied ? "定位被拒绝，先按"+HOME_PLACE_NAME+"显示"
+      : weatherLoc.denied ? "定位被拒绝，当前显示"+esc(weatherPlace)+"天气"
       : weatherLoc.name ? "当前地点 · "+esc(weatherLoc.name)+"（只在打开 Dash 时定位）"
       : "打开 Dash 时定位一次，定不到先按"+HOME_PLACE_NAME)
     + '</span>' + (weatherLoc.mode === "follow" ? '<button class="btn" type="button" data-act="weather-locate">立即定位</button>' : "") + '</div>'

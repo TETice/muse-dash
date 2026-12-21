@@ -334,6 +334,9 @@ button.pill:active{transform:translateY(1px)}
 .sky-copy strong{font-weight:550;font-size:28px;line-height:1.2}
 .sky-metrics{display:flex;flex-wrap:wrap;gap:2px 10px}
 .sky-metrics>span{white-space:nowrap}
+.sky-reminders{padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:5px;color:var(--ink2);overflow-wrap:anywhere}
+.sky-reminders h3{font-size:13px;margin:0 0 4px}
+.sky-reminders ul{display:grid;gap:4px;margin:0;padding-inline-start:1.2em;font-size:12.5px;line-height:1.5}
 .sky-foot,.cal-weather-source{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
 .weather-credit{order:-1;flex:1 1 126px;overflow-wrap:anywhere}
 .sky-calendar{display:inline-flex;align-items:center;gap:4px;min-height:36px;color:var(--brand);font-weight:650;white-space:nowrap}

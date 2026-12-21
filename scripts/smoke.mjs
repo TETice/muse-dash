@@ -44,6 +44,7 @@ try {
   check("health", health.ok && health.actions.length === 21, `${health.actions.length} 个接口`);
 
   const dash = await action("getdash");
+  check("内置预报如实返回示例来源", dash.weather.fetchedAt === null && dash.weather.source === dash.data.forecast.source);
   const tasks = dash.data.groups.flatMap((g) => g.items);
   check("getdash 种子是满的", tasks.length >= 8 && dash.data.agenda.later.length >= 4
     && dash.data.screen.films.length >= 6 && dash.data.forecast.time.length === 7,
@@ -274,6 +275,35 @@ try {
   const weather = await action("refreshweather", { manual: true });
   check("refreshweather", Array.isArray(weather.forecast.time),
     weather.status.error ? `Open-Meteo 拉不到，已如实记录：${weather.status.error}` : `Open-Meteo 真数据 ${weather.place} ${weather.current?.temperature_2m}°`);
+
+  const reminderPlace = "天气定位测试地点";
+  const source = "备用天气测试来源";
+  const forecast = dash.data.forecast;
+  await action("updateforecast", { forecast, place: reminderPlace, lat: 30.25, lon: 120.16, source });
+  await action("updatebasics", { basics: [{ label: "今天降雨，请带伞" }], basicsPlace: reminderPlace });
+  const withReminder = await action("getdash");
+  check("当天出行提醒和实际预报来源可读取", withReminder.data.basicsDate === ledger.today
+    && withReminder.data.basics[0].label === "今天降雨，请带伞" && withReminder.data.basicsPlace === reminderPlace
+    && withReminder.weather.fetchedAt && withReminder.weather.source === source);
+  await action("updatedailydata", { basics: [{ label: "早晚温差较大" }], basicsPlace: reminderPlace });
+  const withDailyReminder = await action("getdash");
+  check("每日刷新同步记录出行提醒日期", withDailyReminder.data.basicsDate === ledger.today
+    && withDailyReminder.data.basics[0].label === "早晚温差较大");
+  await action("setweatherlocation", { mode: "follow", denied: true });
+  const blockedTick = await action("refreshweather");
+  const blockedManual = await action("refreshweather", { manual: true });
+  check("定位被拒，定时和手动刷新保留原地点、来源和时间", [blockedTick, blockedManual].every((snapshot) =>
+    snapshot.skipped && snapshot.status.locationPaused && snapshot.place === reminderPlace
+    && snapshot.source === source && snapshot.fetchedAt === withReminder.weather.fetchedAt));
+  const blockedImport = await action("updateforecast", { forecast, source: "无地点的导入" });
+  const { name: homeName, lat: homeLat, lon: homeLon } = dash.homePlace;
+  const blockedHomeImport = await action("updateforecast", { forecast, place: homeName, lat: homeLat, lon: homeLon, source });
+  check("默认城市导入不会覆盖保留的定位天气", blockedImport.skipped && blockedHomeImport.skipped
+    && (await action("getdash")).weather.place === reminderPlace);
+  await action("setweatherlocation", { mode: "fixed" });
+  await action("updateforecast", { forecast, source });
+  const fixedSnapshot = await action("getdash");
+  check("主动切换固定城市恢复更新", !fixedSnapshot.weatherStatus.locationPaused && fixedSnapshot.weather.place === homeName);
 
   // 非法入参整批拒绝
   const badRes = await fetch(`${base}/api/actions/ingestledger`, {

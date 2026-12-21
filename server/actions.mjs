@@ -11,7 +11,7 @@ import { getState, putBlob } from "./store.mjs";
 import { validate } from "./validate.mjs";
 const TIME_ZONE = "Asia/Shanghai";
 // 天气地点：默认跟随手机定位（打开 Dash 时请求一次，坐标只存小数点后 2 位），
-// 没有坐标、定位被拒或切到固定模式时回退固定城市。设置存 user_state 独立键。
+// 没有可用位置时用固定城市。定位被拒后优先保留已有的定位天气，等待用户重新定位。
 const LOCATION_KEY = "dash-weather-location-v1";
 const HOME_PLACE = config.homePlace;
 const openMeteoUrl = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
@@ -30,8 +30,19 @@ async function saveCore(data) {
 async function loadWeather() {
     return getState().weather;
 }
-async function saveWeather(forecast, current, source, fetchedAt, place) {
+function saveWeather(forecast, current, source, fetchedAt, place) {
     getState().weather = { forecast, current, source, fetchedAt, place: place.name, lat: place.lat, lon: place.lon };
+}
+/** 初始化和刷新都从同一份快照读取实况、来源、时间和地点。没有快照时显示内置数据的来源。 */
+function weatherInfo(weather, fallbackForecast) {
+    return {
+        current: weather?.current ?? null,
+        fetchedAt: weather?.fetchedAt?.toISOString() ?? null,
+        source: weather ? weather.source || weather.forecast?.source || null : fallbackForecast?.source ?? null,
+        place: weather?.place ?? HOME_PLACE.name,
+        lat: weather?.lat ?? HOME_PLACE.lat,
+        lon: weather?.lon ?? HOME_PLACE.lon,
+    };
 }
 async function loadWeatherLocation() {
     const row = getState().userState[LOCATION_KEY];
@@ -41,15 +52,25 @@ async function loadWeatherLocation() {
 async function saveWeatherLocation(location) {
     getState().userState[LOCATION_KEY] = { value: location, updatedAt: new Date() };
 }
-/** 实际查天气的地点：跟随定位且有坐标、没被拒才用坐标，其余回退固定城市。 */
+/** 可以主动查询的地点：跟随定位且有坐标、没被拒才用坐标，其余使用固定城市。 */
 function effectivePlace(location) {
     if (location.mode === "follow" && !location.denied && location.lat !== null && location.lon !== null) {
         return { lat: location.lat, lon: location.lon, name: location.name ?? "当前位置" };
     }
     return HOME_PLACE;
 }
+/** 判断快照是否属于正在使用的地点，同时比较地名和坐标，避免同名地点切换时串数据。 */
+function sameWeatherPlace(snapshot, place) {
+    return snapshot.name === place.name && snapshot.lat === place.lat && snapshot.lon === place.lon;
+}
+/** 跟随定位被拒且已有其他地点的快照时，保留天气并暂停查询上次的位置。 */
+function holdsLocatedWeather(location, weather) {
+    if (location.mode !== "follow" || !location.denied || !weather?.place) return false;
+    return weather.place !== HOME_PLACE.name || (Number.isFinite(weather.lat) && Number.isFinite(weather.lon)
+        && (weather.lat !== HOME_PLACE.lat || weather.lon !== HOME_PLACE.lon));
+}
 /** 天气刷新状态（形状与动态版 refreshStatus 一致）：失败保留上次快照并如实记录。 */
-function weatherStatus() {
+function weatherStatus(locationPaused = false) {
     const s = getState().weatherStatus;
     return {
         key: "dash-weather",
@@ -59,21 +80,31 @@ function weatherStatus() {
         late: Boolean(s.asOf && Date.now() - Date.parse(s.asOf) > 3 * 3600000 && shanghaiHour() >= 7),
         runningUntil: s.runningUntil ?? null,
         error: s.error ?? null,
+        locationPaused,
         items: {},
     };
 }
+/** 仅保存仍对应当前地点的刷新结果，位置改变或出现更新的请求后忽略旧回包。 */
 async function refreshWeatherData(place) {
     const state = getState();
-    state.weatherStatus = { ...state.weatherStatus, attemptedAt: new Date().toISOString(), running: true, runningUntil: new Date(Date.now() + 30000).toISOString() };
+    const running = { ...state.weatherStatus, attemptedAt: new Date().toISOString(), running: true, runningUntil: new Date(Date.now() + 30000).toISOString() };
+    state.weatherStatus = running;
     try {
         const payload = await fetchOpenMeteo(AbortSignal.timeout(30000), place);
-        await saveWeather(payload.forecast, payload.current, payload.source, payload.fetchedAt, payload.place);
-        state.weatherStatus = { asOf: payload.fetchedAt.toISOString(), attemptedAt: state.weatherStatus.attemptedAt, running: false, runningUntil: null, error: null };
+        const location = await loadWeatherLocation();
+        if (state.weatherStatus !== running) return;
+        if (holdsLocatedWeather(location, state.weather) || !sameWeatherPlace(effectivePlace(location), place)) {
+            state.weatherStatus = { ...running, running: false, runningUntil: null };
+            return;
+        }
+        saveWeather(payload.forecast, payload.current, payload.source, payload.fetchedAt, payload.place);
+        state.weatherStatus = { asOf: payload.fetchedAt.toISOString(), attemptedAt: running.attemptedAt, running: false, runningUntil: null, error: null };
     }
     catch (error) {
-        state.weatherStatus = { ...state.weatherStatus, running: false, runningUntil: null, error: error instanceof Error ? error.message : String(error) };
+        if (state.weatherStatus === running) {
+            state.weatherStatus = { ...running, running: false, runningUntil: null, error: error instanceof Error ? error.message : String(error) };
+        }
     }
-    return weatherStatus();
 }
 /** 坐标转区/市级地名（区/市级）；接口失败就叫「当前位置」，不编地名。 */
 async function reverseGeocode(lat, lon) {
@@ -629,19 +660,13 @@ export const Actions = {
         const state = getState();
         const { data, updatedAt } = await loadCore();
         const weather = await loadWeather();
+        const location = await loadWeatherLocation();
         return {
             data: weather ? { ...data, forecast: weather.forecast } : data,
             userState: Object.fromEntries(await Promise.all(Object.entries(state.userState).map(async ([key, row]) => [key, key === AQUARIUM_KEY ? await presentAquariumAlbum(row.value) : row.value]))),
-            weather: {
-                current: weather?.current ?? null,
-                fetchedAt: weather?.fetchedAt.toISOString() ?? null,
-                source: weather?.source ?? "Open-Meteo",
-                place: weather?.place ?? HOME_PLACE.name,
-                lat: weather?.lat ?? HOME_PLACE.lat,
-                lon: weather?.lon ?? HOME_PLACE.lon,
-            },
-            weatherLocation: await loadWeatherLocation(),
-            weatherStatus: weatherStatus(),
+            weather: weatherInfo(weather, data.forecast),
+            weatherLocation: location,
+            weatherStatus: weatherStatus(holdsLocatedWeather(location, weather)),
             coreUpdatedAt: updatedAt.toISOString(),
             // 前端设置页「固定城市」文案用；动态版没有这个字段（城市写死在界面里）。
             homePlace: HOME_PLACE,
@@ -660,7 +685,7 @@ export const Actions = {
             ...(args.dateLabel !== undefined ? { dateLabel: args.dateLabel } : {}),
             ...(args.groups !== undefined ? { groups: args.groups } : {}),
             ...(args.agenda !== undefined ? { agenda: args.agenda } : {}),
-            ...(args.basics !== undefined ? { basics: args.basics } : {}),
+            ...(args.basics !== undefined ? { basics: args.basics, basicsDate: shanghaiToday() } : {}),
             ...(args.basicsPlace !== undefined ? { basicsPlace: args.basicsPlace } : {}),
             ...(args.healthTip !== undefined ? { healthTip: args.healthTip } : {}),
             ...(args.modules !== undefined ? { modules: args.modules } : {}),
@@ -674,6 +699,7 @@ export const Actions = {
         const now = await saveCore({
             ...data,
             basics: args.basics,
+            basicsDate: shanghaiToday(),
             ...(args.basicsPlace !== undefined ? { basicsPlace: args.basicsPlace } : {}),
             ...(args.updatedAt !== undefined ? { updatedAt: args.updatedAt } : {}),
             ...(args.healthTip !== undefined ? { healthTip: args.healthTip } : {}),
@@ -684,9 +710,16 @@ export const Actions = {
         const fetchedAt = args.fetchedAt ? new Date(args.fetchedAt) : new Date();
         if (Number.isNaN(fetchedAt.getTime()))
             throw new Error("fetchedAt 不是有效时间");
-        await loadCore();
-        const current = effectivePlace(await loadWeatherLocation());
-        await saveWeather(args.forecast, args.current ?? null, args.source, fetchedAt, {
+        const location = await loadWeatherLocation();
+        const weather = await loadWeather();
+        // 导入的预报只有显式指定了其他坐标，才允许替换定位被拒后保留的快照。
+        const hasTarget = Number.isFinite(args.lat) && Number.isFinite(args.lon);
+        if (holdsLocatedWeather(location, weather)
+            && (!hasTarget || (args.lat === HOME_PLACE.lat && args.lon === HOME_PLACE.lon))) {
+            return { ok: true, skipped: true, fetchedAt: weather.fetchedAt?.toISOString() ?? null };
+        }
+        const current = effectivePlace(location);
+        saveWeather(args.forecast, args.current ?? null, args.source, fetchedAt, {
             name: args.place ?? current.name,
             lat: args.lat ?? current.lat,
             lon: args.lon ?? current.lon,
@@ -727,23 +760,18 @@ export const Actions = {
     async refreshWeather(args) {
         const { data } = await loadCore();
         const hour = shanghaiHour();
-        const snapshot = (weather) => ({
-            forecast: weather?.forecast ?? data.forecast,
-            current: weather?.current ?? null,
-            fetchedAt: weather?.fetchedAt.toISOString() ?? null,
-            source: weather?.source ?? "Open-Meteo",
-            place: weather?.place ?? HOME_PLACE.name,
-            lat: weather?.lat ?? HOME_PLACE.lat,
-            lon: weather?.lon ?? HOME_PLACE.lon,
-        });
-        if (!args.manual && (hour < 7 || hour > 23)) {
-            return { skipped: true, ...snapshot(await loadWeather()), status: weatherStatus() };
+        let location = await loadWeatherLocation(), weather = await loadWeather();
+        const skipped = holdsLocatedWeather(location, weather) || (!args.manual && (hour < 7 || hour > 23));
+        if (!skipped) {
+            await refreshWeatherData(effectivePlace(location));
+            location = await loadWeatherLocation();
+            weather = await loadWeather();
         }
-        const place = effectivePlace(await loadWeatherLocation());
-        // 天气源暂时连不上时也正常返回：上次快照 + 已记录的失败状态，页面如实标注，不整页报错。
-        const status = await refreshWeatherData(place);
-        const weather = await loadWeather();
-        return { skipped: false, ...snapshot(weather), status };
+        return {
+            skipped, forecast: weather?.forecast ?? data.forecast,
+            ...weatherInfo(weather, data.forecast),
+            status: weatherStatus(holdsLocatedWeather(location, weather)),
+        };
     },
     async ingestLedger(args) {
         const now = new Date();

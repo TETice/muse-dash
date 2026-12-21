@@ -30,13 +30,14 @@ function showSaveError(message) {
   el.textContent = message;
 }
 
-/** 天气刷新状态行：只在失败 / 进行中 / 迟到时出现，和动态版一样如实标注。 */
+/** 说明天气更新状态，包括定位权限导致保留上次预报的情况。 */
 let weatherStatus = null;
 function paintWeatherStatus() {
   const slot = document.querySelector("[data-weather-status]");
   if (!slot) return;
   const s = weatherStatus;
   const text = !s ? ""
+    : s.locationPaused ? "定位未授权，显示上次获取的预报。"
     : s.running ? "天气更新中…"
     : s.error ? (s.asOf ? "暂时无法更新，仍显示上次预报。" : "天气暂时无法更新。")
     : s.late ? "天气更新比平时慢。"

@@ -119,7 +119,7 @@ curl -s -X POST localhost:3000/api/actions -H 'content-type: application/json' \
 - 页面空白/报错：服务端日志 + 浏览器控制台；先确认 `npm start` 在跑、端口没被占
 - 数据是旧的/空的：删掉 `data/` 重启（种子只在数据文件不存在时写一次）
 - 天气不对：看天气卡状态行和 `data/dash.json` 的 `weatherStatus`；
-  定位被拒会回退固定城市，设置里可重新定位
+  定位被拒时优先保留上次定位预报，设置里可重新定位或主动切换固定城市。
 - 界面和动态版不一样：比对 `client/` 文件版本——同步纪律见 README「版本同步」
 
 ## 版本同步纪律

@@ -41,7 +41,7 @@
 // Core —— 核心数据单行文档
 { "profile": { "firstName": "示例用户", "city": "示例城市", "timezone": "Asia/Shanghai" },
   "updatedAt": "…", "dateLabel": "…", "groups": [], "agenda": {}, "basics": [ { "label": "…" } ],
-  "basicsPlace": "示例城市", "forecast": {}, "modules": [], "shared": [], "screen": {} }
+  "basicsPlace": "示例城市", "basicsDate": "2026-01-01", "forecast": {}, "modules": [], "shared": [], "screen": {} }
 // healthTip 为 schema 里的可选字段 { text, source?, date?, sourceUrl? }，当前界面未启用
 
 // WeatherLocation —— 坐标只存小数点后 2 位
@@ -80,11 +80,11 @@
   "weather": { "current": /* CurrentWeather | null */, "fetchedAt": "…|null",
                "source": "Open-Meteo", "place": "示例城市", "lat": 30.00, "lon": 120.00 },
   "weatherLocation": /* WeatherLocation */,
-  "weatherStatus": /* 刷新状态：是否运行中、上次成功时间、错误、是否迟到 */,
+  "weatherStatus": /* 刷新状态：是否运行中、上次成功时间、错误、是否迟到、定位权限导致暂停（locationPaused） */,
   "coreUpdatedAt": "…" }
 ```
 
-每日刷新查预报应先读 `weatherLocation`：无坐标 / 被拒 / 固定模式时用固定城市。
+每日刷新先读 `weatherLocation` 和 `weatherStatus`。无坐标或固定模式可使用固定城市。定位被拒时，若 `locationPaused` 为 `true`，保留已取得的定位预报，跳过固定城市的更新。
 
 ### `initializeDash`（initializedash）
 
@@ -99,7 +99,7 @@
 
 ### `updateBasics`（updatebasics）
 
-更新天气出行提醒与空气质量。`basicsPlace` 填当前地点名，与天气快照地点不一致时页面隐藏提醒不冒充；AQI 须来自当地生态环境部门或中国环境监测总站并注明站点与时间，缺失则省略。
+更新天气出行提醒与空气质量。填写与天气快照一致的 `basicsPlace`，每条提醒只填天气相关内容。写入 `basics` 时会记录上海日期，首页仅显示同一天且同地点的提醒。AQI 须来自当地生态环境部门或中国环境监测总站并注明站点与时间，缺失则省略。
 
 - 请求：`{ basics, basicsPlace?, updatedAt?, healthTip? }`
 - 响应：`{ ok, coreUpdatedAt }`
@@ -109,7 +109,7 @@
 写入独立核验过的七日预报与可选实况，作为最近天气快照。备用源须在 `source` 注明；`place/lat/lon` 不传则按当前地点记。
 
 - 请求：`{ forecast, current?: CurrentWeather | null, source = "Open-Meteo", fetchedAt?, place?, lat?, lon? }`
-- 响应：`{ ok, fetchedAt }`
+- 响应：`{ ok, fetchedAt, skipped? }`。保留上次定位预报期间，缺少完整坐标或指向固定城市的导入返回 `skipped: true`，沿用快照时间。
 
 ### `updateScreen`（updatescreen）
 
@@ -126,7 +126,7 @@
 
 ### `refreshWeather`（refreshweather）
 
-服务端从 Open-Meteo 拉当前地点的当前天气与七日预报并存快照（记下地点）。定时调用只在当地时间 07:00–23:00 执行，时段外 `skipped: true`；`manual: true` 为用户手动刷新，不受时段限制。失败保留上次快照并记录失败状态。
+服务端从 Open-Meteo 拉当前地点的实况与七日预报。定时调用只在当地时间 07:00–23:00 执行，时段外返回 `skipped: true`，手动刷新不受时段限制。定位被拒且已有定位快照时，手动和定时刷新都跳过，保留原地点、来源和更新时间。主动切换固定城市或重新定位成功即可恢复刷新。查询失败时保留上次快照并记录失败状态。
 
 - 请求：`{ manual = false }`
 - 响应：`{ skipped, forecast, current | null, fetchedAt | null, source, place, lat, lon, status }`
