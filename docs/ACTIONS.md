@@ -178,16 +178,20 @@
 
 ### `getLedger`（getledger）
 
-记账板块的全部数据，服务端一次算好。默认净额：已配对退款按原扣款日期抵扣，待确认配对的退款计入总额并在分类挂「退款待确认」，无候选退款不抵扣只在 `refundSummary` 明示；`basis: "gross"` 回到毛额。带搜索条件时明细跨月查全部，筛选只作用于明细不改指标。工资周期起点跟随 userState `dash-payday-v1`（自定义发薪日 1–31，缺省 15 号、短月钳月末），进度/前瞻/同期对比/上周期小结/趋势发薪标记全部按它算。
+记账板块的全部数据，服务端一次算好。默认净额：已配对退款按原扣款日期抵扣，待确认配对的退款计入总额并在分类挂「退款待确认」，无候选退款不抵扣只在 `refundSummary` 明示；`basis: "gross"` 回到毛额。明细筛选不改变总览指标。明确传入 `period` 或日期段时，搜索限制在该区间内。为兼容既有调用，未传区间的关键词或金额搜索可跨月查全部。工资周期起点跟随 userState `dash-payday-v1`（自定义发薪日 1–31，缺省 15 号、短月钳月末），进度/前瞻/同期对比/上周期小结/趋势发薪标记全部按它算。
 
 - 请求：
 
 ```jsonc
 { "month": "2026-01",            // 明细月份，缺省当月
+  "period": "month" | "recent" | "cycle" | "all",
+  "from": "2026-01-01", "to": "2026-01-20", // 可选闭区间，优先于 period
+  "kind": "expense" | "income",   // 不传时同时显示收支
+  "refundId": 12,                 // 查找该退款之前尚有可抵扣余额的原扣款
   "category": "food",            // 明细分类过滤
   "basis": "net" | "gross",
-  "q": "面馆",                    // 匹配商家原名 / 显示名 / 渠道
-  "minCents": 5000, "maxCents": 20000,   // 按扣款原额
+  "q": "面馆 微信",               // 空格分隔关键词，匹配商家原名、显示名、渠道或备注
+  "minCents": 5000, "maxCents": 20000,   // 按账目原额，单位为分
   "limit": 100,                  // 1–500
   "offset": 0 }
 ```
@@ -197,11 +201,14 @@
 ```jsonc
 { "ok": true, "generatedAt": "…", "today": "2026-01-20", "currentMonth": "2026-01",
   "basis": "net", "scopeNote": "口径一句话", "hasData": true, "dataStartDate": "2025-10-01",
+  // 三种收支区间包含 expenseCents、incomeCents、balanceCents（结余）及 categorizedExpenseCents（分类合计）
 
   // 双指标。Metric = { totalCents, count, dailyAvgCents, elapsedDays,
   //                    refundDeductedCents, refundDeductedCount }（毛额口径退款两项为 0）
   "monthMetric": { /* Metric */, "label": "…", "startDate": "2026-01-01" },
   "cycleMetric": { /* Metric */, "startDate": "2026-01-15", "endDate": "2026-02-14", "cycleDays": 31 },
+  "budget": { "salaryPeriod": "month" | "cycle", "salary": { /* BudgetPlan */, "salaryCount": 1 },
+              "custom": null /* 或 BudgetPlan */ },
 
   "categorySummary": { "month": [ { "category": "food", "totalCents": 0, "count": 0, "share": 0.3 } ],
                        "cycle": [ /* 同上 */ ] },
@@ -237,18 +244,27 @@
                         "matchStatus": "ambiguous" | "unmatched", "smsRaw": "…",
                         "candidates": [ { "id": 3, "txnAt": "…", "date": "…", "amountCents": 0,
                                           "merchant": "…", "displayMerchant": "…",
-                                          "category": "shopping", "channel": "支付宝" } ] } ],
+                                          "category": "shopping", "channel": "支付宝", "remainingCents": 0 } ] } ],
   "refundSummary": { "ambiguousCents": 0, "ambiguousCount": 0, "unmatchedCents": 0, "unmatchedCount": 0 },
   "subscriptions": [ { "name": "示例云盘会员", "count": 3, "everyDays": 30,
                        "amountCents": 2500, "lastDate": "…" } ],    // 克制规则，可为空
 
-  "detailMonth": "2026-01", "searchActive": false, "detailTotalCents": 0,
+  "detailMonth": "2026-01", "searchActive": false, "detailTotalCents": 0, "detailIncomeCents": 0,
   "entries": [ /* LedgerEntry[]，当前页 */ ],
   "daySubtotals": [ { "date": "…", "totalCents": 0, "count": 0 } ],
   "entriesTotal": 0,
   "sync": { "lastSyncedAt": null, "lastAttemptAt": null, "lastRunNewCount": null,
             "lastRunStatus": "ok" | "failed" | "never", "lastRunNote": null, "consecutiveFailures": 0 } }
 ```
+
+### `saveLedgerBudget`（saveledgerbudget）
+
+保存工资预算区间或一份自定义预算。只传要修改的设置，另一项会保留。工资预算默认取当前自然月，可切换到当前发薪周期。工资总额只统计所选区间截至今天、收入分类为 `salary` 的已记账入账。
+
+- 请求格式为 `{ salaryPeriod?: "month" | "cycle", custom?: { from, to, limitCents } }`，至少传一项。自定义日期使用 `YYYY-MM-DD`，首尾两天都计入，金额为整数分。
+- 响应格式为 `{ ok: true }`。重新请求 `getLedger` 取得计算结果。
+- `BudgetPlan` 包含 `from`、`to`、`status`（`upcoming`、`active` 或 `ended`）、`limitCents`、`spentCents`、`remainingCents`、`remainingDays`、`totalDays` 和 `dailyCents`。预算日期采用上海时区。
+- 支出统计至今天或预算最后一天，已配对退款按原扣款日期抵扣。生效中的预算用余额除以含今天的剩余天数，向下取整到分，超支时每天可花金额为 0。未开始的计划按全期计算拟定日均。已结束或没有工资入账时，`dailyCents` 返回 `null`。
 
 ### `updateEntryCategory`（updateentrycategory）
 

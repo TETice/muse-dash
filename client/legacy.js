@@ -197,6 +197,7 @@ const farm = createFarm({ storeGet, storeSet, esc, toast: (m) => toast(m), reren
 const ledger = createLedger({
   esc,
   fetchLedger: (args) => bridge.fetchLedger(args),
+  saveBudget: (args) => bridge.saveLedgerBudget(args),
   updateCategory: (args) => bridge.updateEntryCategory(args),
   saveCategory: (args) => bridge.saveLedgerCategory(args),
   saveExpense: (args) => bridge.saveLedgerExpense(args),

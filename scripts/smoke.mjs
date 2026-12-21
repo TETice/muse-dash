@@ -41,7 +41,7 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const health = await (await fetch(`${base}/api/health`)).json();
-  check("health", health.ok && health.actions.length === 20, `${health.actions.length} 个接口`);
+  check("health", health.ok && health.actions.length === 21, `${health.actions.length} 个接口`);
 
   const dash = await action("getdash");
   const tasks = dash.data.groups.flatMap((g) => g.items);
@@ -58,6 +58,9 @@ try {
   check("getledger 退款三档", ledger.refundSummary.ambiguousCount === 1 && ledger.refundSummary.unmatchedCount >= 1
     && ledger.entriesTotal > 0, `待确认 ${ledger.refundSummary.ambiguousCount} / 待核对 ${ledger.refundSummary.unmatchedCount}`);
   check("getledger 小结与订阅", ledger.cycleSummary !== null && ledger.dailyTrend.length === 30);
+  check("旧账本默认使用自然月，没有工资时不估算额度", ledger.budget.salaryPeriod === "month"
+    && ledger.budget.salary.from === ledger.today.slice(0, 7) + "-01"
+    && ledger.budget.salary.limitCents === null && ledger.budget.salary.dailyCents === null && ledger.budget.custom === null);
   const gross = await action("getledger", { basis: "gross", limit: 5, offset: 0 });
   check("getledger 毛额", gross.basis === "gross" && gross.monthMetric.refundDeductedCents === 0);
 
@@ -134,9 +137,40 @@ try {
     && ov2.calendar.incomeCategories.some((r) => r.category === "salary" && r.totalCents === 700000)
     && ov2.recentOverview.incomeCents === 1200000 && ov2.cycleOverview.incomeCents >= 700000,
     `本月收入 ¥${(ov2.calendar.incomeCents / 100).toFixed(2)}（短信工资+手工，退款未计）`);
+  const salaryBudget = ov2.budget.salary;
+  check("工资预算按实际入账，含今天且每天额度向下取整", salaryBudget.limitCents === 700000
+    && salaryBudget.salaryCount === 1 && salaryBudget.remainingCents === 700000 - salaryBudget.spentCents
+    && salaryBudget.dailyCents === Math.floor(Math.max(0, salaryBudget.remainingCents) / salaryBudget.remainingDays));
   const dayOnly = await action("getledger", { compact: true, from: ledger.today, to: ledger.today, limit: 50, offset: 0 });
   check("getledger 日期段明细", dayOnly.entries.some((e) => e.id === manual.entry.id)
     && dayOnly.entries.every((e) => e.date === ledger.today));
+  const previousDate = new Date(ledger.today + "T00:00:00Z");
+  previousDate.setUTCDate(0);
+  const historical = await action("saveledgerexpense", {
+    requestId: "smoke-history-0001", amountCents: 8800, date: previousDate.toISOString().slice(0, 10),
+    category: "utilities", note: "AB12 共享办公",
+  });
+  const lookup = await action("getledger", { compact: true, period: "all", kind: "expense", q: "ＡＢ１２ 办公", minCents: 8800, maxCents: 8800 });
+  const cycleOnly = await action("getledger", { compact: true, period: "cycle", kind: "income" });
+  check("跨月查账与工资周期筛选", lookup.entriesTotal === 1 && lookup.entries[0].id === historical.entry.id
+    && lookup.detailTotalCents === 8800 && lookup.calendar.incomeCents === ov2.calendar.incomeCents
+    && cycleOnly.entries.every((e) => e.kind === "income" && e.date >= cycleOnly.cycleOverview.from)
+    && cycleOnly.detailIncomeCents === cycleOnly.cycleOverview.incomeCents
+    && cycleOnly.cycleOverview.balanceCents === cycleOnly.cycleOverview.incomeCents - cycleOnly.cycleOverview.expenseCents);
+  const refundAt = Date.parse(ledger.today + "T04:00:00Z"), windowStart = refundAt - 30 * 86400000;
+  const edgeRows = [
+    { kind: "expense", txnAt: new Date(windowStart - 1).toISOString(), merchant: "窗口外示例", amountCents: 987654, category: "shopping", smsRaw: "窗口外扣款", fingerprint: "smoke-window-older" },
+    { kind: "expense", txnAt: new Date(windowStart).toISOString(), merchant: "窗口起点示例", amountCents: 987654, category: "shopping", smsRaw: "窗口起点扣款", fingerprint: "smoke-window-start" },
+    { kind: "expense", txnAt: new Date(refundAt + 1).toISOString(), merchant: "退款后示例", amountCents: 987654, category: "shopping", smsRaw: "退款后扣款", fingerprint: "smoke-window-later" },
+    { kind: "refund", txnAt: new Date(refundAt).toISOString(), amountCents: 987654, smsRaw: "退款窗口边界", fingerprint: "smoke-window-refund" },
+  ];
+  const edge = await action("ingestledger", { source: "sms_auto", entries: edgeRows });
+  const edgeEntry = await action("getledger", { period: "all", q: "窗口起点示例", limit: 5 });
+  check("退款窗口含起点且不匹配退款后的原扣款", edge.refundsMatched === 1
+    && edgeEntry.entries[0]?.refunds[0]?.deductedCents === 987654);
+  const reviewed = await action("getledger", { kind: "expense", period: "all", refundId: edgeEntry.entries[0].refunds[0].id,
+    minCents: 987654, maxCents: 987654, limit: 5 });
+  check("退款查找在分页前排除已退完和晚于退款的扣款", reviewed.entriesTotal === 1 && reviewed.entries[0].merchant === "窗口外示例");
   const csv = await action("exportledgercsv", { scope: "all" });
   check("exportledgercsv", csv.csv.startsWith("﻿") && csv.rowCount > 50
     && csv.csv.includes("备注") && csv.csv.includes("加班餐") && csv.csv.includes("'=冒烟手工"), `${csv.rowCount} 行`);
@@ -186,6 +220,57 @@ try {
   check("getledger 默认发薪日 15 号", ledger.paydayDay === 15
     && ledger.dailyTrend.every((d) => d.isPayday === d.date.endsWith("-15")));
 
+  // 预算统计区间含首尾，未来计划不计已有支出，结束后不再摊日均。
+  const nextYear = Number(custom.today.slice(0, 4)) + 1;
+  const future = { from: `${nextYear}-12-30`, to: `${nextYear + 1}-01-02`, limitCents: 10001 };
+  await action("saveledgerbudget", { custom: future });
+  await action("saveledgerbudget", { salaryPeriod: "cycle" });
+  const planned = (await action("getledger", { compact: true })).budget;
+  check("跨年自定义计划与工资预算各自保存", planned.custom.from === future.from && planned.custom.to === future.to
+    && planned.custom.status === "upcoming" && planned.custom.remainingDays === 4 && planned.custom.spentCents === 0
+    && planned.custom.dailyCents === 2500 && planned.salaryPeriod === "cycle"
+    && planned.salary.from === expectStart && days(planned.salary.to, expectNext) === 1 && planned.salary.limitCents === 700000);
+  await action("saveledgerbudget", { custom: { from: historical.entry.date, to: historical.entry.date, limitCents: 500 } });
+  const ended = (await action("getledger", { compact: true })).budget;
+  check("已结束预算只计区间内支出", ended.custom.status === "ended" && ended.custom.remainingDays === 0
+    && ended.custom.totalDays === 1 && ended.custom.dailyCents === null && ended.custom.spentCents >= historical.entry.amountCents
+    && ended.custom.remainingCents < 0 && ended.salaryPeriod === "cycle");
+  const oneDay = { from: custom.today, to: custom.today, limitCents: 1500 };
+  await action("saveledgerbudget", { custom: oneDay });
+  const debit = { txnAt: custom.today + "T04:00:00Z", amountCents: 873, smsRaw: "预算退款测试扣款" };
+  await action("ingestledger", { source: "sms_auto", entries: [
+    { ...debit, category: "food", merchant: "预算测试餐费", fingerprint: "smoke-budget-food" },
+    { ...debit, category: "shopping", merchant: "预算测试购物", fingerprint: "smoke-budget-shopping" },
+  ] });
+  const beforeRefund = (await action("getledger", { compact: true, basis: "gross" })).budget.custom;
+  const refundFixture = {
+    kind: "refund", txnAt: custom.today + "T14:00:00Z", amountCents: debit.amountCents,
+    smsRaw: "预算退款测试退款", fingerprint: "smoke-budget-refund",
+  };
+  await action("ingestledger", { source: "sms_auto", entries: [refundFixture] });
+  const pendingBudget = await action("getledger", { compact: true });
+  const refund = pendingBudget.pendingRefunds.find((row) => row.smsRaw === refundFixture.smsRaw);
+  check("当天预算超支归零，待配对退款暂不恢复额度", beforeRefund.status === "active" && beforeRefund.totalDays === 1
+    && beforeRefund.remainingDays === 1 && beforeRefund.remainingCents < 0 && beforeRefund.dailyCents === 0
+    && refund?.matchStatus === "ambiguous" && pendingBudget.budget.custom.spentCents === beforeRefund.spentCents);
+  await action("linkrefund", { refundId: refund.id, entryId: refund.candidates.find((row) => row.merchant === "预算测试餐费").id });
+  const afterRefund = (await action("getledger", { compact: true, basis: "gross" })).budget.custom;
+  check("已配对退款恢复预算额度，独立于总览口径", afterRefund.spentCents === beforeRefund.spentCents - refund.amountCents);
+  const invalidPlans = [{ ...oneDay, from: "2026-13-01" }, { ...oneDay, from: "2027-02-29" },
+    { ...oneDay, from: future.from }, { ...oneDay, limitCents: 0 }];
+  for (const plan of invalidPlans) {
+    const res = await fetch(`${base}/api/actions/saveledgerbudget`, {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ salaryPeriod: "month", custom: plan }),
+    });
+    if (res.status !== 400) throw new Error("应拒绝不合法的预算日期或金额");
+  }
+  const afterRejection = (await action("getledger", { compact: true })).budget;
+  const stored = JSON.parse(fs.readFileSync(path.join(dataDir, "dash.json"), "utf8")).ledger.budget;
+  check("错误预算被整批拒绝，已保存的计划正确落盘", afterRejection.salaryPeriod === "cycle"
+    && afterRejection.custom.from === oneDay.from && afterRejection.custom.limitCents === oneDay.limitCents
+    && stored.salaryPeriod === "cycle" && stored.custom.to === oneDay.to && stored.custom.limitCents === oneDay.limitCents);
+
   const weather = await action("refreshweather", { manual: true });
   check("refreshweather", Array.isArray(weather.forecast.time),
     weather.status.error ? `Open-Meteo 拉不到，已如实记录：${weather.status.error}` : `Open-Meteo 真数据 ${weather.place} ${weather.current?.temperature_2m}°`);
@@ -196,6 +281,10 @@ try {
     body: JSON.stringify({ source: "sms_auto", entries: [{ txnAt: "x", amountCents: -1, smsRaw: "x", fingerprint: "short" }] }),
   });
   check("非法账目被拒绝", badRes.status === 400);
+  const badFilter = await fetch(`${base}/api/actions/getledger`, {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ minCents: 500, maxCents: 100 }),
+  });
+  check("反向金额范围被拒绝", badFilter.status === 400);
   check("数据目录不对外", (await fetch(`${base}/data/dash.json`)).status === 404
     && (await fetch(`${base}/server/index.mjs`)).status === 404);
 

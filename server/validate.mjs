@@ -84,8 +84,8 @@ function screen(v) {
 const MONTH = /^\d{4}-\d{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 function dateKey(v, name) {
-  if (typeof v !== "string" || !DATE.test(v)
-    || new Date(Date.parse(`${v}T00:00:00Z`)).toISOString().slice(0, 10) !== v) bad(`${name} 要真实日期 YYYY-MM-DD`);
+  const at = typeof v === "string" && DATE.test(v) ? Date.parse(`${v}T00:00:00Z`) : NaN;
+  if (!Number.isFinite(at) || new Date(at).toISOString().slice(0, 10) !== v) bad(`${name} 要真实日期 YYYY-MM-DD`);
   return v;
 }
 
@@ -148,17 +148,35 @@ const CHECKS = {
   getLedger(args) {
     if (args.month !== undefined && !MONTH.test(args.month)) bad("month 要 YYYY-MM");
     if (args.category !== undefined) str(args.category, "category", { min: 1, max: 40 });
-    if (args.period !== undefined) oneOf(args.period, ["recent", "month"], "period");
-    if (Boolean(args.from) !== Boolean(args.to)) bad("明细日期段要同时传 from 和 to");
-    if (args.from) { dateKey(args.from, "from"); dateKey(args.to, "to"); if (args.from > args.to) bad("明细日期段不正确"); }
+    if (args.period !== undefined) oneOf(args.period, ["recent", "month", "cycle", "all"], "period");
+    if ((args.from !== undefined) !== (args.to !== undefined)) bad("明细日期段要同时传 from 和 to");
+    if (args.from !== undefined) { dateKey(args.from, "from"); dateKey(args.to, "to"); if (args.from > args.to) bad("明细日期段不正确"); }
+    if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "kind");
+    if (args.refundId !== undefined) int(args.refundId, "refundId", { min: 1 });
     if (args.basis !== undefined) oneOf(args.basis, ["net", "gross"], "basis");
     if (args.q !== undefined) str(args.q, "q", { max: 80 });
     for (const k of ["minCents", "maxCents"]) if (args[k] !== undefined) int(args[k], k, { min: 0 });
+    if (args.minCents != null && args.maxCents != null && args.minCents > args.maxCents) bad("最低金额不能高于最高金额");
     return {
       ...args,
       limit: args.limit === undefined ? 100 : int(args.limit, "limit", { min: 1, max: 500 }),
       offset: args.offset === undefined ? 0 : int(args.offset, "offset", { min: 0 }),
     };
+  },
+  /** 只保留已校验的预算设置，起止日期允许为同一天。 */
+  saveLedgerBudget(args) {
+    const { salaryPeriod, custom } = args;
+    if (salaryPeriod === undefined && custom === undefined) bad("请填写预算设置");
+    const settings = {};
+    if (salaryPeriod !== undefined) settings.salaryPeriod = oneOf(salaryPeriod, ["month", "cycle"], "工资预算区间");
+    if (custom !== undefined) {
+      obj(custom, "自定义预算");
+      const from = dateKey(custom.from, "开始日期"), to = dateKey(custom.to, "结束日期");
+      if (from > to) bad("结束日期不能早于开始日期");
+      const limitCents = int(custom.limitCents, "预算金额", { min: 1, max: 100000000 });
+      settings.custom = { from, to, limitCents };
+    }
+    return settings;
   },
   saveLedgerCategory(args) {
     str(args.name, "name", { min: 1, max: 20 });

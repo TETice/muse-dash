@@ -95,6 +95,7 @@ async function main() {
     weatherLocation: data.weatherLocation,
     setWeatherLocation: (args) => action("setweatherlocation", args),
     fetchLedger: (args) => action("getledger", args),
+    saveLedgerBudget: (args) => action("saveledgerbudget", args),
     updateEntryCategory: (args) => action("updateentrycategory", args),
     saveLedgerCategory: (args) => action("saveledgercategory", args),
     saveLedgerExpense: (args) => action("saveledgerexpense", args),

@@ -241,16 +241,38 @@ function paydayDate(month, day) {
 }
 const inRange = (rows, start, end) => rows.filter((r) => r.txnAt >= start && r.txnAt < end);
 const sumCents = (rows) => rows.reduce((sum, r) => sum + r.amountCents, 0);
+/**
+ * 按预算起止日期统计截至今天的净支出，把可用余额分摊到含今天的剩余天数。
+ * @param limitCents 预算总额，尚无工资入账时为 null
+ * @param refunded 已配对退款按原扣款编号汇总后的抵扣金额
+ */
+function budgetSummary({ today, from, to, limitCents, rows, refunded }) {
+    const status = today < from ? "upcoming" : today > to ? "ended" : "active";
+    const spentThrough = today < to ? today : to;
+    const end = new Date(shanghaiMidnight(spentThrough).getTime() + 86400000);
+    const spentCents = status === "upcoming" ? 0 : inRange(rows, shanghaiMidnight(from), end)
+        .reduce((sum, row) => sum + row.amountCents - (refunded.get(row.id) ?? 0), 0);
+    const remainingCents = limitCents == null ? null : limitCents - spentCents;
+    const remainingDays = status === "ended" ? 0 : daysBetween(today < from ? from : today, to) + 1;
+    return {
+        from, to, status, limitCents, spentCents, remainingCents, remainingDays,
+        totalDays: daysBetween(from, to) + 1,
+        dailyCents: remainingCents != null && remainingDays ? Math.floor(Math.max(0, remainingCents) / remainingDays) : null,
+    };
+}
+
 /** 分类汇总按当前口径金额算：净额下全额退款行金额 0 且不计笔数。
  *  share 的分母是分类合计本身（不含「退款待确认」挂账行），界面另行对平总额。 */
 function categorySummary(rows, amountOf) {
-    const total = rows.reduce((sum, r) => sum + amountOf(r), 0);
+    let total = 0;
     const byCategory = new Map();
     for (const row of rows) {
-        if (amountOf(row) <= 0)
+        const amount = amountOf(row);
+        total += amount;
+        if (amount <= 0)
             continue;
         const item = byCategory.get(row.category) ?? { totalCents: 0, count: 0 };
-        item.totalCents += amountOf(row);
+        item.totalCents += amount;
         item.count += 1;
         byCategory.set(row.category, item);
     }
@@ -286,13 +308,29 @@ function refundedByEntry(refunds) {
     }
     return map;
 }
+/**
+ * 在按时间倒序的扣款里定位退款当时的交易，只读退款前 30 天窗口内的余额。
+ *
+ * @param refund 当前退款
+ * @param entries 按时间和编号倒序排列的扣款
+ * @param refunded 每笔扣款已经抵扣的金额
+ */
 function refundWindow(refund, entries, refunded) {
     const remaining = (e) => e.amountCents - (refunded.get(e.id) ?? 0);
-    return {
-        remaining,
-        rows: entries.filter((e) => e.kind !== "income" && e.txnAt <= refund.txnAt
-            && refund.txnAt.getTime() - e.txnAt.getTime() <= REFUND_WINDOW_MS && remaining(e) > 0),
-    };
+    const end = refund.txnAt.getTime(), start = end - REFUND_WINDOW_MS;
+    let first = 0, last = entries.length;
+    while (first < last) {
+        const middle = Math.floor((first + last) / 2);
+        if (entries[middle].txnAt.getTime() > end) first = middle + 1;
+        else last = middle;
+    }
+    const rows = [];
+    for (let i = first; i < entries.length; i++) {
+        const entry = entries[i];
+        if (entry.txnAt.getTime() < start) break;
+        if (remaining(entry) > 0) rows.push(entry);
+    }
+    return { rows, remaining };
 }
 const refundSameMerchant = (refund, e) => Boolean(refund.merchant && e.merchant && normalizeMerchant(refund.merchant) === normalizeMerchant(e.merchant));
 /** 用户点选时能看到的候选：同额未退完的 + 同商家的，时间近的在前。 */
@@ -301,7 +339,6 @@ function refundCandidates(refund, entries, refunded) {
     return rows
         .filter((e) => (e.amountCents === refund.amountCents && remaining(e) >= refund.amountCents)
         || refundSameMerchant(refund, e))
-        .sort((a, b) => b.txnAt.getTime() - a.txnAt.getTime() || b.id - a.id)
         .slice(0, 6);
 }
 function evaluateRefund(refund, entries, refunded) {
@@ -557,7 +594,8 @@ async function backfillChannels(rows) {
  *  已配上的与用户手动结果纹丝不动，重跑同一批结果不变。 */
 async function autoMatchRefunds(entries, refunds) {
     // 手工记录没有银行流水依据，只有用户明确选择时才能与导入的退款配对。
-    const bankEntries = entries.filter((entry) => entry.source !== "manual");
+    const bankEntries = entries.filter((entry) => entry.source !== "manual" && entry.kind !== "income")
+        .sort((a, b) => b.txnAt - a.txnAt || b.id - a.id);
     const refunded = refundedByEntry(refunds);
     const pending = refunds
         .filter((r) => r.matchOrigin === "auto" && (r.matchStatus === "unmatched" || r.matchStatus === "ambiguous"))
@@ -764,6 +802,7 @@ export const Actions = {
         const rules = new Map(ledger.merchantRules.map((rule) => [normalizeMerchant(rule.merchant), rule.category]));
         const knownEntries = new Set(ledger.entries.map((r) => r.smsFingerprint));
         const insertedRows = [];
+        let entryId = nextId(ledger.entries);
         for (const { entry, txnAt } of bankEntries) {
             if (knownEntries.has(entry.fingerprint))
                 continue; // 指纹冲突跳过，旧行永不更新
@@ -773,7 +812,7 @@ export const Actions = {
             const ruleHit = entry.merchant ? rules.get(merchantRuleKey(kind, entry.merchant)) : undefined;
             const ruleCategory = ruleHit && ledgerCategoryKind(ledger, ruleHit) === kind ? ruleHit : undefined;
             const row = {
-                id: nextId(ledger.entries), txnAt,
+                id: entryId++, txnAt,
                 amountCents: entry.amountCents,
                 merchant: entry.merchant ?? null,
                 kind,
@@ -794,11 +833,12 @@ export const Actions = {
         // 已配上的与用户手动结果不被重配覆盖。新扣款进来也顺带重试旧的未配退款。
         const knownRefunds = new Set(ledger.refunds.map((r) => r.smsFingerprint));
         const insertedRefunds = [];
+        let refundId = nextId(ledger.refunds);
         for (const { entry, txnAt } of refundItems) {
             if (knownRefunds.has(entry.fingerprint))
                 continue;
             const row = {
-                id: nextId(ledger.refunds), txnAt,
+                id: refundId++, txnAt,
                 amountCents: entry.amountCents,
                 merchant: entry.merchant ?? null,
                 channel: entry.channel ?? extractChannel(entry.smsRaw),
@@ -845,6 +885,12 @@ export const Actions = {
             refundsMatched, refundsAmbiguous, refundsUnmatched,
             consecutiveFailures: 0, lastSyncedAt: now.toISOString(),
         };
+    },
+    /** 保存工资周期或自定义计划，修改一种预算时保留另一种设置。 */
+    async saveLedgerBudget(args) {
+        const ledger = getState().ledger;
+        ledger.budget = { ...ledger.budget, ...args };
+        return { ok: true };
     },
     async saveLedgerCategory(args) {
         const ledger = getState().ledger;
@@ -910,11 +956,17 @@ export const Actions = {
         const compact = args.compact === true;
         const net = basis === "net";
         const ledger = getState().ledger;
-        if (args.category && !ledgerCategoryKind(ledger, args.category)) throw new Error("请选择有效的分类");
+        if (args.category) {
+            const categoryKind = ledgerCategoryKind(ledger, args.category);
+            if (!categoryKind) throw new Error("请选择有效的分类");
+            if (args.kind && args.kind !== categoryKind) throw new Error("请选择对应收支类型的分类");
+        }
         const allRows = ledger.entries.slice().sort((a, b) => b.txnAt - a.txnAt || b.id - a.id);
         const rows = allRows.filter((row) => row.kind !== "income");
         const income = allRows.filter((row) => row.kind === "income");
         const refunds = ledger.refunds;
+        const reviewRefund = args.refundId === undefined ? null : refunds.find((refund) => refund.id === args.refundId);
+        if (args.refundId !== undefined && !reviewRefund) throw new Error("这笔退款不存在");
         const sync = loadLedgerSync();
         const hiddenRows = ledger.hiddenSubscriptions;
         const aliasRows = ledger.aliases;
@@ -927,6 +979,14 @@ export const Actions = {
          * 一笔的日期）、分类先挂「退款待确认」不摊；无候选不抵扣，只明示。
          * 毛额口径一切回到第一轮的数。原扣款行永不删改。 */
         const refunded = refundedByEntry(refunds);
+        const matchedByEntry = new Map();
+        for (const refund of refunds) {
+            if (refund.matchStatus !== "matched" || refund.matchedEntryId == null) continue;
+            const list = matchedByEntry.get(refund.matchedEntryId);
+            if (list) list.push(refund);
+            else matchedByEntry.set(refund.matchedEntryId, [refund]);
+        }
+        const presentEntry = (row) => presentLedgerEntry(row, matchedByEntry.get(row.id), aliases);
         const effective = (row) => net ? row.amountCents - (refunded.get(row.id) ?? 0) : row.amountCents;
         const bankRows = rows.filter((row) => row.source !== "manual");
         const ambiguous = refunds.filter((r) => r.matchStatus === "ambiguous").map((refund) => ({
@@ -938,8 +998,7 @@ export const Actions = {
             - ambiguousIn(start, end).reduce((sum, a) => sum + a.refund.amountCents, 0);
         const metric = (subset, elapsedDays, start, end) => {
             const pending = ambiguousIn(start, end);
-            const matchedHere = net ? refunds.filter((r) => r.matchStatus === "matched"
-                && r.matchedEntryId != null && subset.some((e) => e.id === r.matchedEntryId)) : [];
+            const matchedHere = net ? subset.flatMap((row) => matchedByEntry.get(row.id) ?? []) : [];
             const totalCents = rangeTotal(subset, start, end);
             return {
                 totalCents,
@@ -962,6 +1021,19 @@ export const Actions = {
             ? currentMonth : shiftMonth(currentMonth, -1);
         const cycleStart = paydayDate(cycleStartMonth, paydayDay);
         const nextCycleStart = paydayDate(shiftMonth(cycleStartMonth, 1), paydayDay);
+        const cycleLastDay = addDays(nextCycleStart, -1);
+        const monthLastDay = addDays(`${shiftMonth(currentMonth, 1)}-01`, -1);
+        // 工资取所选周期内的实际入账。预算只扣除已配对的退款，和总览的口径开关独立。
+        const salaryPeriod = ledger.budget?.salaryPeriod ?? "month";
+        const salaryFrom = salaryPeriod === "cycle" ? cycleStart : monthStart;
+        const salaryTo = salaryPeriod === "cycle" ? cycleLastDay : monthLastDay;
+        const salaryRows = inRange(income, shanghaiMidnight(salaryFrom), untilTomorrow)
+            .filter((row) => row.category === "salary");
+        const salaryBudget = budgetSummary({ today, from: salaryFrom, to: salaryTo,
+            limitCents: salaryRows.length ? sumCents(salaryRows) : null, rows, refunded });
+        const customBudget = ledger.budget?.custom
+            ? budgetSummary({ today, ...ledger.budget.custom, rows, refunded })
+            : null;
         const cycleRows = inRange(rows, shanghaiMidnight(cycleStart), untilTomorrow);
         const cycleElapsed = daysBetween(cycleStart, today) + 1;
         const monthMetric = metric(monthRows, monthElapsed, shanghaiMidnight(monthStart), untilTomorrow);
@@ -1064,7 +1136,7 @@ export const Actions = {
             refundDeductedCount: summaryMetric.refundDeductedCount,
             topEntries: (compact ? [] : summaryRows).filter((r) => effective(r) > 0)
                 .sort((a, b) => effective(b) - effective(a) || b.txnAt.getTime() - a.txnAt.getTime())
-                .slice(0, 5).map((r) => presentLedgerEntry(r, refunds, aliases)),
+                .slice(0, 5).map(presentEntry),
             merchantTop: [...summaryMerchants.entries()]
                 .map(([name, item]) => ({ name, ...item }))
                 .sort((a, b) => b.totalCents - a.totalCents || b.count - a.count)
@@ -1083,7 +1155,7 @@ export const Actions = {
         // 本月最大五笔；商家排行按显示名合并同品牌，记账以来口径。
         const monthTopEntries = (compact ? [] : monthRows).filter((r) => effective(r) > 0)
             .sort((a, b) => effective(b) - effective(a) || b.txnAt.getTime() - a.txnAt.getTime())
-            .slice(0, 5).map((r) => presentLedgerEntry(r, refunds, aliases));
+            .slice(0, 5).map(presentEntry);
         const byMerchant = new Map();
         for (const row of compact ? [] : rows) {
             const name = displayMerchantName(row.merchant, aliases);
@@ -1114,7 +1186,7 @@ export const Actions = {
             matchStatus: r.matchStatus, smsRaw: r.smsRaw,
             candidates: refundCandidates(r, rows, refunded).map((e) => ({
                 id: e.id, txnAt: e.txnAt.toISOString(), date: shanghaiKey(e.txnAt),
-                amountCents: e.amountCents, merchant: e.merchant,
+                amountCents: e.amountCents, remainingCents: e.amountCents - (refunded.get(e.id) ?? 0), merchant: e.merchant,
                 displayMerchant: displayMerchantName(e.merchant, aliases),
                 category: e.category, channel: e.channel, note: e.note ?? "", source: e.source,
             })),
@@ -1135,10 +1207,13 @@ export const Actions = {
         const overview = (from, to) => {
             const fromAt = shanghaiMidnight(from), toAt = shanghaiMidnight(addDays(to, 1));
             const out = inRange(rows, fromAt, toAt), incoming = inRange(income, fromAt, toAt);
+            const expenseCents = rangeTotal(out, fromAt, toAt), incomeCents = sumCents(incoming);
+            const pending = pendingLine(fromAt, toAt);
             return {
-                from, to, expenseCents: rangeTotal(out, fromAt, toAt), incomeCents: sumCents(incoming),
+                from, to, expenseCents, incomeCents, balanceCents: incomeCents - expenseCents,
+                categorizedExpenseCents: expenseCents + pending.totalCents,
                 expenseCategories: categorySummary(out, effective), incomeCategories: categorySummary(incoming, (row) => row.amountCents),
-                pending: pendingLine(fromAt, toAt),
+                pending,
                 days: Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => {
                     const date = addDays(from, i), start = shanghaiMidnight(date), end = shanghaiMidnight(addDays(date, 1));
                     const expenses = inRange(out, start, end), incomes = inRange(incoming, start, end);
@@ -1148,19 +1223,29 @@ export const Actions = {
             };
         };
         const calendar = overview(detailMonth + "-01", addDays(shiftMonth(detailMonth, 1) + "-01", -1));
-        const query = args.q?.trim().toLowerCase();
-        const searchActive = Boolean(query || args.minCents != null || args.maxCents != null);
+        const terms = args.q?.normalize("NFKC").trim().toLowerCase().split(/\s+/).filter(Boolean) ?? [];
+        const searchActive = Boolean(terms.length || args.minCents != null || args.maxCents != null);
         const sourceRows = args.from
             ? inRange(allRows, shanghaiMidnight(args.from), shanghaiMidnight(addDays(args.to, 1)))
             : args.period === "recent" ? inRange(allRows, recentStartAt, untilTomorrow)
+            : args.period === "cycle" ? inRange(allRows, shanghaiMidnight(cycleStart), untilTomorrow)
+            : args.period === "all" ? allRows
             : searchActive && !args.period ? allRows
             : inRange(allRows, shanghaiMidnight(`${detailMonth}-01`), shanghaiMidnight(`${shiftMonth(detailMonth, 1)}-01`));
         const detailRows = sourceRows
+            .filter((row) => !args.kind || (row.kind ?? "expense") === args.kind)
+            // 查找原扣款时先筛掉退款后发生或已抵扣完的交易，再计算总数和分页。
+            .filter((row) => !reviewRefund || (row.kind !== "income" && row.txnAt <= reviewRefund.txnAt
+                && row.amountCents > (refunded.get(row.id) ?? 0)))
             .filter((row) => !args.category || row.category === args.category)
             .filter((row) => args.minCents == null || row.amountCents >= args.minCents)
             .filter((row) => args.maxCents == null || row.amountCents <= args.maxCents)
-            .filter((row) => !query || [row.merchant, displayMerchantName(row.merchant, aliases), row.channel, row.note]
-            .some((v) => v?.toLowerCase().includes(query)));
+            .filter((row) => {
+                if (!terms.length) return true;
+                const text = [row.merchant, displayMerchantName(row.merchant, aliases), row.channel, row.note]
+                    .filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
+                return terms.every((term) => text.includes(term));
+            });
         const dayMap = new Map();
         for (const row of detailRows) {
             const date = shanghaiKey(row.txnAt);
@@ -1195,9 +1280,10 @@ export const Actions = {
             cycleMetric: {
                 ...cycleMetric,
                 startDate: cycleStart,
-                endDate: addDays(nextCycleStart, -1),
+                endDate: cycleLastDay,
                 cycleDays,
             },
+            budget: { salaryPeriod, salary: { ...salaryBudget, salaryCount: salaryRows.length }, custom: customBudget },
             categorySummary: {
                 month: categorySummary(monthRows, effective),
                 cycle: categorySummary(cycleRows, effective),
@@ -1222,7 +1308,7 @@ export const Actions = {
                 anomalies,
                 unknownSummary,
                 unknownEntries: unknownRows.map((r) => ({
-                    ...presentLedgerEntry(r, refunds, aliases),
+                    ...presentEntry(r),
                     hint: unknownHint(r, rows, new Set(dismissedRows.map((d) => d.hintKey))),
                 })),
                 monthTopEntries,
@@ -1236,8 +1322,7 @@ export const Actions = {
             searchActive,
             detailTotalCents: sumEffective(detailRows.filter((row) => row.kind !== "income")),
             detailIncomeCents: sumCents(detailRows.filter((row) => row.kind === "income")),
-            entries: detailRows.slice(args.offset, args.offset + args.limit)
-                .map((r) => presentLedgerEntry(r, refunds, aliases)),
+            entries: detailRows.slice(args.offset, args.offset + args.limit).map(presentEntry),
             daySubtotals: [...dayMap.entries()].map(([date, item]) => ({ date, ...item }))
                 .sort((a, b) => b.date.localeCompare(a.date)),
             entriesTotal: detailRows.length,

@@ -60,6 +60,7 @@ function glyph(id, tone = "") {
 
 const CUSTOM_COLORS = ["#367e74", "#aa5364", "#8a713e", "#6b6ab2", "#4884a3", "#ac6344"];
 const currency = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" });
+const shortCurrency = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1, useGrouping: false });
 const dateTime = new Intl.DateTimeFormat("zh-CN", {
   timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
@@ -69,6 +70,7 @@ const timeLabel = (iso) => dateTime.format(new Date(iso));
 const nameOf = (entry) => entry.note || entry.displayMerchant || entry.merchant || (entry.source === "manual" ? entry.kind === "income" ? "手工收入" : "手工支出" : entry.kind === "income" ? "未知入账" : "未知商家");
 const rangeLabel = (from, to) => from === to ? dateLabel(from, true) : dateLabel(from, from.slice(0, 4) !== to.slice(0, 4)) + " – " + dateLabel(to);
 const PAGE_SIZE = 40;
+const PERIODS = [["month", "按月"], ["recent", "近 30 天"], ["cycle", "工资周期"]];
 
 /** 跨年翻月，统一生成服务端用的月份键。 */
 function shiftMonth(key, delta) {
@@ -76,21 +78,27 @@ function shiftMonth(key, delta) {
   return new Date(Date.UTC(year, month - 1 + delta, 1)).toISOString().slice(0, 7);
 }
 
-/** 按十进制直接换算整数分，避免浮点金额误差。 */
-function parseAmount(value) {
+/** 按十进制直接换算整数分，筛选金额可以传入 0。 */
+function parseAmount(value, minimum = 1) {
+  value = value.normalize("NFKC");
   if (!/^(?:\d{1,7}(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
   const [yuan, cents = ""] = value.split(".");
   const amount = Number(yuan) * 100 + Number(cents.padEnd(2, "0"));
-  return amount > 0 && amount <= 100000000 ? amount : null;
+  return amount >= minimum && amount <= 100000000 ? amount : null;
 }
 
-export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, saveExpense, linkRefund, exportCsv, toast, rerender }) {
+export function createLedger({ esc, fetchLedger, saveBudget, updateCategory, saveCategory, saveExpense, linkRefund, exportCsv, toast, rerender }) {
   let data = null, loading = false, failed = false, request = 0;
-  let scope = "month", basis = "net", categoryKind = "expense", calendarMonth = null;
-  let detail = { period: "month" }, query = "", offset = 0;
+  let scope = "month", basis = "net", categoryKind = "expense", trendKind = "all", calendarMonth = null;
+  let detail = {}, query = "", offset = 0;
   let chartDate = null, expanded = null, showMore = false, allCategories = false;
+  let chartScroll = null;
   let sheet = null, saving = false, issue = "", searchTimer, composing = false;
-  try { if (localStorage.getItem("dash-ledger-basis") === "gross") basis = "gross"; } catch {}
+  let budgetMode = "salary";
+  try {
+    if (localStorage.getItem("dash-ledger-basis") === "gross") basis = "gross";
+    if (localStorage.getItem("dash-ledger-budget-mode") === "custom") budgetMode = "custom";
+  } catch {}
 
   /** 自定义分类用独立编号，换名后账目、筛选与统计会一并更新。 */
   function categories() {
@@ -105,8 +113,12 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
     loading = true; failed = false;
     if (!data || !focus) rerender();
     try {
-      const result = await fetchLedger({ ...detail, ...(calendarMonth ? { month: calendarMonth } : {}), basis, compact: true, ...(query ? { q: query } : {}), limit: PAGE_SIZE, offset });
+      const result = await fetchLedger({ period: scope, ...detail, ...(calendarMonth ? { month: calendarMonth } : {}), basis, compact: true, ...(query ? { q: query } : {}), limit: PAGE_SIZE, offset });
       if (version !== request) return;
+      if (offset && offset >= result.entriesTotal) {
+        offset = Math.floor(Math.max(0, result.entriesTotal - 1) / PAGE_SIZE) * PAGE_SIZE;
+        return load({ scroll, focus });
+      }
       data = result;
     } catch {
       if (version !== request) return;
@@ -115,11 +127,12 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
     loading = false;
     const live = document.getElementById("ledgerSearch");
     if (focus && live && (composing || live.value.trim() !== query)) return;
+    const selection = focus && live && live === document.activeElement ? [live.selectionStart, live.selectionEnd] : null;
     rerender();
-    if (focus && !sheet) {
+    if (selection && !sheet) {
       const input = document.getElementById("ledgerSearch");
       input?.focus({ preventScroll: true });
-      input?.setSelectionRange(input.value.length, input.value.length);
+      input?.setSelectionRange(...selection);
     }
     if (scroll) document.getElementById("ledgerEntries")?.scrollIntoView({ block: "start" });
   }
@@ -152,12 +165,20 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       document.getElementById("ledgerIconChoices").innerHTML = iconChoices();
     }
     const id = e.target.form?.id;
-    if (sheet && (id === "ledgerExpenseForm" || id === "ledgerCategoryForm")) sheet[e.target.name] = e.target.value;
+    if (sheet && (id === "ledgerExpenseForm" || id === "ledgerCategoryForm" || id === "ledgerFilterForm" || id === "ledgerBudgetForm")) {
+      sheet[e.target.name] = e.target.value;
+      if (id === "ledgerBudgetForm" && (e.target.name === "from" || e.target.name === "to")) {
+        document.getElementById("ledgerBudgetDays").textContent = budgetDaysLabel(sheet.from, sheet.to);
+      }
+    }
   });
   document.addEventListener("cancel", (e) => {
     if (e.target.id !== "ledgerDialog") return;
     e.preventDefault();
     if (!saving) { sheet = null; rerender(); }
+  }, true);
+  document.addEventListener("scroll", (e) => {
+    if (e.target.id === "ledgerChart" && e.target.scrollWidth > e.target.clientWidth) chartScroll = e.target.scrollLeft;
   }, true);
 
   /** 为分类和手工账目提供独立的编辑框。 */
@@ -173,8 +194,10 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
     try { result = await operation(); }
     catch (error) {
       saving = false;
-      if (sheet) { issue = error.message || "保存失败，请重试"; rerender(); }
-      else toast(error.message || "保存失败，请重试");
+      const hint = error.message?.replace(/^[a-z_]+[:：]\s*/i, "");
+      const message = hint && !/^(接口 |Failed to fetch|NetworkError)/.test(hint) ? hint : "保存失败，请重试";
+      if (sheet) { issue = message; rerender(); }
+      else toast(message);
       return;
     }
     saving = false;
@@ -185,22 +208,89 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
   }
 
   /** 快捷切换月度、近 30 天和工资周期，收支与分类共用区间。 */
-  function overview() {
-    return scope === "recent" ? data.recentOverview : scope === "cycle" ? data.cycleOverview : data.calendar;
+  function overview(period = scope) {
+    return period === "recent" ? data.recentOverview : period === "cycle" ? data.cycleOverview : data.calendar;
   }
 
   function switches(action, options, active) {
-    return '<div class="led-switch" role="group" aria-label="' + (action === "led-scope" ? "统计区间" : "收支类型") + '">' + options.map(([key, label]) =>
+    const label = action === "led-budget-mode" ? "预算类型" : action === "led-scope" ? "统计区间" : "收支类型";
+    return '<div class="led-switch" role="group" aria-label="' + label + '">' + options.map(([key, label]) =>
       '<button type="button" class="' + (key === active ? "active" : "") + '" data-act="' + action + '" data-key="' + key
       + '" aria-pressed="' + (key === active) + '">' + label + '</button>').join("") + '</div>';
   }
 
   /** 显示实际收支及二者的差额。 */
   function balancesHtml() {
-    const { expenseCents, incomeCents } = overview();
-    return '<div class="led-balances">' + [["支出", expenseCents, "cart", "expense"], ["收入", incomeCents, "salary", "income"],
-      ["结余", incomeCents - expenseCents, "wallet", "balance"]].map(([label, amount, icon, color]) =>
-        '<div class="paper led-stat">' + glyph(icon, color) + '<span><small>' + label + '</small><strong>' + money(amount) + '</strong></span></div>').join("") + '</div>';
+    const { from, to, expenseCents, incomeCents, balanceCents, pending } = overview();
+    return '<section class="led-summary" aria-label="收支总览"><div class="led-card-head"><div><h2>收支总览</h2>'
+      + '<span class="led-head-note">' + rangeLabel(from, to) + ' · ' + (data.basis === "gross" ? "扣款原额" : "净额") + '</span></div>'
+      + switches("led-scope", PERIODS, scope) + '</div><div class="led-balances">'
+      + [["支出", expenseCents, "cart", "expense"], ["收入", incomeCents, "salary", "income"],
+        ["结余", balanceCents ?? incomeCents - expenseCents, "wallet", "balance"]].map(([label, amount, icon, color]) =>
+        '<div class="paper led-stat">' + glyph(icon, color) + '<span><small>' + label + '</small><strong>' + money(amount) + '</strong></span></div>').join("") + '</div>'
+      + (pending.count ? '<div class="led-summary-note"><span>总览已暂抵扣待配对退款 ' + money(pending.totalCents)
+        + '，配对后会反映到对应明细。</span><button class="led-quiet" type="button" data-act="led-refunds">核对退款</button></div>' : '')
+      + '</section>';
+  }
+
+  /** 展示预算区间、今日可用金额及到期状态。 */
+  function budgetHtml() {
+    const isSalary = budgetMode === "salary";
+    const plan = data.budget[budgetMode];
+    const controls = switches("led-budget-mode", [["salary", "按工资"], ["custom", "自定义"]], budgetMode);
+    const edit = '<button type="button" class="led-quiet" data-act="led-budget-edit">' + (isSalary ? "设置周期" : plan ? "编辑预算" : "设置预算") + '</button>';
+    const head = '<div class="led-card-head"><h2>花销预算</h2>' + controls + '</div>';
+    if (!plan) return '<section class="paper led-card led-budget">' + head
+      + '<div class="led-budget-empty"><p>设定一个总额和起止日期，看看这段时间每天能花多少。</p>' + edit + '</div></section>';
+    const { from, to, status, limitCents, dailyCents, remainingCents, spentCents, remainingDays, totalDays } = plan;
+    const dateText = dateLabel(from, true) + (from === to ? "" : " 至 " + dateLabel(to, from.slice(0, 4) !== to.slice(0, 4)));
+    const periodLabel = isSalary ? (data.budget.salaryPeriod === "cycle" ? "发薪周期" : "自然月") : "自选日期";
+    const timeText = status === "upcoming" ? "尚未开始" : "含今天还剩 " + remainingDays + " 天";
+    const over = remainingCents < 0;
+    const spent = '<div><dt>已花</dt><dd>' + money(spentCents) + '</dd></div>';
+    const track = limitCents == null ? '' : '<progress max="' + limitCents + '" value="' + Math.min(spentCents, limitCents)
+      + '" aria-label="预算已用" class="' + (over ? 'over' : '') + '"></progress>';
+    const main = limitCents == null ? '<p class="led-budget-wait">这段时间还没有工资入账</p>'
+      : status === "ended" ? "" : '<div class="led-budget-daily"><div><span>'
+      + (status === "upcoming" ? "计划日均" : remainingDays === 1 ? "今天还能花" : "今天起每天可花")
+      + '</span><strong>' + money(dailyCents) + '</strong></div><small>' + timeText + '</small></div>';
+    const totals = limitCents == null ? spent : '<div><dt>' + (isSalary ? "已到手工资" : "预算总额") + '</dt><dd>' + money(limitCents)
+      + '</dd></div>' + spent + '<div' + (over ? ' class="over"' : '') + '><dt>'
+      + (over ? "已超支" : status === "ended" ? "结余" : "还可花") + '</dt><dd>' + money(Math.abs(remainingCents)) + '</dd></div>';
+    const actions = (isSalary && !plan.salaryCount ? '<button type="button" class="led-quiet" data-act="led-budget-pay">记一笔工资</button>'
+      : isSalary ? '<button type="button" class="led-quiet" data-act="led-budget-entries" data-key="income">工资入账</button>' : '')
+      + (data.hasData && status !== "upcoming" ? '<button type="button" class="led-quiet" data-act="led-budget-entries" data-key="expense">预算内支出</button>' : '');
+    return '<section class="paper led-card led-budget">' + head + '<div class="led-budget-period"><div><b>'
+      + dateText + '</b><small>' + periodLabel + ' · 共 ' + totalDays + ' 天' + (status === "ended" ? " · 已结束" : "") + '</small></div>'
+      + edit + '</div>' + main + '<dl class="led-budget-totals">' + totals + '</dl>' + track
+      + '<footer class="led-budget-footer"><small>支出扣除已配对退款</small><div>' + actions + '</div></footer>'
+      + (failed ? '<p class="led-inline-note">暂未刷新，当前显示上次计算的预算。</p>' : '') + '</section>';
+  }
+
+  /** 预算快捷日期按账本今天计算，包含区间首尾两天。 */
+  function budgetDates(preset) {
+    if (preset === "cycle") return { from: data.cycleMetric.startDate, to: data.cycleMetric.endDate };
+    if (preset === "30") {
+      const to = new Date(Date.parse(data.today) + 29 * 86400000).toISOString().slice(0, 10);
+      return { from: data.today, to };
+    }
+    const to = new Date(Date.parse(shiftMonth(data.currentMonth, 1) + "-01") - 86400000).toISOString().slice(0, 10);
+    return { from: data.currentMonth + "-01", to };
+  }
+
+  /** 自选日期修改时即时显示包含首尾的天数。 */
+  function budgetDaysLabel(from, to) {
+    if (!from || !to) return "选择开始和结束日期";
+    if (from > to) return "结束日期不能早于开始日期";
+    return "共 " + (Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1) + " 天，含开始和结束当天";
+  }
+
+  /** 编辑时保留已保存的日期和金额，新计划从当前月份起填。 */
+  function budgetSheet() {
+    const custom = data.budget.custom;
+    openSheet({ type: "budget", mode: budgetMode, salaryPeriod: data.budget.salaryPeriod,
+      ...budgetDates("month"), ...(custom ? { from: custom.from, to: custom.to } : {}),
+      amount: custom ? (custom.limitCents / 100).toFixed(2) : "" });
   }
 
   /** 用环图和可点击图例展示同一组有金额的分类。 */
@@ -227,32 +317,45 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
     return '<section class="paper led-card led-categories-simple"><div class="led-card-head"><h2>分类</h2>'
       + '<button type="button" class="led-quiet" data-act="led-manage">管理分类</button></div>'
       + switches("led-category-kind", [["expense","支出"],["income","收入"]], categoryKind)
-      + '<div class="led-ring-layout"><div class="led-donut" style="background:' + ring + '"><div><small>' + (incoming ? '收入' : '支出')
-      + '</small><b>' + money(incoming ? view.incomeCents : view.expenseCents) + '</b></div></div>'
+      + '<div class="led-ring-layout"><div class="led-donut" style="background:' + ring + '"><div><small>' + (incoming ? '收入' : view.pending.count ? '分类支出' : '支出')
+      + '</small><b>' + money(incoming ? view.incomeCents : view.categorizedExpenseCents ?? view.expenseCents + view.pending.totalCents) + '</b></div></div>'
       + '<div class="led-ring-legend">' + (items || '<p class="led-none">这个区间还没有分类记录。</p>')
       + (rows.length > 5 ? '<button type="button" class="led-quiet" data-act="led-all-cats" aria-expanded="' + allCategories + '">'
         + (allCategories ? '收起分类' : '查看全部 ' + rows.length + ' 类') + '</button>' : '') + '</div></div>'
-      + (!incoming && view.pending.count ? '<p class="led-inline-note">退款待归类 ' + money(view.pending.totalCents) + '，已计入净支出。<button class="led-quiet" data-act="led-refunds">查看</button></p>' : '')
       + '</section>';
   }
 
-  /** 收入与支出并列显示，点一天同步日历和明细。 */
+  /** 从同一零线绘制收支，净退款超过当天支出时柱形向下。 */
   function trendHtml() {
     const view = overview(), days = view.days;
-    const highest = Math.max(1, ...days.map((item) => Math.max(Math.abs(item.expenseCents), item.incomeCents)));
+    const showExpense = trendKind !== "income", showIncome = trendKind !== "expense";
+    const above = Math.max(0, ...days.map((item) => Math.max(showExpense ? item.expenseCents : 0, showIncome ? item.incomeCents : 0)));
+    const below = showExpense ? Math.max(0, ...days.map((item) => -item.expenseCents)) : 0;
+    const scale = Math.max(1, above + below), zero = below / scale * 100;
     const bars = days.map((item, i) => {
       const label = dateLabel(item.date) + '，支出 ' + money(item.expenseCents) + '，收入 ' + money(item.incomeCents);
-      const height = (n) => n ? Math.max(3, Math.abs(n) * 100 / highest) : 0;
+      const height = (n) => Math.abs(n) * 100 / scale;
       return '<div class="led-chart-day"><button type="button" class="led-day-bar' + (item.isPayday ? ' payday' : '') + '" data-act="led-day-range" data-key="'
         + item.date + '" title="' + label + '" aria-label="' + label + '" aria-pressed="' + (item.date === chartDate) + '"'
         + (item.date > data.today ? ' disabled' : '') + '>'
-        + '<i class="expense" style="height:' + height(item.expenseCents) + '%"></i><i class="income" style="height:' + height(item.incomeCents) + '%"></i></button>'
+        + (showExpense && item.expenseCents ? '<i class="expense' + (item.expenseCents < 0 ? ' negative' : '') + '" style="height:' + height(item.expenseCents) + '%"></i>' : '')
+        + (showIncome && item.incomeCents ? '<i class="income" style="height:' + height(item.incomeCents) + '%"></i>' : '') + '</button>'
         + '<span>' + (i % 5 === 0 || i === days.length - 1 ? Number(item.date.slice(-2)) : ' ') + '</span></div>';
     }).join("");
+    queueMicrotask(() => {
+      const chart = document.getElementById("ledgerChart");
+      if (!chart || chart.scrollWidth <= chart.clientWidth) return;
+      const marker = chart.querySelector('[data-key="' + (chartDate ?? data.today) + '"]');
+      chart.scrollLeft = chartScroll ?? (marker ? marker.getBoundingClientRect().left - chart.getBoundingClientRect().left - chart.clientWidth / 2 : 0);
+    });
     return '<section class="paper led-card led-trend-card"><div class="led-card-head"><h2>收支分布</h2>'
-      + switches("led-scope",[["month","按月"],["recent","近 30 天"],["cycle","工资周期"]],scope) + '</div>'
-      + '<div class="led-trend-caption"><span>' + rangeLabel(view.from, view.to) + '</span><span class="led-chart-key"><i class="expense"></i>支出 <i class="income"></i>收入</span></div>'
-      + '<div class="led-30chart" style="--days:' + days.length + '" role="group" aria-label="逐日收支">' + bars + '</div></section>';
+      + switches("led-trend-kind", [["all","收支"],["expense","支出"],["income","收入"]], trendKind) + '</div>'
+      + '<div class="led-trend-caption"><span class="led-chart-key">'
+      + (showExpense ? '<i class="expense"></i>支出 ' : '') + (showIncome ? '<i class="income"></i>收入' : '')
+      + (below ? ' <span>↓ 净退款</span>' : '') + '</span></div>'
+      + '<div class="led-chart-scroll" id="ledgerChart"><div class="led-30chart' + (trendKind === "all" ? "" : " single")
+      + '" style="--days:' + days.length + ';--zero:' + zero
+      + '%" role="group" aria-label="逐日收支">' + bars + '</div></div></section>';
   }
 
   /** 以周一开始排月历；高亮选中的日期并保留今天的标记。 */
@@ -260,15 +363,18 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
     const view = data.calendar, month = view.from.slice(0, 7);
     const leading = (new Date(view.from + "T00:00:00Z").getUTCDay() + 6) % 7;
     const earliest = data.firstEntryDate?.slice(0, 7);
+    const amount = (cents, tone, sign = "") => '<small class="' + tone + '"><span class="led-day-full">' + sign + money(cents)
+      + '</span><span class="led-day-short">' + sign + shortCurrency.format(cents / 100) + '</span></small>';
     const cells = view.days.map((item) =>
       '<button class="led-calendar-day' + (item.date === data.today ? ' today' : '') + '" data-act="led-day-range" data-key="' + item.date
       + '" aria-pressed="' + (item.date === chartDate) + '" aria-label="' + dateLabel(item.date) + '，支出 ' + money(item.expenseCents)
       + '，收入 ' + money(item.incomeCents) + '"' + (item.date > data.today ? ' disabled' : '') + '><b>' + Number(item.date.slice(-2)) + '</b>'
-      + (item.expenseCents ? '<small class="expense">' + money(-item.expenseCents) + '</small>' : '')
-      + (item.incomeCents ? '<small class="income">+' + money(item.incomeCents) + '</small>' : '') + '</button>').join("");
+      + (item.expenseCents ? amount(-item.expenseCents, "expense", item.expenseCents < 0 ? "+" : "") : '')
+      + (item.incomeCents ? amount(item.incomeCents, "income", "+") : '') + '</button>').join("");
     return '<section class="paper led-card led-calendar"><div class="led-calendar-head">'
       + '<button class="led-quiet" data-act="led-month" data-key="-1" aria-label="上个月"' + (!earliest || month <= earliest ? ' disabled' : '') + '>‹</button>'
-      + '<h2>' + month.slice(0,4) + ' 年 ' + Number(month.slice(5)) + ' 月</h2>'
+      + '<div class="led-month-label"><h2>' + month.slice(0,4) + ' 年 ' + Number(month.slice(5)) + ' 月</h2>'
+      + (month === data.currentMonth ? '' : '<button type="button" class="led-quiet led-current-month" data-act="led-month" data-key="0">回本月</button>') + '</div>'
       + '<button class="led-quiet" data-act="led-month" data-key="1" aria-label="下个月"' + (month >= data.currentMonth ? ' disabled' : '') + '>›</button></div>'
       + '<div class="led-calendar-grid">' + ["一","二","三","四","五","六","日"].map((day) => '<span>周' + day + '</span>').join("")
       + '<span aria-hidden="true"></span>'.repeat(leading) + cells + '</div></section>';
@@ -301,32 +407,26 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       + '<span class="led-entry-amount ' + (income ? 'income' : 'expense') + '">' + (income ? '+' + money(amount) : money(amount ? -amount : 0)) + '</span></div>'
       + (open ? '<div class="led-raw">' + (manual ? '<button type="button" class="led-quiet" data-act="led-edit-expense" data-key="' + entry.id + '">编辑账目</button>'
         : '<p>' + esc(entry.smsRaw) + '</p>')
-        + refunds.map((refund) => '<small class="led-raw-refund">退款 ' + money(refund.deductedCents) + ' · ' + dateLabel(refund.date)
+        + refunds.map((refund) => '<small class="led-raw-refund">退款 ' + money(refund.amountCents)
+          + (refund.amountCents !== refund.deductedCents ? ' · 已抵扣 ' + money(refund.deductedCents) : '') + ' · ' + dateLabel(refund.date)
           + ' <button type="button" class="led-unlink" data-act="led-unlink-refund" data-key="' + refund.id + '">解除配对</button></small>').join("")
         + '</div>' : '');
   }
 
-  /** 退款核对和导出从明细展开，保持首页四块内容。 */
-  function moreHtml(map) {
+  /** 金额口径和导出独立于明细筛选。 */
+  function moreHtml() {
     if (!showMore) return "";
+    const disabled = loading || failed ? ' disabled' : '';
     const basisSwitch = [["net", "净支出"], ["gross", "扣款原额"]].map(([key, label]) =>
       '<button type="button" class="' + (key === data.basis ? 'active' : '') + '" data-act="led-basis" data-key="' + key
       + '" aria-pressed="' + (key === data.basis) + '">' + label + '</button>').join("");
     return '<div class="led-more"><div class="led-export">'
       + '<div class="led-switch" role="group" aria-label="金额口径">' + basisSwitch + '</div>'
-      + '<button type="button" class="led-quiet" data-act="led-export" data-key="month">导出本月 CSV</button>'
-      + '<button type="button" class="led-quiet" data-act="led-export" data-key="all">导出全部 CSV</button></div>'
-      + (data.pendingRefunds ?? []).map((refund) =>
-        '<div class="led-refund"><div class="led-refund-head"><span class="led-refund-main"><b>+' + money(refund.amountCents)
-        + '</b><small>' + dateLabel(refund.date) + ' · ' + esc(refund.displayMerchant || refund.merchant || "退款")
-        + '</small></span><button type="button" class="led-refund-ignore" data-act="led-ignore-refund" data-key="' + refund.id + '">不抵扣</button></div>'
-        + (refund.candidates.length ? '<p class="led-refund-ask">请选择对应扣款</p><div class="led-refund-cands">' + refund.candidates.map((entry) =>
-          '<button type="button" class="led-cand" data-act="led-link-refund" data-key="' + refund.id + ':' + entry.id + '"><b>' + esc(nameOf(entry))
-          + '</b><small>' + dateLabel(entry.date) + ' · ' + esc((map[entry.category] ?? BUILTIN.unknown)[0]) + ' · ' + money(entry.amountCents) + '</small></button>').join("") + '</div>'
-          : '<p class="led-refund-ask">暂无可确认的扣款。</p>') + '</div>').join("") + '</div>';
+      + '<button type="button" class="led-quiet" data-act="led-export" data-key="month"' + disabled + '>导出 ' + esc(data.detailMonth) + ' CSV</button>'
+      + '<button type="button" class="led-quiet" data-act="led-export" data-key="all"' + disabled + '>导出全部 CSV</button></div></div>';
   }
 
-  /** 默认展开近 30 天，用按日分组和分页查看短期账目。 */
+  /** 按日展示明细和筛选后的合计，日期默认跟随收支总览。 */
   function entriesHtml() {
     const map = categories(), grouped = new Map();
     for (const entry of data.entries) {
@@ -338,30 +438,113 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       + ' <small>支 ' + money(subtotals.get(date).totalCents)
       + (subtotals.get(date).incomeCents ? ' · 收 ' + money(subtotals.get(date).incomeCents) : '') + '</small></h3>'
       + entries.map((entry) => entryHtml(entry, map)).join("")).join("");
-    const label = detail.from ? rangeLabel(detail.from, detail.to) : "本月明细";
+    const period = detail.period ?? scope, view = overview(period);
+    const label = detail.from ? rangeLabel(detail.from, detail.to) : period === "all" ? "全部日期" : rangeLabel(view.from, view.to);
+    const category = detail.category ? (map[detail.category] ?? BUILTIN.unknown)[0] : "";
+    const min = detail.minCents, max = detail.maxCents;
+    const filterCount = Number(Boolean(detail.from || detail.period)) + Number(Boolean(category)) + Number(min != null || max != null);
+    const amountLabel = min != null && max != null ? money(min) + "–" + money(max)
+      : min != null ? money(min) + " 及以上" : max != null ? money(max) + " 及以下" : "";
+    const description = [label, category, amountLabel ? "原额 " + amountLabel : ""].filter(Boolean).join(" · ");
     const paging = (offset || data.entriesTotal > PAGE_SIZE) ? '<div class="led-list-footer">'
       + '<button type="button" class="led-quiet" data-act="led-page" data-key="-1"' + (offset ? '' : ' disabled') + '>上一页</button>'
       + '<span>第 ' + (Math.floor(offset / PAGE_SIZE) + 1) + ' 页 / ' + Math.max(1, Math.ceil(data.entriesTotal / PAGE_SIZE)) + ' 页</span>'
       + '<button type="button" class="led-quiet" data-act="led-page" data-key="1"' + (offset + PAGE_SIZE < data.entriesTotal ? '' : ' disabled') + '>下一页</button></div>' : '';
-    const pending = data.pendingRefunds?.length ?? 0;
-    return '<section class="paper led-card" id="ledgerEntries"><div class="led-card-head"><h2>明细</h2></div>'
+    const pending = data.refundSummary.ambiguousCount + data.refundSummary.unmatchedCount;
+    const result = loading ? '<p class="led-none" role="status">正在更新明细…</p>'
+      : failed ? '<p class="led-none" role="alert">账目明细暂时无法加载。<button type="button" class="led-quiet" data-act="led-retry">重试</button></p>'
+      : '<div class="led-list-meta" aria-live="polite"><span>' + data.entriesTotal + ' 笔</span><span>'
+        + [detail.kind !== "income" ? "支出 " + money(data.detailTotalCents) : "",
+          detail.kind !== "expense" ? "收入 " + money(data.detailIncomeCents) : ""].filter(Boolean).join(" · ") + '</span></div>'
+        + (rows || '<p class="led-none">这个区间没有符合条件的明细。</p>') + paging;
+    return '<section class="paper led-card" id="ledgerEntries"><div class="led-card-head"><h2>明细</h2>'
+      + '<button type="button" class="led-quiet" data-act="led-filter" aria-haspopup="dialog">筛选' + (filterCount ? ' · ' + filterCount : '') + '</button></div>'
       + '<div class="led-search"><label class="led-search-box"><input id="ledgerSearch" type="search" maxlength="80" value="' + esc(query)
-      + '" placeholder="搜商家、渠道或备注" aria-label="搜索明细" autocomplete="off"></label>'
-      + '<span class="led-head-note">' + label + '</span></div>'
-      + '<div class="led-list-meta"><span>' + data.entriesTotal + ' 笔</span>'
-      + (detail.category || detail.from || query ? '<button type="button" class="led-quiet" data-act="led-reset-range">清除筛选'
-        + (detail.category ? ' · ' + esc((map[detail.category] ?? BUILTIN.unknown)[0]) : '') + '</button>' : '')
-      + '<button type="button" class="led-quiet" data-act="led-more" aria-expanded="' + showMore + '">更多' + (pending ? ' · ' + pending + ' 笔退款待核对' : '') + '</button></div>'
-      + moreHtml(map) + (rows || '<p class="led-none">这个区间没有符合条件的明细。</p>') + paging + '</section>';
+      + '" placeholder="搜商家、渠道或备注" aria-label="搜索明细" autocomplete="off"></label></div>'
+      + '<div class="led-filter-bar">' + switches("led-filter-kind", [["all","全部"],["expense","支出"],["income","收入"]], detail.kind ?? "all")
+      + '<div class="led-detail-actions">'
+      + (pending ? '<button type="button" class="led-quiet led-refund-action" data-act="led-refunds" aria-haspopup="dialog">退款待核对 · ' + pending + '</button>' : '')
+      + '<button type="button" class="led-quiet" data-act="led-more" aria-expanded="' + showMore + '">口径与导出</button></div></div>'
+      + '<div class="led-detail-range"><span>' + esc(description) + '</span>'
+      + (filterCount || detail.kind || query ? '<button type="button" class="led-quiet" data-act="led-reset-range">清除筛选</button>' : '') + '</div>'
+      + moreHtml() + result + '</section>';
+  }
+
+  /** 显示待核对的退款，并保留已配对退款中的超额提醒。 */
+  function refundListHtml() {
+    if (loading) return '<p class="led-none" role="status">正在更新退款记录…</p>';
+    if (failed) return '<p class="led-none" role="alert">暂时无法读取最新的退款记录。<button type="button" class="led-quiet" data-act="led-retry">重试</button></p>';
+    const pending = data.pendingRefunds ?? [];
+    const excess = data.refundSummary.ambiguousCount + data.refundSummary.unmatchedCount - pending.length;
+    return '<div class="led-refund-cands">' + pending.map((refund) =>
+      '<button type="button" class="led-cand led-refund-row" data-act="led-refund-open" data-key="' + refund.id + '"><span><b>'
+      + esc(refund.displayMerchant || refund.merchant || "退款") + '</b><small>' + dateLabel(refund.date)
+      + (refund.channel ? ' · ' + esc(refund.channel) : '') + '</small></span><span><b>+' + money(refund.amountCents)
+      + '</b><small>' + (refund.matchStatus === "ambiguous" ? "待配对" : "待核对") + '</small></span></button>').join("")
+      + (!pending.length && !excess ? '<p class="led-none">暂无待核对的退款。</p>' : '')
+      + (excess ? '<p class="led-inline-note">' + excess + ' 笔已配对退款有超出原扣款的金额，可在原账目里查看。</p>' : '') + '</div>';
+  }
+
+  /** 先选原扣款，再确认退款配对。自动候选之外仍可查找已录入的支出。 */
+  function refundHtml(map, alert) {
+    const refund = data.pendingRefunds.find((item) => item.id === sheet.id);
+    if (!refund) return '<p class="led-none">这笔退款已经处理。</p>';
+    const matches = sheet.matches ?? refund.candidates;
+    const candidates = matches.map((entry) => '<button type="button" class="led-cand" data-act="led-refund-pick" data-key="'
+      + entry.id + '" aria-pressed="' + (sheet.entry?.id === entry.id) + '"><b>' + esc(nameOf(entry)) + '</b><small>'
+      + dateLabel(entry.date, entry.date.slice(0,4) !== refund.date.slice(0,4)) + ' · ' + esc((map[entry.category] ?? BUILTIN.unknown)[0]) + ' · 原额 '
+      + money(entry.amountCents) + '</small></button>').join("");
+    return '<div class="led-refund-info"><button type="button" class="led-quiet" data-act="led-refunds">‹ 退款列表</button><b>+' + money(refund.amountCents) + '</b>'
+      + '<span>' + esc(refund.displayMerchant || refund.merchant || "退款") + ' · ' + dateLabel(refund.date) + '</span></div>'
+      + (refund.smsRaw ? '<details class="led-refund-receipt"><summary>查看退款原文</summary><p>' + esc(refund.smsRaw) + '</p></details>' : '')
+      + '<form id="ledgerRefundSearch" class="led-refund-search"><input type="search" name="query" maxlength="80" aria-label="查找原扣款"'
+      + ' placeholder="搜索原扣款的商家、渠道或备注" value="' + esc(sheet.refundQuery ?? "") + '">'
+      + '<button type="submit" class="led-quiet"' + (sheet.searching ? ' disabled' : '') + '>查找</button></form>'
+      + '<div class="led-refund-cands">'
+      + (sheet.searching ? '<p class="led-none" role="status">正在查找…</p>' : candidates || '<p class="led-none">本页没有可选扣款，可以换关键词或翻页。</p>') + '</div>'
+      + (sheet.matchTotal != null && sheet.matchTotal > 10 ? '<div class="led-list-footer">'
+        + '<button type="button" class="led-quiet" data-act="led-refund-page" data-key="-1"' + (!sheet.matchOffset || sheet.searching ? ' disabled' : '') + '>上一页</button>'
+        + '<span>第 ' + (sheet.matchOffset / 10 + 1) + ' 页</span>'
+        + '<button type="button" class="led-quiet" data-act="led-refund-page" data-key="1"' + (sheet.matchOffset + 10 >= sheet.matchTotal || sheet.searching ? ' disabled' : '') + '>下一页</button></div>' : '')
+      + (sheet.entry ? '<p class="led-inline-note">已选 ' + esc(nameOf(sheet.entry)) + ' · ' + money(sheet.entry.amountCents) + '</p>' : '')
+      + (sheet.entry && (sheet.entry.remainingCents ?? sheet.entry.netCents ?? sheet.entry.amountCents) < refund.amountCents
+        ? '<p class="led-inline-note">原扣款剩余可抵扣金额较少，超出部分会保留为待核对。</p>' : '')
+      + (sheet.ignore ? '<p class="led-inline-note">确认后，这笔退款会从待核对移除，并停止抵扣支出。</p>' : '') + alert
+      + '<div class="led-form-actions led-refund-actions"><button type="button" class="led-quiet" data-act="led-ignore-refund" data-key="' + refund.id + '">'
+      + (sheet.ignore ? '确认不抵扣' : '标为不抵扣') + '</button><button type="button" class="btn primary" data-act="led-link-refund"'
+      + (sheet.entry && !sheet.ignore ? ' data-key="' + refund.id + ':' + sheet.entry.id + '"' : ' disabled') + '>确认配对</button></div>';
+  }
+
+  /** 查找退款前尚有可抵扣余额的扣款，关闭弹窗后忽略迟到的查询结果。 */
+  async function findRefundExpenses(offset = 0) {
+    const active = sheet, refund = data.pendingRefunds.find((item) => item.id === active.id);
+    if (!refund || active.searching) return;
+    issue = ""; active.searching = true; active.entry = null; active.ignore = false;
+    active.matches = []; active.matchTotal = null;
+    rerender();
+    try {
+      const from = data.firstEntryDate && data.firstEntryDate < refund.date ? data.firstEntryDate : refund.date;
+      const result = await fetchLedger({ compact: true, kind: "expense", basis: "net", refundId: refund.id, from, to: refund.date,
+        q: active.refundQuery, limit: 10, offset });
+      if (sheet !== active) return;
+      active.matches = result.entries;
+      active.matchOffset = offset;
+      active.matchTotal = result.entriesTotal;
+    } catch {
+      if (sheet !== active) return;
+      issue = "暂时无法查找扣款，请重试";
+    }
+    active.searching = false; rerender();
   }
 
   /** 给手工记账保留提交标识，同一份表单重试时不会重复入账。 */
-  function expenseSheet(entry) {
+  function expenseSheet(entry, preset) {
     const requestId = Array.from(crypto.getRandomValues(new Uint8Array(12)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const kind = entry?.kind ?? (detail.category ? categories()[detail.category]?.[3] : "expense");
+    const category = entry?.category ?? preset?.category ?? detail.category ?? "";
+    const kind = entry?.kind ?? categories()[category]?.[3] ?? "expense";
     openSheet({ type: "expense", id: entry?.id, requestId, kind,
-      amount: entry ? (entry.amountCents / 100).toFixed(2) : "", date: entry?.date ?? chartDate ?? data.today,
-      category: entry?.category ?? detail.category ?? "", note: entry?.note ?? "" });
+      amount: entry ? (entry.amountCents / 100).toFixed(2) : "", date: entry?.date ?? preset?.date ?? chartDate ?? data.today,
+      category, note: entry?.note ?? "" });
   }
 
   /** 分类图标支持按主题浏览；输入关键字时跨主题搜索。 */
@@ -373,13 +556,62 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       + glyph(id) + '<span>' + ICONS[id][0] + '</span></button>').join("") || '<p class="led-none">未找到图标。</p>';
   }
 
-  /** 绘制新增与编辑分类、改一笔分类及手工记账表单。 */
+  /** 以当前范围和选项打开明细筛选，取消时保留原筛选。 */
+  function filterSheet() {
+    const view = overview(detail.period);
+    openSheet({ type: "filter", period: detail.from ? "range" : detail.period ?? "",
+      from: detail.from ?? (detail.period === "all" ? data.firstEntryDate ?? data.today : view.from),
+      to: detail.to ?? (detail.period === "all" || view.to > data.today ? data.today : view.to),
+      category: detail.category ?? "", min: detail.minCents == null ? "" : (detail.minCents / 100).toFixed(2),
+      max: detail.maxCents == null ? "" : (detail.maxCents / 100).toFixed(2) });
+  }
+
+  /** 绘制明细筛选、分类和手工记账表单。 */
   function sheetHtml() {
     if (!sheet) return "";
     const map = categories();
     const alert = issue ? '<p class="led-form-error" role="alert">' + esc(issue) + '</p>' : "";
     let title, body;
-    if (sheet.type === "manage") {
+    if (sheet.type === "budget") {
+      const isSalary = sheet.mode === "salary";
+      title = isSalary ? "工资预算周期" : "自定义预算";
+      body = '<form class="led-form" id="ledgerBudgetForm">' + (isSalary
+        ? '<label>统计区间<select name="salaryPeriod">' + [["month", "自然月"], ["cycle", "发薪周期"]].map(([key, name]) => {
+          const { from, to } = budgetDates(key);
+          return '<option value="' + key + '"' + (sheet.salaryPeriod === key ? ' selected' : '') + '>'
+            + name + ' · ' + rangeLabel(from, to) + '</option>';
+        }).join("") + '</select></label><p class="led-inline-note">自然月从 1 日到月底。发薪周期从当期发薪日到下次发薪的前一天。</p>'
+          + '<p class="led-inline-note">预算总额只累计这段时间分类为「工资」的入账。</p>'
+        : '<label>预算总额（元）<input name="amount" inputmode="decimal" autocomplete="off" required maxlength="10" placeholder="例如 3000" value="'
+          + esc(sheet.amount) + '"></label><div class="led-budget-presets">' + [["month", "本月"], ["cycle", "本发薪周期"], ["30", "从今天起 30 天"]]
+            .map(([key, name]) => '<button type="button" class="led-quiet" data-act="led-budget-preset" data-key="' + key + '">' + name + '</button>').join("")
+          + '</div><fieldset class="led-filter-pair led-budget-dates"><legend>预算日期</legend>'
+          + '<label>开始日期<input name="from" type="date" required value="' + esc(sheet.from) + '"></label>'
+          + '<label>结束日期<input name="to" type="date" required value="' + esc(sheet.to) + '"></label></fieldset>'
+          + '<p class="led-inline-note" id="ledgerBudgetDays" aria-live="polite">' + budgetDaysLabel(sheet.from, sheet.to) + '</p>')
+        + alert + '<div class="led-form-actions"><button type="submit" class="btn primary">保存预算</button></div></form>';
+    } else if (sheet.type === "refunds") {
+      title = "退款核对";
+      body = refundListHtml();
+    } else if (sheet.type === "refund") {
+      title = "核对退款";
+      body = refundHtml(map, alert);
+    } else if (sheet.type === "filter") {
+      title = "筛选明细";
+      const periods = [["","跟随总览"],["month","所选月份"],...PERIODS.slice(1),["all","全部日期"],["range","自选日期"]];
+      const choices = Object.entries(map).filter(([, info]) => !detail.kind || info[3] === detail.kind);
+      body = '<form class="led-form" id="ledgerFilterForm"><label>日期范围<select name="period">'
+        + periods.map(([id,label]) => '<option value="' + id + '"' + (sheet.period === id ? ' selected' : '') + '>' + label + '</option>').join("")
+        + '</select></label><fieldset class="led-filter-pair" id="ledgerFilterDates"' + (sheet.period === "range" ? "" : " hidden disabled") + '>'
+        + '<label>开始日期<input name="from" type="date" required max="' + data.today + '" value="' + esc(sheet.from) + '"></label>'
+        + '<label>结束日期<input name="to" type="date" required max="' + data.today + '" value="' + esc(sheet.to) + '"></label></fieldset>'
+        + '<label>分类<select name="category"><option value="">全部分类</option>'
+        + choices.map(([id,[name]]) => '<option value="' + esc(id) + '"' + (sheet.category === id ? ' selected' : '') + '>' + esc(name) + '</option>').join("")
+        + '</select></label><fieldset class="led-filter-pair"><legend>原额范围（元）</legend>'
+        + '<label>最低<input name="min" inputmode="decimal" maxlength="10" value="' + esc(sheet.min) + '"></label>'
+        + '<label>最高<input name="max" inputmode="decimal" maxlength="10" value="' + esc(sheet.max) + '"></label></fieldset>'
+        + alert + '<div class="led-form-actions"><button class="btn primary" type="submit">应用筛选</button></div></form>';
+    } else if (sheet.type === "manage") {
       title = "管理自定义分类";
       body = '<form class="led-form" id="ledgerCategoryForm">'
         + (sheet.id ? '<p class="led-inline-note">正在编辑' + (sheet.kind === "income" ? '收入' : '支出') + '分类</p>'
@@ -392,7 +624,7 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
           '<button type="button" data-act="led-icon-group" data-key="' + group + '" aria-pressed="' + (sheet.iconGroup === group) + '">' + group + '</button>').join("")
         + '</nav><div class="led-icon-choices" id="ledgerIconChoices">' + iconChoices() + '</div></div>' + alert
         + '<div class="led-form-actions"><button type="submit" class="btn primary"' + (saving ? ' disabled' : '') + '>'
-        + (sheet.id ? '保存名称' : '添加分类') + '</button>' + (sheet.id ? '<button type="button" class="led-quiet" data-act="led-manage">取消改名</button>' : '') + '</div></form>'
+        + (sheet.id ? '保存分类' : '添加分类') + '</button>' + (sheet.id ? '<button type="button" class="led-quiet" data-act="led-manage">取消编辑</button>' : '') + '</div></form>'
         + (data.customCategories?.length ? '<div class="led-custom-list">' + data.customCategories.map((item) =>
           '<div><span>' + glyph(item.icon, item.kind ?? "expense") + esc(item.name) + '</span><button type="button" class="led-quiet" data-act="led-rename" data-key="' + esc(item.id) + '">编辑</button></div>').join("") + '</div>' : '');
     } else if (sheet.type === "expense") {
@@ -427,11 +659,45 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
 
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!sheet || !["ledgerExpenseForm", "ledgerCategoryForm"].includes(form.id)) return;
+    if (!sheet || !["ledgerExpenseForm", "ledgerCategoryForm", "ledgerFilterForm", "ledgerRefundSearch", "ledgerBudgetForm"].includes(form.id)) return;
     event.preventDefault();
     if (saving) return;
     const fields = Object.fromEntries(new FormData(form));
+    if (form.id === "ledgerRefundSearch") {
+      sheet.refundQuery = fields.query.trim();
+      findRefundExpenses();
+      return;
+    }
     Object.assign(sheet, fields);
+    if (form.id === "ledgerBudgetForm") {
+      if (sheet.mode === "salary") {
+        persist(() => saveBudget({ salaryPeriod: fields.salaryPeriod }), "工资预算已更新");
+      } else {
+        const limitCents = parseAmount(fields.amount.trim());
+        if (limitCents === null) { issue = "请输入 0.01 至 1,000,000 元，最多两位小数"; rerender(); return; }
+        if (fields.from > fields.to) { issue = "结束日期不能早于开始日期"; rerender(); return; }
+        persist(() => saveBudget({ custom: { from: fields.from, to: fields.to, limitCents } }), "预算已保存");
+      }
+      return;
+    }
+    if (form.id === "ledgerFilterForm") {
+      const min = fields.min.trim() ? parseAmount(fields.min.trim(), 0) : undefined;
+      const max = fields.max.trim() ? parseAmount(fields.max.trim(), 0) : undefined;
+      if (min === null || max === null || (min != null && max != null && min > max)) {
+        issue = "请检查金额范围，最低金额不能高于最高金额"; rerender(); return;
+      }
+      if (fields.period === "range" && fields.from > fields.to) {
+        issue = "开始日期不能晚于结束日期"; rerender(); return;
+      }
+      const next = { ...(detail.kind ? { kind: detail.kind } : {}), ...(fields.category ? { category: fields.category } : {}),
+        ...(min == null ? {} : { minCents: min }), ...(max == null ? {} : { maxCents: max }) };
+      if (fields.period === "range") { next.from = fields.from; next.to = fields.to; }
+      else if (fields.period) next.period = fields.period;
+      sheet = null;
+      chartDate = next.from && next.from === next.to ? next.from : null;
+      openDetails(next, true);
+      return;
+    }
     if (form.id === "ledgerCategoryForm") {
       const name = fields.name.trim();
       if (!name) { issue = "请输入分类名称"; rerender(); return; }
@@ -453,17 +719,34 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
   document.addEventListener("change", (event) => {
     if (sheet?.type === "pick" && event.target.id === "led-remember") sheet.remember = event.target.checked;
     if (sheet?.type === "expense" && event.target.form?.id === "ledgerExpenseForm") sheet[event.target.name] = event.target.value;
+    if (sheet?.type === "filter" && event.target.form?.id === "ledgerFilterForm" && event.target.name === "period") {
+      sheet.period = event.target.value;
+      const dates = document.getElementById("ledgerFilterDates");
+      dates.hidden = dates.disabled = sheet.period !== "range";
+    }
   });
 
-  /** 四个主区分享同一个净额或毛额口径。 */
+  /** 在总览下方展示预算，空账本也可以提前定预算。 */
   function html() {
-    const head = '<div class="led-head"><h1>记账</h1>' + (data
-      ? '<button type="button" class="btn primary led-new" data-act="led-expense">＋ 记一笔</button>' : '') + '</div>';
+    const head = '<div class="led-head"><h1>记账</h1>' + (data?.hasData
+      ? '<div class="led-head-actions"><button type="button" class="led-quiet" data-act="led-details">查看明细</button>'
+        + '<button type="button" class="btn primary led-new" data-act="led-expense">＋ 记一笔</button></div>' : '') + '</div>';
     const status = failed ? '<p class="led-inline-note" role="alert">账本加载失败。<button type="button" class="led-quiet" data-act="led-retry">重试</button></p>'
-      : !data ? '<p class="led-none" role="status">正在读取账本…</p>' : '';
-    return '<div class="led">' + head + status + (data ? '<div class="led-overview"><div class="led-overview-side">' + balancesHtml()
-      + trendHtml() + categoryHtml() + cycleHtml() + '</div><div class="led-overview-side">' + calendarHtml() + entriesHtml()
-      + '</div></div>' + sheetHtml() : '') + '</div>';
+      : '<p class="led-none" role="status">正在读取账本…</p>';
+    if (!data) return '<div class="led">' + head + status + '</div>';
+    const sync = data?.sync?.consecutiveFailures >= 2
+      ? '<p class="led-inline-note" role="status">近期同步未成功，当前显示已收到的账目。'
+        + (data.sync.lastSyncedAt ? '上次成功同步为 ' + new Date(data.sync.lastSyncedAt)
+          .toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", month: "long", day: "numeric" }) + '。' : '') + '</p>' : '';
+    const content = data.hasData ? '<div class="led-overview"><div class="led-overview-side">' + balancesHtml()
+      + budgetHtml() + trendHtml() + categoryHtml() + cycleHtml() + '</div><div class="led-overview-side">' + calendarHtml() + entriesHtml()
+      + '</div></div>' : '<section class="paper led-card led-empty"><h2>还没有账目</h2>'
+        + '<div class="led-head-actions"><button type="button" class="btn primary led-new" data-act="led-expense">＋ 记一笔</button>'
+        + '<button type="button" class="led-quiet" data-act="led-manage">管理分类</button>'
+        + (data.pendingRefunds?.length ? '<button type="button" class="led-quiet" data-act="led-refunds">退款待核对</button>' : '')
+        + '<button type="button" class="led-quiet" data-act="led-more" aria-expanded="' + showMore + '">口径与导出</button></div>'
+        + (failed ? status : "") + moreHtml() + '</section><div class="led-empty">' + budgetHtml() + '</div>';
+    return '<div class="led">' + head + sync + content + sheetHtml() + '</div>';
   }
 
   /** 保留账目后台能力，页面仅处理当前四块内容的交互。 */
@@ -475,7 +758,32 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       basis = key;
       try { localStorage.setItem("dash-ledger-basis", basis); } catch {}
       offset = 0; load();
-    } else if (act === "led-scope") { scope = key; allCategories = false; rerender(); }
+    } else if (act === "led-budget-mode") {
+      budgetMode = key;
+      try { localStorage.setItem("dash-ledger-budget-mode", key); } catch {}
+      rerender();
+    } else if (act === "led-budget-edit") {
+      budgetSheet();
+    } else if (act === "led-budget-pay") {
+      expenseSheet(null, { category: "salary", date: data.today });
+    } else if (act === "led-budget-preset") {
+      const { from, to } = budgetDates(key);
+      const form = document.getElementById("ledgerBudgetForm");
+      form.elements.from.value = sheet.from = from;
+      form.elements.to.value = sheet.to = to;
+      document.getElementById("ledgerBudgetDays").textContent = budgetDaysLabel(from, to);
+    } else if (act === "led-budget-entries") {
+      const { from, to } = data.budget[budgetMode];
+      clearTimeout(searchTimer);
+      chartDate = null; query = "";
+      openDetails({ from, to: to > data.today ? data.today : to, kind: key, ...(key === "income" ? { category: "salary" } : {}) }, true);
+    } else if (act === "led-scope") {
+      if (scope !== key) {
+        const { kind, category, minCents, maxCents } = detail;
+        scope = key; allCategories = false; chartDate = null; chartScroll = null;
+        openDetails({ kind, category, minCents, maxCents });
+      }
+    } else if (act === "led-trend-kind") { trendKind = key; rerender(); }
     else if (act === "led-category-kind") { categoryKind = key; allCategories = false; rerender(); }
     else if (act === "led-all-cats") { allCategories = !allCategories; rerender(); }
     else if (act === "led-cat") {
@@ -486,16 +794,33 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       calendarMonth = key.slice(0, 7);
       chartDate = key; query = ""; openDetails({ from: key, to: key }, true);
     } else if (act === "led-reset-range") {
-      chartDate = null; query = ""; openDetails({ period: "month" });
+      clearTimeout(searchTimer);
+      chartDate = null; query = ""; openDetails({});
     } else if (act === "led-month") {
-      calendarMonth = shiftMonth(data.calendar.from.slice(0, 7), Number(key));
-      chartDate = null; openDetails({ period: "month" });
+      const { kind, category, minCents, maxCents } = detail;
+      calendarMonth = key === "0" ? null : shiftMonth(data.calendar.from.slice(0, 7), Number(key));
+      scope = "month"; chartDate = null; chartScroll = null; allCategories = false;
+      openDetails({ kind, category, minCents, maxCents });
+    } else if (act === "led-details") {
+      document.getElementById("ledgerEntries")?.scrollIntoView({ block: "start" });
+    } else if (act === "led-filter") {
+      filterSheet();
+    } else if (act === "led-filter-kind") {
+      const kind = key === "all" ? undefined : key;
+      const category = !kind || categories()[detail.category]?.[3] === kind ? detail.category : undefined;
+      openDetails({ ...detail, kind, category });
     } else if (act === "led-page") {
       offset = Math.max(0, offset + PAGE_SIZE * Number(key)); expanded = null; load({ scroll: true });
-    } else if (act === "led-more" || act === "led-refunds") {
-      showMore = act === "led-refunds" || !showMore;
-      rerender();
-      if (act === "led-refunds") document.getElementById("ledgerEntries")?.scrollIntoView({ block: "start" });
+    } else if (act === "led-more") {
+      showMore = !showMore; rerender();
+    } else if (act === "led-refunds") openSheet({ type: "refunds" });
+    else if (act === "led-refund-open") openSheet({ type: "refund", id: Number(key) });
+    else if (act === "led-refund-pick") {
+      const refund = data.pendingRefunds.find((item) => item.id === sheet.id);
+      sheet.entry = (sheet.matches ?? refund.candidates).find((entry) => entry.id === Number(key));
+      sheet.ignore = false; issue = ""; rerender();
+    } else if (act === "led-refund-page") {
+      findRefundExpenses(sheet.matchOffset + 10 * Number(key));
     } else if (act === "led-entry") {
       expanded = expanded === Number(key) ? null : Number(key); rerender();
     } else if (act === "led-manage") openSheet({ type: "manage", name: "", kind: categoryKind, icon: "tag", iconGroup: categoryKind === "income" ? "收入" : "餐饮" });
@@ -526,9 +851,13 @@ export function createLedger({ esc, fetchLedger, updateCategory, saveCategory, s
       });
     } else if (["led-link-refund", "led-ignore-refund", "led-unlink-refund"].includes(act)) {
       const [refundId, entryId] = key.split(":").map(Number);
+      if (act === "led-ignore-refund" && !sheet.ignore) {
+        sheet.ignore = true; sheet.entry = null; issue = ""; rerender(); return true;
+      }
       const args = act === "led-link-refund" ? { refundId, entryId }
         : act === "led-ignore-refund" ? { refundId, ignore: true } : { refundId, unlink: true };
-      persist(() => linkRefund(args), "退款已更新");
+      const after = sheet?.type === "refund" ? () => { sheet = { type: "refunds" }; } : null;
+      persist(() => linkRefund(args), "退款已更新", after);
     } else if (act === "led-export") {
       exportCsv(key === "all" ? { scope: "all" } : { scope: "month", month: data.calendar.from.slice(0, 7) })
         .then(({ csv, filename }) => {
