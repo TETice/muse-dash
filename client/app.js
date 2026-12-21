@@ -1,7 +1,7 @@
 /*
  * 前端入口：从同源服务端读数据，把界面代码（legacy.js，与动态版同一份）
  * 需要的 bridge 接到 POST /api/actions。用户状态（任务状态、设置、自己的
- * 日程、导入片单、发薪日、农场/水族馆存档）全部存服务端，刷新和换设备都在；
+ * 日程、导入片单、发薪日、水族馆存档）全部存服务端，刷新和换设备都在；
  * 同一个键的保存排队串行，失败在页面底部如实提示。
  */
 import { mountDash } from "./legacy.js";
@@ -60,17 +60,21 @@ async function main() {
   weatherStatus = data.weatherStatus;
   const state = { ...data.userState };
   const queues = new Map();
-  const storeSet = (key, value) => {
+  // 普通设置即时更新界面，发薪日会等待服务端确认再重新读取工资周期。
+  const storeSet = (key, value, waitForSave = false) => {
     const snapshot = JSON.parse(JSON.stringify(value));
-    state[key] = snapshot;
+    if (!waitForSave) state[key] = snapshot;
     const previous = queues.get(key) ?? Promise.resolve();
-    const next = previous
-      .catch(() => undefined)
+    const saved = previous
       .then(() => action("saveuserstate", { key, value: snapshot }))
-      .then(() => showSaveError(""))
-      .catch(() => showSaveError("刚才的修改未能保存，请稍后重试。"));
-    queues.set(key, next);
-    return true;
+      .then(() => {
+        if (waitForSave) state[key] = snapshot;
+        showSaveError("");
+      });
+    queues.set(key, saved.catch(() => {
+      if (!waitForSave) showSaveError("刚才的修改未能保存，请稍后重试。");
+    }));
+    return waitForSave ? saved : true;
   };
 
   root.innerHTML = "";

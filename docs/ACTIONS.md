@@ -44,9 +44,9 @@
   "basicsPlace": "示例城市", "basicsDate": "2026-01-01", "forecast": {}, "modules": [], "shared": [], "screen": {} }
 // healthTip 为 schema 里的可选字段 { text, source?, date?, sourceUrl? }，当前界面未启用
 
-// WeatherLocation —— 坐标只存小数点后 2 位
+// WeatherLocation —— 浏览器定位坐标只存小数点后 2 位
 { "mode": "follow" | "fixed", "denied": false, "lat": 30.00, "lon": 120.00,
-  "name": "示例城市", "updatedAt": "2026-01-01T01:00:00.000Z" }   // lat/lon/name/updatedAt 可为 null
+  "name": "示例城市", "cityId"?: "3301", "updatedAt": "2026-01-01T01:00:00.000Z" }   // lat/lon/name/updatedAt 可为 null
 
 // 记账分类
 "category": "food" | "transport" | "shopping" | "utilities" | "medical"
@@ -84,7 +84,7 @@
   "coreUpdatedAt": "…" }
 ```
 
-每日刷新先读 `weatherLocation` 和 `weatherStatus`。无坐标或固定模式可使用固定城市。定位被拒时，若 `locationPaused` 为 `true`，保留已取得的定位预报，跳过固定城市的更新。
+每日刷新先读 `weatherLocation` 和 `weatherStatus`。有坐标时使用已选城市或定位坐标，没有坐标时使用配置的默认城市。定位被拒时，若 `locationPaused` 为 `true`，保留已取得的预报。
 
 ### `initializeDash`（initializedash）
 
@@ -119,9 +119,9 @@
 
 ### `setWeatherLocation`（setweatherlocation）
 
-保存天气地点设置。`follow` 可带坐标（服务端只存小数点后 2 位并逆地理编码出区 / 市级地名，坐标没变不重复编码），`denied: true` 记定位被拒；`fixed` 切回固定城市并清除已存坐标。只在用户打开 Dash 或在设置里操作时调用，不做后台追踪。
+保存天气地点设置。`follow` 可带浏览器定位坐标（服务端只存小数点后 2 位并逆地理编码出区 / 市级地名），`denied: true` 记定位被拒。`fixed` 可带城市目录里的 `cityId`，使用该城市的名称和坐标。旧客户端仅传 `mode: "fixed"` 时使用服务端配置的默认城市。
 
-- 请求：`{ mode: "follow" | "fixed", lat?: -90..90, lon?: -180..180, denied? }`
+- 请求：`{ mode: "follow" | "fixed", cityId?: string, lat?: -90..90, lon?: -180..180, denied? }`
 - 响应：`{ weatherLocation }`
 
 ### `refreshWeather`（refreshweather）
@@ -133,14 +133,14 @@
 
 ### `saveUserState`（saveuserstate）
 
-持久化用户自己的一项状态，刷新和换设备不丢。键是白名单枚举；`dash-payday-v1` 为发薪日设置 `{ "day": 1–31 }`（缺省按 15 号，短月钳到月末；倒数日与记账工资周期共用）；水族馆存档写入时服务端把相册图片抽到二进制存储、JSON 里只留引用。每日刷新不要改动发薪日、农场和水族馆存档。
+持久化用户自己的一项状态，刷新和换设备不丢。键是白名单枚举；`dash-payday-v1` 为发薪日设置 `{ "day": 1–31 }`（缺省按 15 号，短月钳到月末；倒数日与记账工资周期共用）；水族馆存档写入时服务端把相册图片抽到二进制存储、JSON 里只留引用。每日刷新不要改动发薪日和水族馆存档。
 
 - 请求：
 
 ```jsonc
 { "key": "dash-task-status-v1" | "dash-settings-v1" | "muse-dash-events-v1"
        | "dash-cinema-v1" | "dash-cinema-visible" | "dash-payday-v1"
-       | "dash-farm-v1" | "dash-aquarium-v2",
+       | "dash-aquarium-v2",
   "value": /* 任意 JSON */ }
 ```
 
@@ -152,7 +152,7 @@
 
 ### `ingestLedger`（ingestledger）
 
-每晚汇总银行短信后写入。短信先分三类：扣款 `kind: "expense"`（缺省）、退款 `kind: "refund"`（进退款表抵扣，不算收入）、入账 `kind: "income"`（工资转存、代付、支付宝入账等真实入账记为收入，与手工收入一起进收支总览/结余/分布/明细）；判不准是退款还是普通入账的不写、记进 `runNote`。整批校验（分类须与 kind 对应）、按指纹幂等去重，任一条非法整批拒绝。退款进独立表并由服务端分档自动配对（不确定停手待用户确认）。三种调用形态三选一：带 `entries`、空窗口 `{ reportOkEmpty: true }`、失败 `{ reportFailure: "原因" }`（不动上次成功时间）。
+每晚汇总银行短信后写入。短信先分三类：扣款 `kind: "expense"`（缺省）、退款 `kind: "refund"`（进退款表抵扣，不算收入）、入账 `kind: "income"`（工资转存、代付、支付宝入账等真实入账记为收入，与手工收入一起进收支总览和明细）；判不准是退款还是普通入账的不写、记进 `runNote`。整批校验（分类须与 kind 对应）、按指纹幂等去重，任一条非法整批拒绝。退款进独立表并由服务端分档自动配对（不确定停手待用户确认）。三种调用形态三选一：带 `entries`、空窗口 `{ reportOkEmpty: true }`、失败 `{ reportFailure: "原因" }`（不动上次成功时间）。
 
 - 请求：
 
@@ -163,7 +163,7 @@
       "txnAt": "2026-01-01T12:30:00+08:00",    // 带时区
       "amountCents": 2600,                     // 正整数分
       "merchant": "青禾餐饮管理有限公司",        // 扣款填商家名、入账填转入方，无则 null
-      "category": "food",                      // 扣款必填支出十类（无商家名 unknown）；入账必填收入六类 salary/bonus/freelance/investment/gift/other_income（工资 salary，看不出 other_income）；退款不用
+      "category": "food:咖啡",                  // 扣款和入账填对应收支分类的编号，一级编号仍有效，退款不用填
       "channel": "支付宝",                      // 可空，服务端会从原文提取
       "balanceCents": 123456,                  // 可空
       "smsRaw": "短信原文原样",
@@ -188,7 +188,7 @@
   "from": "2026-01-01", "to": "2026-01-20", // 可选闭区间，优先于 period
   "kind": "expense" | "income",   // 不传时同时显示收支
   "refundId": 12,                 // 查找该退款之前尚有可抵扣余额的原扣款
-  "category": "food",            // 明细分类过滤
+  "category": "food",            // 一级分类包含所有下属明细，传 food:咖啡 则只查该子类
   "basis": "net" | "gross",
   "q": "面馆 微信",               // 空格分隔关键词，匹配商家原名、显示名、渠道或备注
   "minCents": 5000, "maxCents": 20000,   // 按账目原额，单位为分
@@ -196,7 +196,7 @@
   "offset": 0 }
 ```
 
-- 响应（字段多但形状固定）：
+- 响应（字段多但形状固定）。`categoryCatalog` 按一级编号提供用于展开的子分类分组，子类编号由一级编号和子类名称用冒号拼接。各区间的 `expenseCategoryGroups` 和 `incomeCategoryGroups` 返回一级合计与 `children`，原有逐类统计字段继续返回。
 
 ```jsonc
 { "ok": true, "generatedAt": "…", "today": "2026-01-20", "currentMonth": "2026-01",

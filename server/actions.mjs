@@ -9,11 +9,13 @@
 import { config } from "./config.mjs";
 import { getState, putBlob } from "./store.mjs";
 import { validate } from "./validate.mjs";
+import { weatherCities } from "../client/weather-cities.js";
 const TIME_ZONE = "Asia/Shanghai";
 // 天气地点：默认跟随手机定位（打开 Dash 时请求一次，坐标只存小数点后 2 位），
-// 没有可用位置时用固定城市。定位被拒后优先保留已有的定位天气，等待用户重新定位。
+// 没有可用位置时用默认城市。定位被拒后优先保留上次天气，等待用户重新定位或选城。
 const LOCATION_KEY = "dash-weather-location-v1";
 const HOME_PLACE = config.homePlace;
+const citiesById = new Map(weatherCities.map((city) => [city[0], city]));
 const openMeteoUrl = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
     "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m" +
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
@@ -52,9 +54,9 @@ async function loadWeatherLocation() {
 async function saveWeatherLocation(location) {
     getState().userState[LOCATION_KEY] = { value: location, updatedAt: new Date() };
 }
-/** 可以主动查询的地点：跟随定位且有坐标、没被拒才用坐标，其余使用固定城市。 */
+/** 使用固定城市或已授权的定位坐标，没有可用坐标时使用服务端默认城市。 */
 function effectivePlace(location) {
-    if (location.mode === "follow" && !location.denied && location.lat !== null && location.lon !== null) {
+    if (!location.denied && Number.isFinite(location.lat) && Number.isFinite(location.lon)) {
         return { lat: location.lat, lon: location.lon, name: location.name ?? "当前位置" };
     }
     return HOME_PLACE;
@@ -226,19 +228,160 @@ async function presentAquariumAlbum(value) {
         return ALBUM_KEY_RE.test(key) ? "/blobs/" + key : image;
     });
 }
-const LEDGER_CATEGORIES = ["food", "transport", "shopping", "utilities", "medical", "entertainment", "study", "transfer", "other", "unknown"];
 const LEDGER_CATEGORY_LABELS = {
     food: "餐饮", transport: "交通", shopping: "购物", utilities: "生活缴费",
     medical: "医疗健康", entertainment: "娱乐", study: "学习考试",
-    transfer: "转账汇款", other: "其他", unknown: "未知",
+    transfer: "转账汇款", subscriptions: "会员订阅", other: "其他", unknown: "未知",
 };
 const LEDGER_INCOME_LABELS = { salary: "工资", bonus: "奖金", freelance: "兼职", investment: "理财收益", gift: "红包礼金", other_income: "其他收入" };
+// 每行是一组便于查找的二级分类。以「一级编号:二级名称」作为存档编号，增补和调整顺序不会改变已有编号。
+const LEDGER_CATEGORY_GROUPS = {
+    food: {
+        日常用餐: "早餐|午餐|晚餐|夜宵|工作餐|食堂餐|便利店便当|外卖正餐|路边小吃|早午餐",
+        买菜做饭: "蔬菜|水果|猪肉|牛羊肉|禽肉|鱼虾海鲜|蛋奶|米面杂粮|调味品|冻品半成品",
+        饮料点心: "咖啡|奶茶|现榨果汁|瓶装饮料|茶饮|冰淇淋|蛋糕|面包糕点|坚果零食|地方特产零食",
+        聚餐请客: "朋友聚餐|家庭聚餐|同事聚餐|请客吃饭|约会用餐|生日宴|节日聚餐|社团聚餐|同学聚会餐|自助餐",
+        特色餐食: "火锅|烧烤|中式快餐|西式快餐|日料|韩餐|东南亚菜|西餐|轻食沙拉|卤味熟食",
+    },
+    transport: {
+        公共交通: "公交|地铁|有轨电车|市郊铁路|轮渡|机场大巴|城际巴士|公交卡工本费|通勤班车|景区接驳车",
+        打车骑行: "出租车|网约车|顺风车|拼车分摊|共享单车|共享电单车|代驾|同城包车|摩托载客|租自行车",
+        私家车: "汽油|柴油|车辆充电|停车费|高速通行费|洗车|车辆保养|车辆维修|汽车年检|车辆保险",
+        长途出行: "高铁票|动车票|普速火车票|长途汽车票|国内机票|国际机票|船票|火车卧铺|行李托运|交通改签费",
+        车辆与服务: "租车|租车附加保障|过桥费|驾照换证|驾驶培训|车辆上牌|道路救援|充电车位服务费|摩托车保养|电动车换电",
+    },
+    shopping: {
+        服装配饰: "上衣|裤装|裙装|外套|内衣|袜子|鞋靴|背包|眼镜配饰|首饰",
+        个护美妆: "洗发护发|沐浴用品|口腔护理|洗面奶|护肤品|防晒用品|彩妆|香水|剃须用品|生理护理用品",
+        家居日用: "清洁用品|纸品湿巾|床上用品|家具|厨具|餐具|收纳用具|家纺窗帘|五金工具|装饰摆件",
+        数码家电: "手机|电脑|平板|相机|耳机音箱|手机配件|电脑外设|数据线充电器|厨房电器|大型家电",
+        专项用品: "宠物食品|宠物用品|母婴用品|玩具模型|办公文具|运动装备|露营装备|鲜花绿植|送人礼品|二手商品",
+    },
+    utilities: {
+        住房物业: "房租|物业费|房屋维修|家政保洁|公共区域维护|门禁卡|房屋中介费|租房换锁|储藏间租金|工作间租金",
+        水电能源: "自来水费|饮用水配送|污水处理费|居民电费|公共电费|管道燃气费|瓶装燃气|集中供暖费|热水费|垃圾处理费",
+        通讯网络: "手机话费|流量加油包|手机宽带融合账单|家庭宽带|宽带安装|宽带移机|固定电话|电视收视费|境外漫游|副卡月费",
+        家庭服务: "空调清洗|油烟机清洗|家电安装|管道疏通|防水修漏|家具维修|搬家服务|灭虫服务|上门开锁|智能门锁维护",
+        居住运营: "长租车位租金|社区服务费|房贷利息|住宅保险|燃气设备安检|集中供冷费|家庭安防服务|活动室场地费|电梯使用分摊|水质检测",
+    },
+    medical: {
+        看诊挂号: "普通门诊|专家门诊|急诊|复诊|口腔门诊|眼科门诊|耳鼻喉门诊|皮肤科门诊|儿科门诊|线上问诊",
+        检验检查: "血常规|尿常规|肝肾功能|血糖检测|核磁共振|CT检查|超声检查|心电图|听力检查|视力检查",
+        用药防护: "处方药|非处方药|慢病用药|外用药|疫苗|敷料与绷带|口罩与消毒|家用检测耗材|隐形眼镜护理|家庭药箱耗材",
+        治疗康复: "住院费|手术费|门诊治疗|补牙洗牙|牙齿矫正|心理咨询|康复训练|物理治疗|营养咨询|助听器验配",
+        保健与保障: "综合体检|入职体检|个人医保缴费|商业医疗险|重疾险|意外险|健康管理服务|家用医疗器械|养老护理|医疗陪诊",
+    },
+    entertainment: {
+        影视演出: "电影票|剧场门票|音乐节门票|演唱会门票|相声脱口秀|舞蹈演出|展览门票|话剧门票|电竞观赛|体育赛事门票",
+        游戏娱乐: "买断游戏|手游充值|游戏点卡|游戏资料片|游戏道具|桌游店|剧本杀|密室逃脱|电玩城|网吧上网",
+        休闲聚会: "KTV|足浴按摩|棋牌室|茶馆包间|酒吧演出|聚会场地|团建活动|亲子乐园|主题公园|轰趴馆",
+        旅行游览: "酒店住宿|民宿住宿|青年旅舍|景区门票|博物馆讲解|跟团游|度假营地|旅行摄影|旅游签证|旅行保险",
+        运动爱好: "健身入场|游泳|羽毛球|篮球场|网球场|滑雪|攀岩|钓鱼|手作体验|摄影活动",
+    },
+    study: {
+        学校教育: "学费|学校住宿费|课本费|校园资料费|学校校服|学生活动费|实习培训费|实验材料|答辩印刷|论文查重",
+        书籍资料: "教材|教辅练习|真题试卷|专业书籍|工具书|外语读物|电子书|研报资料|复印打印|文献购买",
+        课程培训: "线上课程|线下课程|语言培训|编程培训|职业技能培训|艺术课程|体育课程|一对一家教|录播题库|考前集训",
+        报名考试: "考研报名|公考报名|事业编报名|教师资格考试|职业资格考试|会计考试|语言等级考试|计算机等级考试|成人高考|自考报名",
+        申请进修: "学校申请费|成绩单开具|证书补办|学历认证|档案寄送|考试交通|考试住宿|留学材料翻译|学术会议注册|交换项目服务费",
+    },
+    transfer: {
+        社交分摊: "聚餐AA|旅行分摊|同城拼车分摊|活动费用分摊|合租账单分摊|采购代付还款|团购分摊|合送礼物|朋友代垫报销|同事代垫报销",
+        人情往来: "日常红包|春节红包|生日红包|婚礼随礼|满月随礼|乔迁随礼|节日礼金|同事离职礼|探病慰问金|亲友帮扶",
+        家庭支持: "父母生活费|子女生活费|家庭共同开支|赡养费|子女教育支持|家人医疗支持|家人租房支持|家人旅行支持|长辈慰问|亲属代采购",
+        账户往来: "本人账户转入他行|提现到银行卡|平台余额充值|信用卡还款|花呗还款|白条还款|借款归还|借给他人|外币汇款|跨行转账手续费",
+        组织与公益: "公益捐款|助学捐助|灾害捐助|动物救助|社区互助|业委会代收|协会会费分摊|集体活动代收|志愿活动代垫|筹款转付",
+    },
+    subscriptions: {
+        AI与软件: "AI对话会员|AI编码会员|AI绘图会员|AI视频会员|AI语音会员|AI翻译会员|办公软件订阅|设计软件订阅|笔记软件订阅|密码管理器会员",
+        视频与阅读: "长视频会员|短剧会员|音乐会员|有声书会员|播客订阅|电子书会员|漫画会员|新闻订阅|杂志订阅|体育直播会员",
+        购物与生活: "电商会员|商超会员|外卖会员|咖啡月卡|生鲜会员|洗衣会员|鲜花订阅|宠物用品订阅|出行会员|酒店会员",
+        云端与工具: "个人网盘会员|照片备份会员|邮箱高级版|手机云空间|域名续订|主机续订|代码托管会员|在线存储订阅|网页工具会员|安全软件订阅",
+        兴趣与服务: "游戏会员|游戏季票|云游戏会员|健身月卡|游泳月卡|线上课程会员|题库会员|社区平台会员|论坛会员|家庭综合会员",
+    },
+    other: {
+        办事服务: "证件照|公证费|认证费|证件工本费|护照费用|行政规费|资料邮寄|上门代办|档案保管|专业咨询",
+        物流寄送: "同城跑腿|普通快递|加急快递|跨境快递|快递包装|冷链配送|物流保价|寄存行李|大件托运|退货运费",
+        个人服务: "理发|烫染|美甲|美容护理|眼镜维修|衣物修改|干洗|鞋包护理|摄影冲印|个人定制",
+        宠物与家庭: "宠物寄养|宠物洗护|宠物疫苗|宠物体检|宠物治疗|宠物登记|家族纪念活动|婚礼服务|丧葬服务|家中钟点帮工",
+        税费与损失: "个人补税|印花税|财产税费|汇兑手续费|逾期费用|违约赔付|罚款|遗失补办|押金损失|其他明确用途",
+    },
+    unknown: {
+        按支付渠道待核对: "微信扣款待核对|支付宝扣款待核对|银联扣款待核对|云闪付扣款待核对|京东支付待核对|银行快捷支付待核对|POS刷卡待核对|信用卡扣款待核对|网银扣款待核对|现金支出待核对",
+        按交易特征待核对: "自动扣款待核对|免密支付待核对|预授权待核对|代扣方不明|代付款待核对|扫码支付待核对|分期扣款待核对|境外扣款待核对|重复扣款待核对|小额扣款待核对",
+        按缺失信息待核对: "缺少商户全名|缺少交易时间|缺少支付凭证|缺少订单号|缺少用途备注|缺少收款方信息|缺少账单原文|缺少交易地点|商户信息被截断|支付信息相互矛盾",
+        按核对来源整理: "待找微信账单|待找支付宝账单|待找银行账单|待找银行卡签购单|待找电商订单|待找电子发票|待找纸质小票|待找转账回单|待问代付人|待问收款商户",
+        按核对进度整理: "订单尚未同步|账单日期待对齐|商户别名待确认|交易金额待对齐|支付渠道待确认|收款账户待确认|退款关系待确认|同笔拆单待确认|疑似家庭共付|历史账单待补录",
+    },
+    salary: {
+        固定工资: "基本工资|月度固定薪资|时薪工资|计件工资|日薪|周薪|双周薪|试用期工资|转正工资|补发固定工资",
+        工资发放: "本月实发工资|上月补发工资|税后工资到账|预发工资|发薪尾款|离职当月工资|入职首月工资|续约工资|跨期工资差额|欠薪补发",
+        班次工时: "平日加班工资|周末加班工资|法定节日加班工资|夜班工资|倒班工资|延时工时补发|值班工资|待命工时工资|调班工时工资|轮岗期间工资",
+        岗位与薪级: "岗位工资|技能工资|职级工资|职称工资|职务工资|工龄工资|岗位调整补差|晋级工资补差|跨地区调动工资|驻外岗位工资",
+        工资性津贴: "艰苦岗位津贴|高温津贴|低温津贴|井下津贴|高空津贴|夜班津贴|驻外津贴|海上作业津贴|偏远地区工资津贴|岗位责任津贴",
+    },
+    bonus: {
+        定期奖金: "月度绩效奖|季度绩效奖|半年度绩效奖|年度绩效奖|年终奖|十三薪|十四薪|季度达标奖|半年达标奖|年度留任奖",
+        项目销售: "项目成功奖|项目提前交付奖|项目质量奖|项目回款奖|项目结项奖|销售提成|续约提成|渠道拓展奖|新客户签约奖|市场活动奖金",
+        公司激励: "入职签约奖|转正激励奖|绩效进步奖|出勤奖|岗位竞赛奖|内部推荐奖|导师带教奖|部门贡献奖|优秀员工奖|团队协作奖",
+        专项奖励: "发明奖励|专利奖励|成果转化奖|技术创新奖|安全生产奖|成本优化奖|客户服务奖|流程改善奖|系统稳定性奖|客户满意度奖",
+        其他奖金: "比赛奖金|竞赛名次奖|作品征集奖金|征文比赛奖金|行业表彰奖金|创业赛事奖励|校园挑战赛奖金|体育赛事奖金|抽奖奖金|举报奖励",
+    },
+    freelance: {
+        技术与设计: "程序开发|测试服务|上线部署服务|数据分析服务|网站维护|平面设计|UI设计|插画委托|三维建模|设计审稿",
+        写作多媒体: "写作稿费|编辑校对|翻译口译|配音制作|照片拍摄|视频拍摄|视频剪辑|字幕制作|直播协助|播客制作",
+        教学咨询: "家教课时费|语言陪练费|在线答疑费|课程录制费|企业培训课酬|讲座出场费|行业咨询费|职业辅导费|乐器陪练费|运动陪练费",
+        劳务服务: "展会兼职|促销兼职|问卷调研酬劳|活动主持费|演出劳务费|代驾收入|配送收入|家政钟点费|宠物看护收入|现场布置劳务",
+        内容经营: "广告合作收入|平台创作激励|文章分成|短视频分成|直播分成|付费问答收入|自媒体赞助|电子课程分成|模板销售收入|作品许可费",
+    },
+    investment: {
+        存款与现金: "活期利息|定期存款利息|大额存单利息|通知存款利息|结构性存款收益|协议存款利息|现金管理收益|货币基金收益|零钱理财收益|外币存款利息",
+        基金与证券: "股票分红|港股股息|美股股息|指数基金分红|债券基金分红|混合基金分红|ETF分红|场外基金赎回收益|股票卖出收益|ETF卖出收益",
+        固收与债券: "国债利息|地方债利息|企业债利息|信用债利息|可转债收益|国债逆回购收益|债券卖出收益|固定收益理财收益|净值型理财收益|理财到期利息",
+        权益与经营: "公司利润分配|合伙分红|股权转让收益|私募基金分配|REITs分红|信托投资收益|员工持股收益|股权退出收益|长期投资分配|境外基金分配",
+        实物与保障: "出租房租金|停车位租金|设备租金|场地租金|黄金投资收益|外汇兑换收益|保险分红|年金险收益|收藏品转售收益|农地租赁收益",
+    },
+    gift: {
+        节日红包: "春节红包|元宵红包|清明节礼金|端午红包|七夕红包|中秋红包|国庆礼金|重阳礼金|元旦红包|节日团聚红包",
+        家庭喜事: "生日礼金|婚礼礼金|订婚礼金|回门礼金|满月礼金|百日礼金|周岁礼金|乔迁礼金|周年纪念礼金|新家庭贺礼",
+        亲友支持: "父母赠与|祖辈赠与|兄弟姐妹赠与|亲戚赠与|朋友赠与|同事赠与|长辈日常关怀金|配偶赠与|子女孝亲金|亲友临时支援",
+        人生节点: "升学礼金|毕业礼金|成人礼金|入职贺礼|升职贺礼|晋级贺礼|退休纪念礼金|出国贺礼|归国礼金|开业礼金",
+        慰问与活动: "生病慰问金|住院慰问金|产后慰问金|困难慰问金|社区关怀金|婚礼伴手礼红包|聚会红包|群聊红包|年会红包|敬老慰问金",
+    },
+    other_income: {
+        报销与补贴: "差旅报销|医疗报销|交通报销|餐费报销|通讯报销|培训报销|团建报销|办公支出报销|住房补贴|人才安居补贴",
+        保障与赔付: "失业保险金|养老金|生育津贴|工伤待遇|伤残补助|保险理赔金|事故赔偿|劳动赔偿|租赁违约赔偿|平台赔付",
+        闲置与回收: "出售二手电子产品|出售二手服饰|出售二手书籍|出售二手家具|出售二手运动装备|出售二手乐器|出售二手家电|废品回收|车辆出售款|旧物以旧换新补贴",
+        补助与助学: "奖学金|助学金|科研补助|学业资助|就业补贴|困难补助|低保补助|育儿补贴|稳岗补贴|公益项目补助",
+        往来与杂项: "返还押金|个税退税|医保账户转入|报废补贴|银行活动返现|购物返现|他人归还借款|借入款|自有账户转入|其他可说明的入账",
+    },
+};
+const ledgerCategoryCatalog = Object.fromEntries(Object.entries(LEDGER_CATEGORY_GROUPS).map(([parent, groups]) => [
+    parent, Object.entries(groups).map(([name, labels]) => ({ name, children: labels.split("|") })),
+]));
+const ledgerSubcategoryParents = new Map(Object.entries(ledgerCategoryCatalog).flatMap(([parent, groups]) =>
+    groups.flatMap(({ children }) => children.map((name) => [`${parent}:${name}`, parent]))));
+
+/** 将子分类归到一级分类，旧账本中的一级编号和自定义编号可直接使用。 */
+function ledgerCategoryParent(id) {
+    return ledgerSubcategoryParents.get(id) ?? id;
+}
+
 /** 读取内置与自定义分类，用稳定编号引用账目和商家规则。 */
 function ledgerCategoryKind(ledger, id) {
-    if (LEDGER_CATEGORIES.includes(id)) return "expense";
-    if (Object.hasOwn(LEDGER_INCOME_LABELS, id)) return "income";
+    if (typeof id !== "string") return null;
+    const parent = ledgerCategoryParent(id);
+    if (Object.hasOwn(LEDGER_CATEGORY_LABELS, parent)) return "expense";
+    if (Object.hasOwn(LEDGER_INCOME_LABELS, parent)) return "income";
     const item = ledger.customCategories?.find((category) => category.id === id);
     return item ? item.kind ?? "expense" : null;
+}
+
+/** 明细、提示和 CSV 使用完整分类名称，区分不同大类下的同名子分类。 */
+function ledgerCategoryLabel(id, customCategories = []) {
+    const parent = ledgerCategoryParent(id);
+    const name = LEDGER_CATEGORY_LABELS[parent] ?? LEDGER_INCOME_LABELS[parent] ?? customCategories.find((item) => item.id === id)?.name;
+    return parent === id ? name ?? "未知" : name + " / " + id.slice(parent.length + 1);
 }
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 /** 上海墙钟日期键（YYYY-MM-DD）；上海无夏令时，固定 UTC+8。 */
@@ -257,7 +400,7 @@ function shiftMonth(key, months) {
 function daysBetween(fromKey, toKey) {
     return Math.round((Date.parse(`${toKey}T00:00:00Z`) - Date.parse(`${fromKey}T00:00:00Z`)) / 86400000);
 }
-/** 发薪日：用户在「自定义」里点选的每月几号（userState dash-payday-v1，1–31），
+/** 发薪日：用户在「设置」里点选的每月几号（userState dash-payday-v1，1–31），
  *  没设过或值不合法按 15 号。记账工资周期与倒数日认同一个键，改一处两边都跟。 */
 const PAYDAY_KEY = "dash-payday-v1";
 function loadPaydayDay() {
@@ -310,6 +453,21 @@ function categorySummary(rows, amountOf) {
     return [...byCategory.entries()]
         .map(([category, item]) => ({ category, ...item, share: total ? item.totalCents / total : 0 }))
         .sort((a, b) => b.totalCents - a.totalCents);
+}
+
+/** 总览按一级分类合计，保留各子分类和旧账目直接记在一级分类的金额。 */
+function groupCategorySummary(rows) {
+    const groups = new Map();
+    for (const row of rows) {
+        const parent = ledgerCategoryParent(row.category);
+        const group = groups.get(parent) ?? { category: parent, totalCents: 0, count: 0, share: 0, children: [] };
+        group.totalCents += row.totalCents;
+        group.count += row.count;
+        group.share += row.share;
+        group.children.push(row);
+        groups.set(parent, group);
+    }
+    return [...groups.values()].sort((a, b) => b.totalCents - a.totalCents);
 }
 /** 支付渠道：银行短信「完成<渠道>交易人民币…」。先认这个位置（渠道后可能缀着
  *  商家，如「支付宝-消费某超市」，按已知渠道前缀截），认不出再扫已知渠道词；
@@ -463,7 +621,7 @@ function detectSubscriptions(rows, hidden, aliases) {
     for (const [name, list] of byName) {
         if (list.length < 3)
             continue;
-        if (list.filter((r) => r.category === "food").length > list.length / 2)
+        if (list.filter((r) => ledgerCategoryParent(r.category) === "food").length > list.length / 2)
             continue;
         const sorted = list.slice().sort((a, b) => a.txnAt.getTime() - b.txnAt.getTime());
         const intervals = sorted.slice(1).map((r, i) => daysBetween(shanghaiKey(sorted[i].txnAt), shanghaiKey(r.txnAt)));
@@ -496,7 +654,7 @@ function unknownHint(row, rows, dismissed) {
     // ① 手动先例：同渠道同金额、用户亲手归过类且口径一致，才敢给建议分类。
     if (channel) {
         const precedents = rows.filter((r) => r.id !== row.id && r.categoryOrigin === "manual"
-            && r.category !== "unknown" && r.channel === channel && r.amountCents === row.amountCents);
+            && ledgerCategoryParent(r.category) !== "unknown" && r.channel === channel && r.amountCents === row.amountCents);
         const categories = [...new Set(precedents.map((r) => r.category))];
         if (categories.length === 1 && categories[0]) {
             const category = categories[0];
@@ -504,7 +662,7 @@ function unknownHint(row, rows, dismissed) {
             if (!dismissed.has(key)) {
                 return {
                     key, suggestedCategory: category,
-                    text: `你上次把同渠道同金额的一笔归了「${LEDGER_CATEGORY_LABELS[category]}」，这笔也是吗？`,
+                    text: `你上次把同渠道同金额的一笔归了「${ledgerCategoryLabel(category, getState().ledger.customCategories)}」，这笔也是吗？`,
                 };
             }
         }
@@ -520,7 +678,7 @@ function unknownHint(row, rows, dismissed) {
     // ③ 时段推测：只对小额提（大额不靠时段猜），前后一小时已归类的账够多
     //    且一类占六成以上才提，且标明推测。
     const { hour } = shanghaiClock(row.txnAt);
-    const near = rows.filter((r) => r.category !== "unknown"
+    const near = rows.filter((r) => ledgerCategoryParent(r.category) !== "unknown"
         && Math.abs(shanghaiClock(r.txnAt).hour - hour) <= 1);
     if (row.amountCents < LEDGER_BIG_CENTS && near.length >= 8) {
         const counts = new Map();
@@ -532,7 +690,7 @@ function unknownHint(row, rows, dismissed) {
             if (!dismissed.has(key)) {
                 return {
                     key, suggestedCategory: topCategory,
-                    text: `推测：这个时段你多半在「${LEDGER_CATEGORY_LABELS[topCategory]}」（仅供参考）`,
+                    text: `推测：这个时段你多半在「${ledgerCategoryLabel(topCategory, getState().ledger.customCategories)}」（仅供参考）`,
                 };
             }
         }
@@ -663,12 +821,15 @@ export const Actions = {
         const location = await loadWeatherLocation();
         return {
             data: weather ? { ...data, forecast: weather.forecast } : data,
-            userState: Object.fromEntries(await Promise.all(Object.entries(state.userState).map(async ([key, row]) => [key, key === AQUARIUM_KEY ? await presentAquariumAlbum(row.value) : row.value]))),
+            // 旧农场存档留在数据文件里，首页无需再下载这份数据。
+            userState: Object.fromEntries(await Promise.all(Object.entries(state.userState)
+                .filter(([key]) => key !== "dash-farm-v1")
+                .map(async ([key, row]) => [key, key === AQUARIUM_KEY ? await presentAquariumAlbum(row.value) : row.value]))),
             weather: weatherInfo(weather, data.forecast),
             weatherLocation: location,
             weatherStatus: weatherStatus(holdsLocatedWeather(location, weather)),
             coreUpdatedAt: updatedAt.toISOString(),
-            // 前端设置页「固定城市」文案用；动态版没有这个字段（城市写死在界面里）。
+            // 设置页展示服务端默认城市，兼容旧的固定城市设置。
             homePlace: HOME_PLACE,
         };
     },
@@ -731,27 +892,36 @@ export const Actions = {
         const now = await saveCore({ ...data, screen: args.screen });
         return { ok: true, coreUpdatedAt: now.toISOString() };
     },
+    /** 固定城市从本地目录取坐标；跟随定位时沿用坐标精度和逆地理编码。 */
     async setWeatherLocation(args) {
+        const previousRow = getState().userState[LOCATION_KEY];
         const previous = await loadWeatherLocation();
+        const updatedAt = new Date().toISOString();
         let location;
         if (args.mode === "fixed") {
-            location = { mode: "fixed", denied: false, lat: null, lon: null, name: null, updatedAt: new Date().toISOString() };
+            const city = citiesById.get(args.cityId);
+            if (args.cityId !== undefined && !city)
+                throw new Error("找不到该城市，请重新选择");
+            location = city
+                ? { mode: "fixed", denied: false, cityId: city[0], name: city[3] + city[2], lat: city[4], lon: city[5], updatedAt }
+                : { mode: "fixed", denied: false, lat: null, lon: null, name: null, updatedAt };
         }
         else if (args.lat !== undefined && args.lon !== undefined) {
             const lat = Math.round(args.lat * 100) / 100;
             const lon = Math.round(args.lon * 100) / 100;
-            const same = previous.lat === lat && previous.lon === lon && previous.name;
-            location = {
-                mode: "follow", denied: false, lat, lon,
-                name: same ? previous.name : await reverseGeocode(lat, lon),
-                updatedAt: new Date().toISOString(),
-            };
+            const same = previous.mode === "follow" && previous.lat === lat && previous.lon === lon && previous.name;
+            const name = same ? previous.name : await reverseGeocode(lat, lon);
+            // 逆地理编码期间如果已选了其他地点，迟到的定位结果不覆盖用户选择。
+            if (getState().userState[LOCATION_KEY] !== previousRow)
+                return { weatherLocation: await loadWeatherLocation() };
+            location = { mode: "follow", denied: false, lat, lon, name, updatedAt };
         }
         else {
+            const followed = previous.mode === "follow" ? previous : { lat: null, lon: null, name: null, denied: false };
             location = {
-                ...previous, mode: "follow",
-                denied: args.denied ?? previous.denied,
-                updatedAt: new Date().toISOString(),
+                ...followed, mode: "follow",
+                denied: args.denied ?? followed.denied,
+                updatedAt,
             };
         }
         await saveWeatherLocation(location);
@@ -801,17 +971,16 @@ export const Actions = {
         }
         if (!args.entries || !args.source)
             throw new Error("写入账目要同时传 source 和 entries（1–500 条）");
+        const ledger = getState().ledger;
         // 整批先校验，任一条非法整批拒绝，不写半批账。扣款/入账必须带对应收支的分类，退款不用。
         const parsed = args.entries.map((entry, index) => {
             const txnAt = new Date(entry.txnAt);
             if (Number.isNaN(txnAt.getTime()))
                 throw new Error(`第 ${index + 1} 条 txnAt 解析不了：${entry.txnAt}`);
             const kind = entry.kind ?? "expense";
-            if (kind === "expense" && !LEDGER_CATEGORIES.includes(entry.category)) {
-                throw new Error(`第 ${index + 1} 条是扣款，必须传支出十类 category（无商家名填 unknown）`);
-            }
-            if (kind === "income" && !Object.hasOwn(LEDGER_INCOME_LABELS, entry.category ?? "")) {
-                throw new Error(`第 ${index + 1} 条是入账，必须传收入六类 category（工资 salary，看不出填 other_income）`);
+            const categoryKind = ledgerCategoryKind(ledger, entry.category);
+            if (kind === "refund" ? entry.category !== undefined && !categoryKind : kind !== categoryKind) {
+                throw new Error(`第 ${index + 1} 条必须使用对应收支类型的有效分类`);
             }
             return { entry, txnAt };
         });
@@ -826,7 +995,6 @@ export const Actions = {
         const refundItems = [...unique.values()].filter((i) => i.entry.kind === "refund");
         // 商家规则只套在新行上（整批前一次性加载，批内一致）；指纹冲突跳过、
         // 旧行永不更新，所以用户手动改过的分类重读短信也纹丝不动。
-        const ledger = getState().ledger;
         const rules = new Map(ledger.merchantRules.map((rule) => [normalizeMerchant(rule.merchant), rule.category]));
         const knownEntries = new Set(ledger.entries.map((r) => r.smsFingerprint));
         const insertedRows = [];
@@ -1056,7 +1224,7 @@ export const Actions = {
         const salaryFrom = salaryPeriod === "cycle" ? cycleStart : monthStart;
         const salaryTo = salaryPeriod === "cycle" ? cycleLastDay : monthLastDay;
         const salaryRows = inRange(income, shanghaiMidnight(salaryFrom), untilTomorrow)
-            .filter((row) => row.category === "salary");
+            .filter((row) => ledgerCategoryParent(row.category) === "salary");
         const salaryBudget = budgetSummary({ today, from: salaryFrom, to: salaryTo,
             limitCents: salaryRows.length ? sumCents(salaryRows) : null, rows, refunded });
         const customBudget = ledger.budget?.custom
@@ -1148,7 +1316,7 @@ export const Actions = {
             item.count += 1;
             summaryMerchants.set(name, item);
         }
-        const summaryUnknown = summaryRows.filter((r) => r.category === "unknown" && effective(r) > 0);
+        const summaryUnknown = summaryRows.filter((r) => ledgerCategoryParent(r.category) === "unknown" && effective(r) > 0);
         const cycleSummary = rows.length && previousCycleStart >= ledgerDataStart() ? {
             startDate: previousCycleStart,
             endDate: addDays(cycleStart, -1),
@@ -1172,7 +1340,7 @@ export const Actions = {
         } : null;
         const anomalies = compact ? [] : detectAnomalies(rows, refunded, new Set(ackRows.map((a) => a.entryId)), today, aliases);
         // 未知待整理：全账未知按口径金额降序；净额下已全额退款的不再催用户认领。
-        const unknownRows = (compact ? [] : rows).filter((row) => row.category === "unknown" && effective(row) > 0)
+        const unknownRows = (compact ? [] : rows).filter((row) => ledgerCategoryParent(row.category) === "unknown" && effective(row) > 0)
             .sort((a, b) => effective(b) - effective(a) || b.txnAt.getTime() - a.txnAt.getTime());
         const unknownBigRows = unknownRows.filter((row) => effective(row) >= LEDGER_BIG_CENTS);
         const sumEffective = (subset) => subset.reduce((s, r) => s + effective(r), 0);
@@ -1237,10 +1405,12 @@ export const Actions = {
             const out = inRange(rows, fromAt, toAt), incoming = inRange(income, fromAt, toAt);
             const expenseCents = rangeTotal(out, fromAt, toAt), incomeCents = sumCents(incoming);
             const pending = pendingLine(fromAt, toAt);
+            const expenseCategories = categorySummary(out, effective), incomeCategories = categorySummary(incoming, (row) => row.amountCents);
             return {
                 from, to, expenseCents, incomeCents, balanceCents: incomeCents - expenseCents,
                 categorizedExpenseCents: expenseCents + pending.totalCents,
-                expenseCategories: categorySummary(out, effective), incomeCategories: categorySummary(incoming, (row) => row.amountCents),
+                expenseCategories, incomeCategories,
+                expenseCategoryGroups: groupCategorySummary(expenseCategories), incomeCategoryGroups: groupCategorySummary(incomeCategories),
                 pending,
                 days: Array.from({ length: daysBetween(from, to) + 1 }, (_, i) => {
                     const date = addDays(from, i), start = shanghaiMidnight(date), end = shanghaiMidnight(addDays(date, 1));
@@ -1265,7 +1435,7 @@ export const Actions = {
             // 查找原扣款时先筛掉退款后发生或已抵扣完的交易，再计算总数和分页。
             .filter((row) => !reviewRefund || (row.kind !== "income" && row.txnAt <= reviewRefund.txnAt
                 && row.amountCents > (refunded.get(row.id) ?? 0)))
-            .filter((row) => !args.category || row.category === args.category)
+            .filter((row) => !args.category || row.category === args.category || ledgerCategoryParent(row.category) === args.category)
             .filter((row) => args.minCents == null || row.amountCents >= args.minCents)
             .filter((row) => args.maxCents == null || row.amountCents <= args.maxCents)
             .filter((row) => {
@@ -1298,6 +1468,7 @@ export const Actions = {
             calendar,
             recentOverview: overview(recentStart, today),
             cycleOverview: overview(cycleStart, today),
+            categoryCatalog: ledgerCategoryCatalog,
             customCategories: ledger.customCategories ?? [],
             recentMetric: { ...recentMetric, startDate: recentStart, endDate: today },
             monthMetric: {
@@ -1500,7 +1671,6 @@ export const Actions = {
             return `${shanghaiKey(date)} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
         };
         const yuan = (cents) => (cents / 100).toFixed(2);
-        const labels = { ...LEDGER_CATEGORY_LABELS, ...LEDGER_INCOME_LABELS, ...Object.fromEntries((ledger.customCategories ?? []).map((item) => [item.id, item.name])) };
         const cell = (value, index) => {
             let text = value == null ? "" : String(value);
             // 备注、商家和分类名可能含公式开头，导出时按普通文本处理。
@@ -1513,7 +1683,7 @@ export const Actions = {
             const back = refunded.get(row.id) ?? 0;
             lines.push({ at: row.txnAt.getTime(), cells: [
                     row.kind === "income" ? "收入" : "扣款", stamp(row.txnAt), row.merchant, displayMerchantName(row.merchant, aliases),
-                    labels[row.category], row.channel ?? extractChannel(row.smsRaw),
+                    ledgerCategoryLabel(row.category, ledger.customCategories), row.channel ?? extractChannel(row.smsRaw),
                     yuan(row.amountCents), back ? yuan(back) : "", yuan(row.amountCents - back),
                     sourceLabel(row.source),
                     back === 0 ? "" : back >= row.amountCents ? "已全额退款" : "部分退款",

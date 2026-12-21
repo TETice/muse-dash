@@ -1,6 +1,6 @@
 /*
  * Muse Dash —— 界面与交互（任务三视图 / 倒数日 / 日历 / 天气 / 影视 / 设置，
- * 农场、水族馆、记账为同目录模块）。与作者自用动态版同一份代码，差别只在
+ * 水族馆、记账为同目录模块）。与作者自用动态版同一份代码，差别只在
  * 数据层入口：动态版经 Muse 空间 actions，这里经同源 POST /api/actions
  * （见 client/app.js 与 docs/ACTIONS.md），bridge 接口完全一致。
  * 核心数据字段：profile / updatedAt / dateLabel / groups[].items / agenda /
@@ -9,9 +9,8 @@
  * 决策型任务的 options / replies 只生成可编辑留言草稿，绝不自动预订付款。
  * 影视 cn 大陆档期优先、未定档才用北美 us，未开分留 null。
  * 每日刷新（你自己的脚本或手动导入）只写核心数据，永不改动用户状态、
- * 农场/水族馆存档与记账表；不得把旧数据标成最新，不编造评分、档期或天气。
+ * 水族馆存档与记账表；不得把旧数据标成最新，不编造评分、档期或天气。
  */
-import { createFarm } from "./farm.js";
 import { createAquarium } from "./aquarium.js";
 import { createLedger } from "./ledger.js";
 
@@ -52,7 +51,6 @@ const PATHS = {
   snow:'<path d="M7 15.4h9.6a4.1 4.1 0 0 0 .7-8.1A6.2 6.2 0 0 0 5.4 5.5 4.7 4.7 0 0 0 7 15.4z"/><path d="M8.5 19h.01M12.5 20.4h.01M16.5 19h.01M10.5 17.6h.01M14.5 17.6h.01"/>',
   bolt:'<path d="M7 14.6h9.6a4.1 4.1 0 0 0 .7-8.1A6.2 6.2 0 0 0 5.4 4.7 4.7 4.7 0 0 0 7 14.6z"/><path d="M12.8 13.5 10.4 18h3l-2.2 4"/>',
   fog:'<path d="M5 9h14M3.5 13h17M5.5 17h13M8 21h8"/>',
-  leaf:'<path d="M5 19C5 10.5 9.8 5.4 19 5c-.4 9.2-5.5 14-14 14z"/><path d="M5 19c2.8-5.8 6.6-9.3 11-11.2"/>',
   fish:'<path d="M3 12c2.6-3.6 6-5.4 9.6-5.4 3 0 5.6 1.2 7.4 3l1-2.6c.2 2.4.2 7.6 0 10l-1-2.6c-1.8 1.8-4.4 3-7.4 3C9 17.4 5.6 15.6 3 12z"/><path d="M7.2 10.6h.01"/>',
   shield:'<path d="M12 3.2 19 5.7v5.4c0 4.5-2.9 7.9-7 9.7-4.1-1.8-7-5.2-7-9.7V5.7z"/><path d="M9.2 11.6l2 2 3.8-3.9"/>',
   book:'<path d="M12 6.2C10.3 4.8 8.1 4.2 4 4.2v13.6c4.1 0 6.3.6 8 2 1.7-1.4 3.9-2 8-2V4.2c-4.1 0-6.3.6-8 2z"/><path d="M12 6.2v13.6"/>',
@@ -181,30 +179,21 @@ const state = {
   boardTab: "needs_you",
   doneExpanded: settings.doneExpanded
 };
-/* 农场重绘时尽量保留原来的按钮焦点和商店滚动位置（新版独立页的壳做的事）。 */
-function farmRerender(){
-  const active = document.activeElement;
-  const previousPanel = app.querySelector(".farm-panel"), scroll = previousPanel?.scrollTop;
-  const activeId = active?.id, action = active?.dataset?.act, key = active?.dataset?.key;
-  render(true);
-  const panel = app.querySelector(".farm-panel");
-  if(panel?.ariaLabel === previousPanel?.ariaLabel && scroll) panel.scrollTop = scroll;
-  const target = activeId ? document.getElementById(activeId) : action
-    ? Array.from(app.querySelectorAll("[data-act]")).find(el => el.dataset.act === action && el.dataset.key === key) : null;
-  if(target && app.contains(target)) target.focus({preventScroll:true});
-}
-const farm = createFarm({ storeGet, storeSet, esc, toast: (m) => toast(m), rerender: farmRerender });
 const ledger = createLedger({
   esc,
   fetchLedger: (args) => bridge.fetchLedger(args),
   saveBudget: (args) => bridge.saveLedgerBudget(args),
+  // 等发薪日保存成功，再让首页倒数日使用新日期。
+  savePayday: async (day) => {
+    await bridge.storeSet(LS_PAYDAY, {day}, true);
+    paydayDay = day;
+  },
   updateCategory: (args) => bridge.updateEntryCategory(args),
   saveCategory: (args) => bridge.saveLedgerCategory(args),
   saveExpense: (args) => bridge.saveLedgerExpense(args),
   linkRefund: (args) => bridge.linkRefund(args),
   exportCsv: (args) => bridge.exportLedgerCsv(args),
   toast: (m) => toast(m),
-  rerender: () => render(true),
 });
 const aquarium = createAquarium({ storeGet, storeSet, esc, toast: (m) => toast(m), rerender: () => render(true),
   weather: () => {
@@ -286,7 +275,7 @@ function agendaHtml(rows){
 
 /* ============ 发薪日（倒数日里的一条） ============
    没有独立卡片：下一次发薪由 upcoming() 并入倒数日列表，当天显示「今天发薪」。
-   每月几号在「自定义」里设置（1–31 号），存服务端 userState 的 dash-payday-v1，
+   每月几号在「记账设置」里选择（1–31 号），存服务端 userState 的 dash-payday-v1，
    默认 15 号；29–31 号遇到短月自动落在月末。只按上海当地日历日本地推算，
    自动刷新不改动这个用户设置键。 */
 const LS_PAYDAY = "dash-payday-v1";
@@ -299,14 +288,6 @@ function nextPayday(){
   let key=inMonth(d.getUTCFullYear(),d.getUTCMonth());
   if(key<today) key=inMonth(d.getUTCFullYear(),d.getUTCMonth()+1);
   return {key,diff:Math.round((asDay(key)-asDay(today))/86400000)};
-}
-/** 「自定义」里的 1–31 号点选；点一下就存服务端 userState，倒数日当场跟着改。 */
-function paydaySettingHtml(){
-  return '<p class="payday-note">每月几号发薪？倒数日里显示下一次，记账的工资周期也按这天算，29–31 号遇到短月自动落在月末。</p>'
-    + '<div class="payday-grid" role="group" aria-label="每月发薪日">'
-    + Array.from({length:31},(_,i)=>i+1).map(n=>
-        '<button type="button" data-act="payday-pick" data-key="'+n+'" aria-pressed="'+(paydayDay===n)+'" aria-label="每月 '+n+' 号发薪">'+n+'</button>').join("")
-    + '</div>';
 }
 
 /* ============ 天气 ============ */
@@ -331,6 +312,7 @@ let weatherSource=bridge.weather?.source || forecast?.source || "";
 const HOME_PLACE_NAME=bridge.homePlace?.name || "上海";
 let weatherPlace=bridge.weather?.place || HOME_PLACE_NAME;
 let weatherLoc=bridge.weatherLocation || {mode:"follow",denied:false,lat:null,lon:null,name:null};
+let weatherLat=bridge.weather?.lat, weatherLon=bridge.weather?.lon, weatherSettingBusy=false;
 let forecastAt=bridge.weather?.fetchedAt ? Date.parse(bridge.weather.fetchedAt) : 0, retryAt=0, weatherBusy=false;
 const WEATHER_LABELS={0:"晴",1:"大致晴朗",2:"多云",3:"阴",45:"雾",48:"冻雾",51:"毛毛雨",53:"细雨",55:"密集细雨",56:"冻毛毛雨",57:"冻毛毛雨",61:"小雨",63:"中雨",65:"大雨",66:"冻雨",67:"冻雨",71:"小雪",73:"中雪",75:"大雪",77:"雪粒",80:"阵雨",81:"中阵雨",82:"强阵雨",85:"阵雪",86:"强阵雪",95:"雷雨",96:"雷雨伴冰雹",99:"雷雨伴冰雹"};
 function weatherDay(key){
@@ -348,6 +330,8 @@ function applyWeatherResult(result){
   currentWeather=result.current || null;
   forecastAt=result.fetchedAt ? Date.parse(result.fetchedAt) : 0;
   weatherSource=result.source || forecast.source || "";
+  weatherLat=result.lat;
+  weatherLon=result.lon;
   if(result.place) weatherPlace=result.place;
 }
 function paintWeatherBits(){
@@ -362,38 +346,49 @@ function paintWeatherBits(){
 async function updateWeather(manual=false){
   const today=calendarToday();
   if(!settings.weather || weatherBusy) return;
-  if(!manual && (Date.now()<retryAt || (forecastAt && Date.now()-forecastAt<3600000 && forecast?.time[0]===today))) return;
+  const differentCity=weatherLoc.cityId && (weatherLoc.lat!==weatherLat || weatherLoc.lon!==weatherLon);
+  if(!manual && (Date.now()<retryAt || (!differentCity && forecastAt && Date.now()-forecastAt<3600000 && forecast?.time[0]===today))) return;
   weatherBusy=true;
   retryAt=Date.now()+300000;
+  const previousPlace=weatherPlace;
   try{ applyWeatherResult(await bridge.refreshWeather(manual)); }
   catch{
     // 刷新失败时仍重绘卡片，恢复刷新按钮并显示上次预报。
   }
   finally{ weatherBusy=false; }
   if(!settings.weather) return;
-  paintWeatherBits();
+  if(previousPlace!==weatherPlace && state.mobilePage!=="aquarium") render(true);
+  else paintWeatherBits();
 }
 /** 地点变了就立刻按新地点重查，整页重绘让顶栏、天气卡、日历格子一起换；水族馆里只换数据。 */
 async function refreshForPlace(){
-  try{ applyWeatherResult(await bridge.refreshWeather(true)); }catch{}
-  retryAt=0;
+  let result;
+  try{ result=await bridge.refreshWeather(true); applyWeatherResult(result); }catch{}
+  retryAt=Date.now()+300000;
   if(state.mobilePage !== "aquarium") render(true);
+  return result && !result.skipped && !result.status?.error && !result.status?.running;
 }
 /** 仅在打开页面或手动定位时申请权限。被拒后读取服务端保留的快照，设置里可重新定位。 */
 function locateWeather(manual=false){
-  if(weatherLoc.mode !== "follow" || (weatherLoc.denied && !manual) || !navigator.geolocation) return;
+  if(weatherLoc.mode !== "follow" || (weatherLoc.denied && !manual)) return;
+  if(!navigator.geolocation){
+    if(manual) toast("当前浏览器无法定位，可以手动选择城市");
+    return;
+  }
   navigator.geolocation.getCurrentPosition(async pos => {
-    if(weatherLoc.mode !== "follow") return;
+    if(weatherLoc.mode !== "follow" || weatherSettingBusy) return;
     const lat=Math.round(pos.coords.latitude*100)/100, lon=Math.round(pos.coords.longitude*100)/100;
     if(!manual && !weatherLoc.denied && weatherLoc.lat !== null
       && Math.abs(weatherLoc.lat-lat) < 0.02 && Math.abs(weatherLoc.lon-lon) < 0.02) return;
     try{
       weatherLoc=(await bridge.setWeatherLocation({mode:"follow",lat,lon})).weatherLocation;
-    }catch{ return; }
-    await refreshForPlace();
-    if(manual){ toast("天气地点已切换到"+weatherPlace); if(!modalWrap.hidden) renderCustomize(); }
-  }, async error => {
+    }catch{ if(manual) toast("天气地点保存失败，请重试"); return; }
     if(weatherLoc.mode !== "follow") return;
+    const updated=await refreshForPlace();
+    if(manual && weatherLoc.mode === "follow") toast(updated ? "天气已更新 · "+weatherPlace : "已获取定位，暂时显示上次预报");
+    updateWeatherSetting();
+  }, async error => {
+    if(weatherLoc.mode !== "follow" || weatherSettingBusy) return;
     if(error && error.code === 1){
       try{
         weatherLoc=(await bridge.setWeatherLocation({mode:"follow",denied:true})).weatherLocation;
@@ -402,20 +397,35 @@ function locateWeather(manual=false){
     }
     if(manual){
       toast((error?.code === 1 ? "定位被拒绝" : "这次没定到位")+"，当前显示"+weatherPlace+"天气");
-      if(!modalWrap.hidden) renderCustomize();
     }
+    updateWeatherSetting();
   }, {timeout:10000, maximumAge:600000});
 }
-async function setWeatherMode(mode){
-  if(mode === "fixed"){
-    try{ weatherLoc=(await bridge.setWeatherLocation({mode:"fixed"})).weatherLocation; }catch{ return; }
-    await refreshForPlace();
-    if(!modalWrap.hidden) renderCustomize();
-  } else {
-    try{ weatherLoc=(await bridge.setWeatherLocation({mode:"follow",denied:false})).weatherLocation; }catch{ return; }
-    if(!modalWrap.hidden) renderCustomize();
-    locateWeather(true);
+/** 保存用户选择的天气模式；固定城市保存成功后立即按新地点查询。 */
+async function setWeatherMode(mode, cityId, button){
+  if(weatherSettingBusy) return;
+  weatherSettingBusy=true;
+  button.disabled=true;
+  try{
+    weatherLoc=(await bridge.setWeatherLocation({mode,cityId,denied:false})).weatherLocation;
+  }catch{
+    toast("天气地点保存失败，请重试");
+    return;
+  }finally{
+    weatherSettingBusy=false;
+    button.disabled=false;
   }
+  if(mode === "follow"){
+    updateWeatherSetting();
+    locateWeather(true);
+    return;
+  }
+  if(settingsPicker === "city" && button.isConnected) closeSettingsPicker();
+  else updateWeatherSetting();
+  const name=weatherLoc.name;
+  const updated=await refreshForPlace();
+  if(weatherLoc.mode === "fixed" && weatherLoc.cityId === cityId)
+    toast(updated ? "天气已更新 · "+name : "已设为"+name+"，暂时显示上次预报");
 }
 
 /** 让云层与降水覆盖整张照片，文字始终位于动画上面。 */
@@ -1183,10 +1193,9 @@ function topbarHtml(){
     + '<div class="topbar-actions">'
     + (!isMobile() && state.mobilePage!=="agenda" ? '<button class="cal-link" data-act="calendar">'+icon("cal",17)+'日历</button>' : "")
     + (!isMobile() && state.mobilePage!=="ledger" ? '<button class="cal-link" data-act="ledger-open">'+icon("wallet",17)+'记账</button>' : "")
-    + (!isMobile() && state.mobilePage!=="farm" ? '<button class="cal-link" data-act="farm-open">'+icon("leaf",17)+'农场</button>' : "")
     + (!isMobile() && state.mobilePage!=="aquarium" ? '<button class="cal-link" data-act="aq-open">'+icon("fish",17)+'水族馆</button>' : "")
     + '<button class="search-trigger" type="button" data-act="search-toggle" aria-label="搜索任务">'+icon("search",18)+'<span>搜索任务</span><kbd>/</kbd></button>'
-    + '<button class="btn cust-btn" type="button" data-act="customize" aria-label="自定义">'+icon("sliders",17)+'<span class="cust-label">自定义</span></button>'
+    + '<button class="btn cust-btn" type="button" data-act="settings" aria-label="设置">'+icon("sliders",17)+'<span class="cust-label">设置</span></button>'
     + '</div></div></header>';
 }
 
@@ -1232,7 +1241,6 @@ function railHtml(){
 function desktopHtml(){
   if(state.mobilePage === "agenda") return topbarHtml()+'<main class="page">'+calendarHtml()+copyrightHtml+'</main>';
   if(state.mobilePage === "ledger") return topbarHtml()+'<main class="page">'+ledger.html()+'</main>';
-  if(state.mobilePage === "farm") return topbarHtml()+'<main class="page">'+farm.html()+'</main>';
   if(state.mobilePage === "aquarium") return topbarHtml()+'<main class="page">'+aquarium.html()+'</main>';
   const rail = railHtml();
   return topbarHtml()
@@ -1268,8 +1276,6 @@ function mobileHtml(){
       + '<div id="taskRegion">'+taskRegionHtml()+'</div>';
   } else if(page === "ledger"){
     body = ledger.html();
-  } else if(page === "farm"){
-    body = farm.html();
   } else if(page === "aquarium"){
     body = aquarium.html();
   } else {
@@ -1277,7 +1283,7 @@ function mobileHtml(){
   }
   const n = counts().needs_you;
   const copyright=page==="home"||page==="agenda"?copyrightHtml:"";
-  const nav = [["home","首页","home"],["tasks","任务","list"],["agenda","日历","cal"],["ledger","记账","wallet"],["farm","农场","leaf"],["aquarium","水族馆","fish"]];
+  const nav = [["home","首页","home"],["tasks","任务","list"],["agenda","日历","cal"],["ledger","记账","wallet"],["aquarium","水族馆","fish"]];
   return topbarHtml()
     + '<div class="page mobile-'+page+(settings.density==="compact"?" compact":"")+'">'+body+copyright+'</div>'
     + '<nav class="bottom-nav" aria-label="主导航">'
@@ -1290,6 +1296,12 @@ function mobileHtml(){
 }
 
 function render(preserveScroll){
+  // 天气回包等全局更新只刷新记账页的顶栏，保留正在操作的明细、搜索框和滚动位置。
+  if(preserveScroll && state.mobilePage === "ledger" && $("#ledgerPage",app)){
+    $(".topbar",app).outerHTML=topbarHtml();
+    $(".mobile-ledger",app)?.classList.toggle("compact",settings.density==="compact");
+    return;
+  }
   const y = preserveScroll ? window.scrollY : 0;
   const agendaY = preserveScroll ? $(".agenda-list[tabindex]",app)?.scrollTop : 0;
   const calendarY = preserveScroll ? $(".cal-agenda-scroll",app)?.scrollTop : 0;
@@ -1598,56 +1610,132 @@ function closeMenu(){
   menuAnchor = null;
 }
 
-/* ============ 自定义 ============ */
+/* ============ 设置 ============ */
 const modalWrap = document.getElementById("modalWrap");
+let settingsTab = "features", settingsPicker = "";
 /** 提供浅色和深色模式下的主题示例，供当前选择和展开列表共用。 */
 function themeSample(key){
   const [name,light,dark,bg,night,surface,,,,accent]=schemes[key];
   return '<i aria-hidden="true" style="--paper:'+(key==="catppuccin"?bg:surface||"#fff")+';--night:'+(night||"#242131")+';--light:'+(accent||light)+';--dark:'+dark+'">Aa</i>'+name;
 }
-function renderCustomize(entering){
+/** 打开设置或它的选择弹窗，点击遮罩时返回上一层。 */
+function showSettingsDialog(title, content, entering){
+  const dismiss=settingsPicker ? "settings-back" : "close-modal";
+  modalWrap.hidden = false;
+  modalWrap.innerHTML = '<div class="scrim'+(entering?" entering":"")+'" data-act="'+dismiss+'"></div>'
+    + '<div class="modal-wrap" id="modalBg"><div class="dialog'+(entering?" entering":"")+'" role="dialog" aria-modal="true" aria-labelledby="settings-title">'
+    + '<div class="panel-close-row"><button class="icon-btn" type="button" data-act="'+dismiss+'" aria-label="'+(settingsPicker?"返回设置":"关闭设置")+'">'+icon("x",18)+'</button></div>'
+    + '<h3 id="settings-title">'+title+'</h3>'+content+'</div></div>';
+  const bg = document.getElementById("modalBg");
+  bg.addEventListener("click", e => {
+    if(e.target !== bg) return;
+    if(settingsPicker) closeSettingsPicker(); else closeModal();
+  });
+}
+
+/** 展示当前天气模式和地点。切换失败时仍显示实际使用的预报地点。 */
+function weatherSettingHtml(){
+  const fixed=weatherLoc.mode === "fixed";
+  const current=fixed ? weatherLoc.name || HOME_PLACE_NAME : weatherLoc.name || weatherPlace;
+  const detail=weatherLoc.denied ? "定位未授权 · 当前预报："+weatherPlace
+    : !fixed ? "当前地点："+current : "";
+  return '<h4 class="d-h">天气地点</h4><div class="settings-location" role="group" aria-label="天气地点">'
+    + '<button type="button" class="btn" data-act="weather-follow" aria-pressed="'+!fixed+'">跟随定位</button>'
+    + '<button type="button" class="btn'+(fixed?' active':'')+'" data-act="weather-city-open" aria-label="选择天气城市" aria-haspopup="dialog">'
+    + (fixed ? '固定 · '+esc(current) : '选择城市')+icon("chevR",16)+'</button></div>'
+    + (detail ? '<div class="settings-location-note"><p class="settings-note">'+esc(detail)+'</p>'
+      + '<button type="button" class="weather-refresh-btn" data-act="weather-locate">重新定位</button></div>' : '');
+}
+
+/** 只更新功能页的天气地点一栏，定位回包不会关闭城市选择弹窗。 */
+function updateWeatherSetting(){
+  const row=$("[data-settings-weather]",modalWrap);
+  if(row) row.innerHTML=weatherSettingHtml();
+}
+
+/** 设置按功能、界面布局和色彩主题展示，沿用已保存的选项。 */
+function renderSettings(entering=false, focus='[data-act="close-modal"]'){
   const seg = (act, cur, opts) => '<div class="seg3" role="group">'
     + opts.map(([k,label]) => '<button type="button" class="'+(cur===k?"active":"")+'" data-act="'+act+'" data-key="'+k+'" aria-pressed="'+(cur===k)+'">'+label+'</button>').join("")
     + '</div>';
   const sw = (key, label) => '<div class="switch-row"><span class="lbl">'+label+'</span>'
     + '<label class="switch"><input type="checkbox" data-setting="'+key+'"'+(settings[key]?" checked":"")+' aria-label="'+label+'"><span class="track"></span></label></div>';
-  modalWrap.hidden = false;
-  modalWrap.innerHTML = '<div class="scrim'+(entering?" entering":"")+'" data-act="close-modal"></div>'
-    + '<div class="modal-wrap" id="modalBg"><div class="dialog'+(entering?" entering":"")+'" role="dialog" aria-modal="true" aria-label="自定义">'
-    + '<div class="panel-close-row" style="display:flex"><button class="icon-btn" type="button" data-act="close-modal" aria-label="关闭自定义">'+icon("x",18)+'</button></div>'
-    + '<h3>自定义</h3>'
-    + '<h4 class="d-h">外观</h4>'+seg("mode",settings.mode,[["auto","跟随系统"],["light","浅色"],["dark","深色"]])
-    + '<h4 class="d-h">配色方案</h4><details class="theme-picker"><summary>'+themeSample(settings.scheme)+icon("chevD",17)+'</summary>'
-    + '<div class="swatches" role="group" aria-label="配色方案">'+Object.keys(schemes).map(key=>
-      '<button type="button" data-act="scheme" data-key="'+key+'" aria-pressed="'+(settings.scheme===key)+'">'+themeSample(key)+icon("check",18,2)+'</button>').join("")+'</div></details>'
-    + '<h4 class="d-h">密度</h4>' + seg("density", settings.density, [["comfortable","舒适"],["compact","紧凑"]])
-    + '<h4 class="d-h">默认任务视图</h4>' + seg("default-view", settings.defaultView, [["list","清单"],["board","看板"],["category","分类"]])
-    + '<h4 class="d-h">天气地点</h4>' + seg("weather-loc", weatherLoc.mode, [["follow","跟随定位"],["fixed","固定"+HOME_PLACE_NAME]])
-    + '<div class="switch-row"><span class="lbl" style="font-size:13px;color:var(--muted)">'
-    + (weatherLoc.mode === "fixed" ? "固定"+HOME_PLACE_NAME+"，已清除定位坐标"
-      : weatherLoc.denied ? "定位被拒绝，当前显示"+esc(weatherPlace)+"天气"
-      : weatherLoc.name ? "当前地点 · "+esc(weatherLoc.name)+"（只在打开 Dash 时定位）"
-      : "打开 Dash 时定位一次，定不到先按"+HOME_PLACE_NAME)
-    + '</span>' + (weatherLoc.mode === "follow" ? '<button class="btn" type="button" data-act="weather-locate">立即定位</button>' : "") + '</div>'
-    + '<h4 class="d-h">发薪日</h4>' + paydaySettingHtml()
-    + '<h4 class="d-h">显示的模块</h4>'
-    + sw("agenda","首页倒数日") + sw("weather","天气") + sw("aux","辅助信息")
+  const tabs=seg("settings-tab",settingsTab,[["features","功能"],["appearance","外观"],["theme","主题"]]);
+  const panel=settingsTab === "appearance"
+    ? '<h4 class="d-h">页面密度</h4>'+seg("density",settings.density,[["comfortable","舒适"],["compact","紧凑"]])
+      + '<h4 class="d-h">默认任务视图</h4>'+seg("default-view",settings.defaultView,[["list","清单"],["board","看板"],["category","分类"]])
+    : settingsTab === "theme"
+      ? '<h4 class="d-h">明暗模式</h4>'+seg("mode",settings.mode,[["auto","跟随系统"],["light","浅色"],["dark","深色"]])
+        + '<h4 class="d-h">配色方案</h4><details class="theme-picker"><summary>'+themeSample(settings.scheme)+icon("chevD",17)+'</summary>'
+        + '<div class="swatches" role="group" aria-label="配色方案">'+Object.keys(schemes).map(key=>
+          '<button type="button" data-act="scheme" data-key="'+key+'" aria-pressed="'+(settings.scheme===key)+'">'+themeSample(key)+icon("check",18,2)+'</button>').join("")+'</div></details>'
+      : '<div data-settings-weather>'+weatherSettingHtml()+'</div>'
+        + '<h4 class="d-h">显示的模块</h4>'
+        + sw("agenda","首页倒数日")+sw("weather","天气")+sw("aux","辅助信息");
+  showSettingsDialog("设置", '<nav class="settings-tabs" aria-label="设置分类">'+tabs+'</nav>'+panel
     + '<div class="dlg-actions"><button class="btn" type="button" data-act="cust-reset">恢复默认</button>'
-    + '<button class="btn primary" type="button" data-act="close-modal">完成</button></div>'
-    + '</div></div>';
+    + '<button class="btn primary" type="button" data-act="close-modal">完成</button></div>', entering);
   $$("[data-setting]", modalWrap).forEach(inp => inp.addEventListener("change", () => {
     settings[inp.getAttribute("data-setting")] = inp.checked;
     saveSettings(); render(true);
   }));
-  const bg = document.getElementById("modalBg");
-  bg.addEventListener("click", e => { if(e.target === bg) closeModal(); });
-  $("button",modalWrap).focus({preventScroll:true});
+  $(focus,modalWrap)?.focus({preventScroll:true});
   const picker=$(".theme-picker",modalWrap);
+  if(!picker) return;
   picker.ontoggle=()=>{
     if(picker.open) $('.swatches [aria-pressed="true"]',picker).scrollIntoView({block:"nearest"});
   };
 }
+
+/** 按省级地区浏览，也可直接搜索城市或区县。目录只在第一次打开时下载。 */
+async function openWeatherCityPicker(){
+  settingsPicker="city";
+  showSettingsDialog("选择天气城市",'<p class="settings-note" role="status">正在加载城市目录…</p>',true);
+  const dialog=$(".dialog",modalWrap);
+  $("button",dialog).focus();
+  try{
+    const {weatherCities}=await import("./weather-cities.js");
+    if(!dialog.isConnected) return;
+    const provinces=[...new Set(weatherCities.map(city=>city[1]))];
+    const current=weatherCities.find(city=>city[0]===weatherLoc.cityId);
+    dialog.insertAdjacentHTML("beforeend", '<label class="city-field">省级地区<select id="cityProvince"><option value="">全国</option>'
+      +provinces.map(province=>'<option>'+esc(province)+'</option>').join("")+'</select></label>'
+      +'<label class="city-field">搜索城市或区县<input id="citySearch" type="search" placeholder="输入地名或拼音" autocomplete="off"></label>'
+      +'<div class="city-results"></div><p class="settings-note" role="status"></p>');
+    dialog.querySelector("p").remove();
+    const province=$("#cityProvince",dialog), search=$("#citySearch",dialog);
+    const results=$(".city-results",dialog), status=$('[role="status"]',dialog);
+    province.value=current?.[1] || "";
+    /** 匹配省市区名称或拼音，地址较长时先显示名称相符的条目。 */
+    const filter=()=>{
+      const query=search.value.trim().toLowerCase().replaceAll("臺","台").replace(/\s+/g,"");
+      const region=province.value;
+      const matches=query || region ? weatherCities.filter(([,area,name,parent,,,pinyin])=>
+        (!region || area===region) && ((area+parent+name).includes(query) || pinyin.includes(query))) : [];
+      const visible=query ? matches.sort((a,b)=>Number(b[2].startsWith(query))-Number(a[2].startsWith(query))).slice(0,60) : matches;
+      results.innerHTML=visible.map(([id,area,name,parent])=>
+        '<button type="button" data-act="weather-city-pick" data-key="'+esc(id)+'" aria-pressed="'+(id===weatherLoc.cityId)+'">'
+        +'<strong>'+esc(name)+'</strong><span>'+esc(parent && parent!==area ? area+" · "+parent : area)+'</span></button>').join("");
+      results.scrollTop=0;
+      status.textContent=!(query || region) ? "请选择省级地区，或直接搜索地名。"
+        : !matches.length ? "没有匹配的地点。"
+        : matches.length>visible.length ? "结果较多，可选择省级地区缩小范围。" : "";
+    };
+    province.addEventListener("change",filter);
+    search.addEventListener("input",filter);
+    filter();
+  }catch{
+    if(dialog.isConnected) $('[role="status"]',dialog).textContent="城市目录加载失败，请返回后重试。";
+  }
+}
+
+/** 关闭城市选择弹窗后返回天气地点设置，并把焦点还给打开按钮。 */
+function closeSettingsPicker(){
+  settingsPicker="";
+  renderSettings(false,'[data-act="weather-city-open"]');
+}
 function closeModal(){
+  settingsPicker="";
   modalWrap.hidden = true; modalWrap.innerHTML = "";
   if(!panelState) document.body.style.overflow = "";
   const button = $(".cust-btn");
@@ -1755,11 +1843,9 @@ document.addEventListener("click", e => {
   const id  = el.getAttribute("data-id");
   const key = el.getAttribute("data-key");
   if(act === "ledger-open"){ state.mobilePage = "ledger"; render(false); ledger.enter(); return; }
-  if(act === "farm-open"){ state.mobilePage = "farm"; render(false); return; }
   if(act === "aq-open"){ state.mobilePage = "aquarium"; render(false); return; }
   if(act === "aq-back"){ state.mobilePage = "home"; render(false); return; }
   if(ledger.handle(act, key, el)) return;
-  if(farm.handle(act, key)) return;
   if(aquarium.handle(act, key)) return;
   switch(act){
     case "calendar": openCalendar(key||baseKey); break;
@@ -1894,7 +1980,7 @@ document.addEventListener("click", e => {
       if(key === "ledger") ledger.enter();
       break;
     case "search-toggle":
-      if(["agenda","ledger","farm","aquarium"].includes(state.mobilePage)) state.mobilePage = "tasks";
+      if(["agenda","ledger","aquarium"].includes(state.mobilePage)) state.mobilePage = "tasks";
       if(isMobile()){
         state.mobilePage = "tasks"; render(false);
       } else {
@@ -1907,19 +1993,17 @@ document.addEventListener("click", e => {
     case "search-close":
       state.query = ""; if(!isMobile()) state.searchOpen = false;
       render(true); break;
-    case "customize":
+    case "settings":
       lastFocus = document.activeElement;
-      renderCustomize(true);
+      renderSettings(true);
       document.body.style.overflow = "hidden";
       break;
-    case "close-modal": closeModal(); break;
-    case "payday-pick":
-      paydayDay = Math.min(31, Math.max(1, +key || 15));
-      storeSet(LS_PAYDAY, {day: paydayDay});
-      render(true);
-      $$('[data-act="payday-pick"]',modalWrap).forEach(b =>
-        b.setAttribute("aria-pressed", String(+b.dataset.key === paydayDay)));
+    case "settings-tab":
+      settingsTab=key;
+      renderSettings(false,'[data-act="settings-tab"][aria-pressed="true"]');
       break;
+    case "close-modal": closeModal(); break;
+    case "settings-back": closeSettingsPicker(); break;
     case "mode":
     case "scheme":
       settings[act]=key;
@@ -1938,25 +2022,31 @@ document.addEventListener("click", e => {
       }
       break;
     case "density":
-      settings.density = key; saveSettings(); render(true); renderCustomize(); break;
+      settings.density = key; saveSettings(); render(true);
+      renderSettings(false,'[data-act="density"][aria-pressed="true"]'); break;
     case "default-view":
       settings.defaultView = key; state.view = key;
-      saveSettings(); render(true); renderCustomize(); break;
-    case "weather-loc": setWeatherMode(key); break;
+      saveSettings(); render(true);
+      renderSettings(false,'[data-act="default-view"][aria-pressed="true"]'); break;
+    case "weather-follow":
+      if(weatherLoc.mode !== "follow") setWeatherMode("follow",undefined,el);
+      break;
     case "weather-locate": locateWeather(true); break;
+    case "weather-city-open": openWeatherCityPicker(); break;
+    case "weather-city-pick": setWeatherMode("fixed",key,el); break;
     case "cust-reset":
       settings = Object.assign({}, DEFAULT_SETTINGS); state.view = "list"; applyTheme();
-      saveSettings(); render(true); renderCustomize(); break;
+      saveSettings(); render(true); renderSettings(false,'[data-act="cust-reset"]'); break;
   }
 });
 document.addEventListener("keydown", e => {
   if(state.mobilePage === "aquarium") return;
-  if(document.getElementById("eventEditor").open) return;
+  if(document.getElementById("eventEditor").open || document.getElementById("ledgerDialog").open) return;
   // 弹窗内循环移动焦点，避免 Tab 落到遮罩下面的任务。
   if(e.key === "Tab"){
     const dialog = !menuWrap.hidden ? menuWrap : !modalWrap.hidden ? modalWrap : panelState ? panelWrap : null;
     if(!dialog) return;
-    const buttons = $$("button:not(:disabled),a[href],input,textarea,summary",dialog).filter(el => el.getClientRects().length);
+    const buttons = $$("button:not(:disabled),a[href],input,select,textarea,summary",dialog).filter(el => el.getClientRects().length);
     const first = buttons[0], last = buttons[buttons.length-1];
     if(first && (!buttons.includes(document.activeElement) || document.activeElement === (e.shiftKey ? first : last))){
       e.preventDefault();
@@ -1972,8 +2062,8 @@ document.addEventListener("keydown", e => {
     return;
   }
   if(e.key !== "Escape") return;
-  if(state.mobilePage === "farm" && document.querySelector(".farm-panel")) farm.handle("farm-escape");
-  else if(!menuWrap.hidden) closeMenu();
+  if(!menuWrap.hidden) closeMenu();
+  else if(settingsPicker) closeSettingsPicker();
   else if(!modalWrap.hidden) closeModal();
   else if(panelState) closePanel();
   else if(state.searchOpen || state.query){ state.query = ""; state.searchOpen = false; render(true); }
@@ -1991,11 +2081,4 @@ function refreshDate(){
 }
 setInterval(refreshDate,60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden) refreshDate();});
-/* 农场实时生长：补种开关走 change；只在农场页、前台时每 15 秒更新计时，
-   作物形态变化才重画地图，关页期间按存档时间戳照常计时。 */
-document.addEventListener("change", e => {
-  if(e.target.id === "farm-replant") farm.handle("farm-replant", e.target.checked ? "on" : "off");
-});
-setInterval(() => { if(!document.hidden && state.mobilePage === "farm") farm.refresh(); }, 15000);
-document.addEventListener("visibilitychange", () => { if(!document.hidden && state.mobilePage === "farm") farm.refresh(); });
 }

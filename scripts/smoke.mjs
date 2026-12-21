@@ -7,6 +7,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { weatherCities } from "../client/weather-cities.js";
 
 const port = 3100 + Math.floor(Math.random() * 500);
 const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "muse-dash-smoke-"));
@@ -305,6 +306,29 @@ try {
   const fixedSnapshot = await action("getdash");
   check("主动切换固定城市恢复更新", !fixedSnapshot.weatherStatus.locationPaused && fixedSnapshot.weather.place === homeName);
 
+  check("城市目录覆盖 34 个省级地区", new Set(weatherCities.map((city) => city[1])).size === 34
+    && new Set(weatherCities.map((city) => city[0])).size === weatherCities.length
+    && weatherCities.every(([, , , , lat, lon]) => Number.isFinite(lat) && Number.isFinite(lon)));
+  const [cityId, , cityName, districtParent, lat, lon] = weatherCities.find((city) => city[0] === "110105");
+  await action("setweatherlocation", { mode: "fixed", cityId });
+  const selectedCity = await action("getdash");
+  check("选城后保存固定地点，旧预报保留原地点",
+    selectedCity.weatherLocation.cityId === cityId && selectedCity.weatherLocation.name === districtParent + cityName
+    && selectedCity.weatherLocation.lat === lat && selectedCity.weatherLocation.lon === lon
+    && selectedCity.weather.place === homeName);
+  const unknownCity = await fetch(`${base}/api/actions/setweatherlocation`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ mode: "fixed", cityId: "unknown" }),
+  });
+  check("未知城市被拒绝，已选地点保持有效",
+    unknownCity.status === 400 && (await action("getdash")).weatherLocation.cityId === cityId);
+  await action("updateforecast", { forecast, source });
+  const selectedForecast = (await action("getdash")).weather;
+  check("预报使用选中地点及坐标", selectedForecast.place === districtParent + cityName
+    && selectedForecast.lat === lat && selectedForecast.lon === lon);
+  const { weatherLocation: followed } = await action("setweatherlocation", { mode: "follow", denied: false });
+  check("切回跟随后清除固定城市的坐标", !followed.cityId && followed.lat === null && followed.lon === null);
+
   // 非法入参整批拒绝
   const badRes = await fetch(`${base}/api/actions/ingestledger`, {
     method: "POST", headers: { "content-type": "application/json" },
@@ -318,16 +342,65 @@ try {
   check("数据目录不对外", (await fetch(`${base}/data/dash.json`)).status === 404
     && (await fetch(`${base}/server/index.mjs`)).status === 404);
 
+  const beforeHierarchy = await action("getledger");
+  const catalog = Object.entries(beforeHierarchy.categoryCatalog);
+  check("全部内置大类各有至少 50 个唯一子分类", catalog.length === 17 && catalog.every(([parent, groups]) => {
+    const names = groups.flatMap((group) => group.children);
+    return names.length >= 50 && new Set(names).size === names.length
+      && names.every((name) => `${parent}:${name}`.length <= 40);
+  }));
+  const { entry: cafe } = await action("saveledgerexpense", {
+    kind: "expense", category: "food:咖啡", date: ledger.today, amountCents: 1950,
+    note: "咖啡子分类测试", requestId: "hierarchy-coffee",
+  });
+  await action("saveledgerexpense", {
+    kind: "income", category: "salary:基本工资", date: ledger.today, amountCents: 10000,
+    note: "工资子分类测试", requestId: "hierarchy-payroll",
+  });
+  const exactCategory = await action("getledger", { category: "food:咖啡", limit: 50 });
+  const parentCategory = await action("getledger", { category: "food", limit: 50 });
+  const foodGroup = parentCategory.calendar.expenseCategoryGroups.find((row) => row.category === "food");
+  const previousFood = beforeHierarchy.calendar.expenseCategoryGroups.find((row) => row.category === "food");
+  check("大类筛选包含原账目与二级分类，子类只筛自身", exactCategory.entriesTotal === 1
+    && exactCategory.entries[0].id === cafe.id && parentCategory.entries.some((row) => row.id === cafe.id)
+    && parentCategory.entries.some((row) => row.category === "food"));
+  check("二级分类汇入一级金额和工资预算", foodGroup.totalCents === previousFood.totalCents + 1950
+    && foodGroup.children.some((row) => row.category === "food:咖啡" && row.totalCents === 1950)
+    && parentCategory.budget.salary.limitCents === (beforeHierarchy.budget.salary.limitCents ?? 0) + 10000);
+  const { csv: hierarchyCsv } = await action("exportledgercsv", { scope: "all" });
+  check("导出显示一级与二级路径", hierarchyCsv.includes("餐饮 / 咖啡") && hierarchyCsv.includes("工资 / 基本工资"));
+  await action("updateentrycategory", { id: cafe.id, category: "food:奶茶" });
+  const movedCategory = await action("getledger", { category: "food:奶茶" });
+  const invalidChild = await fetch(`${base}/api/actions/updateentrycategory`, {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: cafe.id, category: "food:不存在的分类" }),
+  });
+  check("可改为二级分类，虚假的子分类被拒绝", movedCategory.entries.some((row) => row.id === cafe.id)
+    && invalidChild.status === 400);
+
   const page = await (await fetch(`${base}/`)).text();
   check("页面骨架", page.includes("/client/app.js") && page.includes('id="eventEditor"'));
   const legacy = await (await fetch(`${base}/client/legacy.js`)).text();
-  check("发薪日并入倒数日", legacy.includes('dash-payday-v1') && legacy.includes('payday-pick')
+  check("发薪日并入倒数日", legacy.includes('dash-payday-v1')
     && legacy.includes('今天发薪') && legacy.includes('短月落在月末'));
+  const ledgerSource = await (await fetch(`${base}/client/ledger.js`)).text();
+  check("发薪日和账本配置集中到记账设置", !legacy.includes('data-act="payday-open"')
+    && ledgerSource.includes('data-act="led-settings"') && ledgerSource.includes('data-act="led-payday-pick"')
+    && !ledgerSource.includes('data-act="led-more"'));
+  check("记账弹窗独立于整页重绘", page.includes('id="ledgerDialog"') && !ledgerSource.includes('<dialog'));
   check("无开屏动画", !legacy.includes("playBootAnimation") && !legacy.includes("bootAnim")
     && !legacy.includes("boot.js"));
   check("开屏文件已删除", (await fetch(`${base}/client/boot.js`)).status === 404);
   check("手机天气不重复", !legacy.includes("weatherBrief") && !legacy.includes("m-wx"));
-  for (const asset of ["/client/app.js", "/client/legacy.js", "/client/farm.js", "/client/aquarium.js",
+  check("农场入口和静态资源已移除", !legacy.includes("farm-open")
+    && (await fetch(base + "/farm/")).status === 404
+    && (await fetch(base + "/client/farm.js")).status === 404);
+  const farmSave = await fetch(base + "/api/actions/saveuserstate", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ key: "dash-farm-v1", value: {} }),
+  });
+  check("农场存档键停止接收写入", farmSave.status === 400);
+  for (const asset of ["/client/app.js", "/client/legacy.js", "/client/weather-cities.js", "/client/aquarium.js",
     "/client/ledger.js", "/client/theme.css", "/assets/wallpapers/wallpaper-01.webp",
     "/assets/wallpapers/wallpaper-31.webp"]) {
     check(`静态资源 ${asset}`, (await fetch(base + asset)).ok);

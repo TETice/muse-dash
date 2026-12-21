@@ -5,11 +5,8 @@
  * 这样界面以后加字段不用先改服务端。
  */
 const STATUSES = ["needs_you", "in_progress", "watching", "waiting", "done"];
-const CATEGORIES = ["food", "transport", "shopping", "utilities", "medical",
-  "entertainment", "study", "transfer", "other", "unknown"];
-const INCOME_CATEGORIES = ["salary", "bonus", "freelance", "investment", "gift", "other_income"];
 const USER_STATE_KEYS = ["dash-task-status-v1", "dash-settings-v1", "muse-dash-events-v1",
-  "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-farm-v1", "dash-aquarium-v2"];
+  "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-aquarium-v2"];
 
 const bad = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -116,6 +113,10 @@ const CHECKS = {
   updateScreen(args) { screen(args.screen); return args; },
   setWeatherLocation(args) {
     oneOf(args.mode, ["follow", "fixed"], "mode");
+    if (args.cityId !== undefined) {
+      if (args.mode !== "fixed") bad("请在固定城市模式下选择城市");
+      str(args.cityId, "cityId", { min: 1, max: 16 });
+    }
     if (args.lat !== undefined && !(Number.isFinite(args.lat) && args.lat >= -90 && args.lat <= 90)) bad("lat 超出范围");
     if (args.lon !== undefined && !(Number.isFinite(args.lon) && args.lon >= -180 && args.lon <= 180)) bad("lon 超出范围");
     return args;
@@ -134,7 +135,7 @@ const CHECKS = {
         str(e.txnAt, "txnAt", { min: 1 });
         int(e.amountCents, "amountCents", { min: 1, max: 100000000 });
         if (e.merchant != null) str(e.merchant, "merchant", { min: 1, max: 200 });
-        if (e.category !== undefined) oneOf(e.category, [...CATEGORIES, ...INCOME_CATEGORIES], "category");
+        if (e.category !== undefined) str(e.category, "category", { min: 1, max: 40 });
         if (e.channel != null) str(e.channel, "channel", { min: 1, max: 40 });
         if (e.balanceCents != null) int(e.balanceCents, "balanceCents");
         str(e.smsRaw, "smsRaw", { min: 1, max: 2000 });

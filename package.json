@@ -1,6 +1,6 @@
 {
   "dependencies": {},
-  "description": "Muse Dash：任务三视图、倒数日、日历、天气、影视、记账、农场、水族馆。零依赖 Node 服务端 + JSON 文件库，clone 后一条命令跑起来。",
+  "description": "Muse Dash：任务三视图、倒数日、日历、天气、影视、记账、水族馆。零依赖 Node 服务端 + JSON 文件库，clone 后一条命令跑起来。",
   "devDependencies": {},
   "engines": {
     "node": ">=20.0.0"

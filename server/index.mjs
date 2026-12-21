@@ -21,7 +21,7 @@ const MIME = {
   ".webp": "image/webp", ".svg": "image/svg+xml", ".ico": "image/x-icon",
 };
 // 只对外提供前端与文档；data/（你的账本和存档）、server/、.env 永不静态暴露。
-const STATIC_PREFIXES = ["/client/", "/assets/", "/farm/", "/aquarium/", "/ledger/", "/docs/"];
+const STATIC_PREFIXES = ["/client/", "/assets/", "/aquarium/", "/ledger/", "/docs/"];
 
 function sendJson(res, status, value) {
   const body = JSON.stringify(value);
