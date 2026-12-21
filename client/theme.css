@@ -963,11 +963,29 @@ body:has(#eventEditor[open]){overflow:hidden}
 .screen-update input{display:block;max-width:100%}
 .genre{display:flex;background:var(--surface-2);border-radius:10px;padding:3px}
 .genre button{flex:1;border-radius:8px;font-size:13px;min-height:38px}
+.cinema-groups{display:grid;gap:6px}
+.cinema-group{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);overflow:hidden}
+.cinema-group>summary{display:flex;align-items:center;gap:8px;min-height:42px;padding:0 11px;cursor:pointer;list-style:none}
+.cinema-group>summary::-webkit-details-marker{display:none}
+.cinema-group>summary:hover{background:var(--surface-3)}
+.cinema-group>summary svg{margin-left:auto;color:var(--muted);transition:transform .18s}
+.cinema-group[open]>summary svg{transform:rotate(180deg)}
+.cinema-count{margin-left:auto;color:var(--muted);font-size:12px}
+.cinema-group>summary .cinema-count+svg{margin-left:0}
+.cinema-group-body{padding:0 10px 8px}
+.cinema-group-body>p{margin:7px 0}
+.cinema-source-link{display:inline-flex;min-height:36px;align-items:center;color:var(--brand);font-weight:650}
+.concert-card strong,.concert-card span{display:block}
+.concert-artist,.concert-date{margin-top:3px;color:var(--muted);font-size:12px}
+.calendar-genre-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.calendar-genre-settings label{display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);font-size:13px}
+.calendar-genre-settings input{accent-color:var(--brand);flex:none}
 @media(max-width:760px){
   .holiday-title{display:none}
   .calendar .film-mark{background:var(--c-needs)}
   .day-flag{top:2px;right:1px;font-size:9px;line-height:12px;width:12px;border-radius:4px}
   .film-toggle{min-height:44px;padding-inline:10px}
+  .calendar-genre-settings{grid-template-columns:1fr}
 }
 
 /* 动态版补充：服务端天气刷新状态与加载状态，沿用原版视觉语言。 */

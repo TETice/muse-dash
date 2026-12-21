@@ -77,6 +77,11 @@ function screen(v) {
   arr(v.series, "screen.series").forEach((s, i) => {
     obj(s, `series[${i}]`); str(s.name, "series.name"); str(s.type, "series.type"); str(s.slug, "series.slug");
   });
+  if (v.concerts !== undefined) arr(v.concerts, "screen.concerts").forEach((c, i) => {
+    obj(c, `concerts[${i}]`); str(c.name, "concerts.name"); str(c.artist, "concerts.artist"); str(c.date, "concerts.date");
+    if (c.city !== undefined) str(c.city, "concerts.city");
+    if (c.url !== undefined) str(c.url, "concerts.url");
+  });
 }
 const MONTH = /^\d{4}-\d{2}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

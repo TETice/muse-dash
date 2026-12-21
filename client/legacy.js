@@ -138,6 +138,12 @@ const schemes = {
   amber:["琥珀","#a15414","#ffc18a"]
 };
 const systemDark=matchMedia("(prefers-color-scheme:dark)");
+const CINEMA_GENRES = ["美漫","美剧","英剧","电影","中国电视剧","中国番剧","动漫","欧美演唱会"];
+const DEFAULT_CINEMA_GENRES = ["美漫","美剧","英剧","电影"];
+const normalizeCinemaGenres = value => {
+  if(!Array.isArray(value)) return DEFAULT_CINEMA_GENRES.slice();
+  return value.filter(key=>CINEMA_GENRES.includes(key));
+};
 let settings = {
   scheme:Object.hasOwn(schemes,oldSettings.scheme)?oldSettings.scheme:"catppuccin",
   mode:["dark","light","auto"].includes(oldSettings.mode)?oldSettings.mode:"auto",
@@ -146,9 +152,11 @@ let settings = {
   weather:     oldSettings.weather !== undefined ? !!oldSettings.weather : oldSettings.glance !== false,
   agenda:      oldSettings.agenda  !== undefined ? !!oldSettings.agenda  : oldSettings.comingUp !== false,
   aux:         oldSettings.aux     !== undefined ? !!oldSettings.aux     : (oldSettings.forYou !== false || oldSettings.shared !== false),
-  doneExpanded: !!oldSettings.doneExpanded
+  doneExpanded: !!oldSettings.doneExpanded,
+  calendarMotion: oldSettings.calendarMotion !== false,
+  cinemaGenres: normalizeCinemaGenres(oldSettings.cinemaGenres)
 };
-const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false};
+const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false, calendarMotion:true, cinemaGenres:DEFAULT_CINEMA_GENRES.slice()};
 /** 明暗模式与强调色独立选择，系统切换主题时保留用户指定的颜色。 */
 function applyTheme(){
   const root=document.documentElement;
@@ -606,6 +614,14 @@ function renderCalendar(control,revealDetails=false){
   const {act,key}=control.dataset;
   const restoreFocus=document.activeElement===control;
   render(!revealDetails);
+  if(settings.calendarMotion && act==="cal-shift" && key!=="0" && !reducedMotion()){
+    const calendar=$(".calendar",app);
+    const direction=Number(key)>0 ? 1 : -1;
+    calendar?.animate([
+      {opacity:.72,transform:`translateX(${direction*12}px)`},
+      {opacity:1,transform:"translateX(0)"}
+    ],{duration:180,easing:"cubic-bezier(.22,.61,.36,1)"});
+  }
   if(revealDetails){
     const cinema=act==="film-date"?$('[data-cal-section="cinema"]',app):null;
     if(cinema) cinema.open=true;
@@ -690,8 +706,8 @@ const rtPage="https://www.rottentomatoes.com/browse/movies_coming_soon";
 const screenData=DATA.screen || {films:[],series:[],updated:""};
 let imported=storeGet("dash-cinema-v1") || {films:[]};
 let showCinema=storeGet("dash-cinema-visible")!==false;
-let genre="美漫";
 let cinemaExpanded=false;
+const DAMAI_CONCERT_URL="https://search.damai.cn/search.htm?keyword=%E6%AC%A7%E7%BE%8E%E6%BC%94%E5%94%B1%E4%BC%9A";
 
 /** 按烂番茄影片标识去重，已确认的大陆档期不被北美档期覆盖。 */
 function movies(){
@@ -732,6 +748,14 @@ function importCinema(html){
 
 /** 评分缺失时不推断，链接直达对应影片或具体季度。 */
 function screenCard(item,plan){
+  if(item.kind === "concert"){
+    return '<article class="screen-card concert-card"><small>'+esc(item.city || "演唱会")+'</small>'
+      + '<strong>'+esc(item.name)+'</strong>'
+      + (item.artist?'<span class="concert-artist">'+esc(item.artist)+'</span>':"")
+      + (item.date?'<span class="concert-date">'+esc(monthDay(item.date))+'</span>':"")
+      + (item.url?'<a href="'+esc(item.url)+'" target="_blank" rel="noopener noreferrer">大麦详情 ↗</a>':"")
+      + '</article>';
+  }
   const score=n=>Number.isFinite(n)?n+"%":"暂无";
   const path=(item.type?"tv/":"m/")+item.slug;
   return '<article class="screen-card"><small>'+esc(item.type || (item.cn?"中国大陆上映":"北美上映"))+'</small>'
@@ -744,7 +768,18 @@ function screenCard(item,plan){
 function cinemaHtml(films){
   const upcoming=films.filter(f=>f.date>=calendarToday());
   const visible=cinemaExpanded?upcoming:upcoming.slice(0,5);
-  const picks=films.concat(screenData.series).filter(f=>(f.type||"电影")===genre && (!f.date||f.date<=calendarToday()) && f.critics>=80 && f.audience>=80);
+  const allPicks=films.concat(screenData.series).filter(f=>!f.date || f.date<=calendarToday());
+  const concerts=(screenData.concerts||[]).filter(f=>f.date>=calendarToday());
+  const groups=settings.cinemaGenres.map(type=>{
+    if(type === "欧美演唱会"){
+      return '<details class="cinema-group"><summary><strong>欧美演唱会</strong><span class="cinema-count">'+concerts.length+' 场</span>'+icon("chevD",15)+'</summary>'
+        +'<div class="cinema-group-body">'+(concerts.length?concerts.map(f=>screenCard({...f,kind:"concert"},false)).join(""):'<p>暂无已同步的演唱会记录。</p>')
+        +'<a class="cinema-source-link" href="'+DAMAI_CONCERT_URL+'" target="_blank" rel="noopener noreferrer">在大麦查看欧美演唱会 ↗</a></div></details>';
+    }
+    const picks=allPicks.filter(f=>(f.type||"电影")===type && f.critics>=80 && f.audience>=80);
+    return '<details class="cinema-group"><summary><strong>'+esc(type)+'</strong><span class="cinema-count">'+picks.length+' 部</span>'+icon("chevD",15)+'</summary>'
+      +'<div class="cinema-group-body">'+(picks.length?picks.map(f=>screenCard(f,true)).join(""):'<p>暂无符合条件的内容。</p>')+'</div></details>';
+  }).join("");
   return '<div class="cinema"><h3>即将上映</h3>'
     + (upcoming.length?'<div class="cinema-list'+(cinemaExpanded?" expanded":"")+'">'
       + visible.map(f=>'<button class="cal-up" data-act="film-date" data-key="'+f.date+'"><span>'+monthDay(f.date)+'</span><b>'+esc(f.name)+'</b><small>'+(f.cn?"大陆":"北美")+'</small></button>').join("")+'</div>'
@@ -755,9 +790,8 @@ function cinemaHtml(films){
     + '<p>优先显示中国大陆档期。可导入已保存的烂番茄页面，补充未来 60 天新鲜度达到 80% 的北美新片。</p>'
     + '<a href="'+rtPage+'" target="_blank" rel="noopener noreferrer">打开原页 ↗</a>'
     + '<label>导入原页<input type="file" accept=".html,.htm" id="cinemaFile"></label><p id="cinemaMsg" role="status"></p></details>'
-    + '<h3>双高分精选</h3><p>🍅 新鲜度和 🍿 爆米花指数均 ≥ 80%<br>评分更新于 '+esc(screenData.updated)+'</p>'
-    + '<div class="genre">'+["美漫","美剧","英剧","电影"].map(k=>'<button data-act="genre" data-key="'+k+'" aria-pressed="'+(genre===k)+'">'+k+'</button>').join("")+'</div>'
-    + '<div class="cinema-picks">'+picks.map(f=>screenCard(f,true)).join("")+'</div></div>';
+    + '<h3>我的影视偏好</h3><p>已选内容按类别收起，展开一个类别即可查看。</p>'
+    + '<div class="cinema-groups">'+groups+'</div></div>';
 }
 
 document.addEventListener("change",async e=>{
@@ -798,7 +832,8 @@ function calendarHtml(){
   const monthly=calendarMode==="month";
   const first=monthly ? dateKey(new Date(Date.UTC(year,month,1))) : calendarDate;
   const offset=(asDay(first).getUTCDay()+6)%7;
-  const days=monthly ? Math.ceil((offset+new Date(Date.UTC(year,month+1,0)).getUTCDate())/7)*7 : 7;
+  // 月视图固定显示六周，避免二月、三月等月份切换时日历高度突然变化。
+  const days=monthly ? 42 : 7;
   const onDay=key=>events.filter(ev=>ev.start<=key && ev.end>=key);
   const modes=[["day","日"],["week","周"],["month","月"]];
   const cells=Array.from({length:days},(_,i)=>{
@@ -845,8 +880,7 @@ function calendarHtml(){
       : '<div class="cal-empty">当天暂无日程</div>';
   return '<section class="calendar'+(monthly?"":" short")+'">'
     + '<div class="cal-head"><div class="cal-heading">'+(isMobile()?"":'<button class="cal-back" type="button" data-act="calendar-back" aria-label="返回首页">'+icon("chevR",18)+'</button>')+'<h1>日历</h1></div>'
-    + '<div class="cal-actions"><button class="film-toggle" type="button" aria-pressed="'+showCinema+'" data-act="cinema-toggle">影视</button>'
-    + '<button class="cal-plus" type="button" data-act="cal-edit">＋ 新建日程</button></div></div>'
+    + '<div class="cal-actions"><button class="cal-plus" type="button" data-act="cal-edit">＋ 新建日程</button></div></div>'
     + '<div class="cal-tools"><div class="cal-shift"><h2>'+period+'</h2><div class="cal-nav" role="group" aria-label="切换日期">'
     + '<button class="cal-prev" type="button" data-act="cal-shift" data-key="-1" aria-label="上一'+unit+'">'+icon("chevR",18)+'</button>'
     + '<button type="button" data-act="cal-shift" data-key="0">今天</button>'
@@ -1661,8 +1695,17 @@ function renderSettings(entering=false, focus='[data-act="close-modal"]'){
     + '</div>';
   const sw = (key, label) => '<div class="switch-row"><span class="lbl">'+label+'</span>'
     + '<label class="switch"><input type="checkbox" data-setting="'+key+'"'+(settings[key]?" checked":"")+' aria-label="'+label+'"><span class="track"></span></label></div>';
-  const tabs=seg("settings-tab",settingsTab,[["features","功能"],["appearance","外观"],["theme","主题"]]);
-  const panel=settingsTab === "appearance"
+  const tabs=seg("settings-tab",settingsTab,[["features","功能"],["calendar","日历"],["appearance","外观"],["theme","主题"]]);
+  const calendarPanel = '<h4 class="d-h">日历显示</h4>'
+    + '<div class="switch-row"><span class="lbl">影视内容</span><label class="switch"><input type="checkbox" data-calendar-setting="showCinema"'+(showCinema?' checked':'')+' aria-label="影视内容"><span class="track"></span></label></div>'
+    + '<div class="switch-row"><span class="lbl">翻月轻量动画</span><label class="switch"><input type="checkbox" data-calendar-setting="calendarMotion"'+(settings.calendarMotion?' checked':'')+' aria-label="翻月轻量动画"><span class="track"></span></label></div>'
+    + '<p class="settings-note">关闭后切换月份只更新内容，不播放横向过渡。</p>'
+    + '<h4 class="d-h">影视偏好</h4><div class="calendar-genre-settings">'
+    + CINEMA_GENRES.map(type=>'<label><input type="checkbox" data-calendar-genre="'+esc(type)+'"'+(settings.cinemaGenres.includes(type)?' checked':'')+'><span>'+esc(type)+'</span></label>').join("")
+    + '</div><p class="settings-note">只显示已勾选的类别。欧美演唱会会优先读取服务端演出记录，也可以直接打开大麦查看。</p>';
+  const panel=settingsTab === "calendar"
+    ? calendarPanel
+    : settingsTab === "appearance"
     ? '<h4 class="d-h">页面密度</h4>'+seg("density",settings.density,[["comfortable","舒适"],["compact","紧凑"]])
       + '<h4 class="d-h">默认任务视图</h4>'+seg("default-view",settings.defaultView,[["list","清单"],["board","看板"],["category","分类"]])
     : settingsTab === "theme"
@@ -1676,9 +1719,25 @@ function renderSettings(entering=false, focus='[data-act="close-modal"]'){
   showSettingsDialog("设置", '<nav class="settings-tabs" aria-label="设置分类">'+tabs+'</nav>'+panel
     + '<div class="dlg-actions"><button class="btn" type="button" data-act="cust-reset">恢复默认</button>'
     + '<button class="btn primary" type="button" data-act="close-modal">完成</button></div>', entering);
-  $$("[data-setting]", modalWrap).forEach(inp => inp.addEventListener("change", () => {
+  $$('[data-setting]', modalWrap).forEach(inp => inp.addEventListener("change", () => {
     settings[inp.getAttribute("data-setting")] = inp.checked;
     saveSettings(); render(true);
+  }));
+  $$('[data-calendar-setting]', modalWrap).forEach(inp => inp.addEventListener("change", () => {
+    const key=inp.getAttribute("data-calendar-setting");
+    if(key === "showCinema"){
+      showCinema=inp.checked;
+      storeSet("dash-cinema-visible",showCinema);
+    }else{
+      settings.calendarMotion=inp.checked;
+      saveSettings();
+    }
+    render(true);
+  }));
+  $$('[data-calendar-genre]', modalWrap).forEach(inp => inp.addEventListener("change", () => {
+    settings.cinemaGenres=$$('[data-calendar-genre]:checked',modalWrap).map(item=>item.getAttribute("data-calendar-genre"));
+    saveSettings();
+    render(true);
   }));
   $(focus,modalWrap)?.focus({preventScroll:true});
   const picker=$(".theme-picker",modalWrap);
@@ -1883,10 +1942,6 @@ document.addEventListener("click", e => {
         const section=$('[data-cal-section="cinema"]',app);
         if(section) section.open=true;
       }
-      break;
-    case "genre":
-      genre=key;
-      $(".cinema").outerHTML=cinemaHtml(movies());
       break;
     case "cinema-more":
       cinemaExpanded=!cinemaExpanded;
