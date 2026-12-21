@@ -273,6 +273,17 @@
 - 请求：`{ id, category?, applyToMerchant?, revertToAuto? }`
 - 响应：`{ entry: LedgerEntry, ruleApplied, syncedCount }`
 
+### `saveLedgerExpense`（saveledgerexpense）
+
+新增手工收入或支出，或编辑一笔已有账单（包括导入账单）。金额单位为分，日期和时间按上海时区处理。已有账单保留导入来源、短信原文和去重指纹。关联退款的账单要先解除配对，才能更改金额、交易时间或收支类型。
+
+- 请求 `{ id?, requestId?, amountCents, date, time?, kind?, category, title?, channel?, note? }`。新增时传表单提交标识 `requestId`，编辑时传账单 `id`。日期为 `YYYY-MM-DD`，时间为 `HH:mm`。
+- 响应 `{ entry: LedgerEntry }`。账名使用 `title`，支持在 `getLedger` 中搜索。
+
+### `deleteLedgerEntry`（deleteledgerentry）
+
+- 请求 `{ id }`，响应 `{ ok: true }`。删除后账单停止参与明细、统计及导出，关联的退款回到待核对。保留删除编号和指纹用于防止重复导入，重复删除同一笔仍返回成功。
+
 ### `linkRefund`（linkrefund）
 
 手动处理一笔退款配对，三选一：`entryId` 指定抵哪笔扣款（抵扣封顶不超过该笔未退余额）、`unlink: true` 解除配对回到待核对、`ignore: true` 确认不抵扣。手动结果自动重配与每晚汇总永不覆盖；原扣款行不删改。

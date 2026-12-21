@@ -189,13 +189,17 @@ const CHECKS = {
   saveLedgerExpense(args) {
     int(args.amountCents, "amountCents", { min: 1, max: 100000000 });
     dateKey(args.date, "date");
+    if (args.time !== undefined && (typeof args.time !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(args.time))) bad("交易时间要 HH:mm");
     str(args.category, "category", { min: 1, max: 40 });
+    if (args.title !== undefined) str(args.title, "账名", { max: 80 });
+    if (args.channel !== undefined) str(args.channel, "支付渠道", { max: 40 });
     if (args.note !== undefined) str(args.note, "note", { max: 80 });
     if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "kind");
     if (args.id !== undefined) int(args.id, "id", { min: 1 });
     else if (!/^[A-Za-z0-9_-]{8,64}$/.test(args.requestId ?? "")) bad("新增手工支出要带表单提交标识 requestId");
     return args;
   },
+  deleteLedgerEntry(args) { int(args.id, "id", { min: 1 }); return args; },
   updateEntryCategory(args) { int(args.id, "id", { min: 1 }); return args; },
   linkRefund(args) {
     int(args.refundId, "refundId", { min: 1 });

@@ -42,7 +42,7 @@ try {
     await new Promise((r) => setTimeout(r, 100));
   }
   const health = await (await fetch(`${base}/api/health`)).json();
-  check("health", health.ok && health.actions.length === 21, `${health.actions.length} 个接口`);
+  check("health", health.ok && health.actions.length === 22, `${health.actions.length} 个接口`);
 
   const dash = await action("getdash");
   check("内置预报如实返回示例来源", dash.weather.fetchedAt === null && dash.weather.source === dash.data.forecast.source);
@@ -377,6 +377,50 @@ try {
   });
   check("可改为二级分类，虚假的子分类被拒绝", movedCategory.entries.some((row) => row.id === cafe.id)
     && invalidChild.status === 400);
+
+  const imported = { kind: "expense", amountCents: 19765, category: "other", txnAt: ledger.today + "T08:25:53+08:00",
+    merchant: "可编辑账单测试商家", channel: "银行卡", smsRaw: "测试专用银行短信原文", fingerprint: "smoke-edit-original-entry" };
+  await action("ingestledger", { source: "backfill", entries: [imported] });
+  const { entries: [original] } = await action("getledger", { period: "all", q: imported.merchant });
+  const yesterday = new Date(Date.parse(ledger.today + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
+  const editedArgs = { id: original.id, kind: "income", amountCents: 23840, category: "other_income",
+    title: "更正后的账名", date: yesterday, time: "15:38", channel: "银行转账", note: "补充核对说明" };
+  const { entry: corrected } = await action("saveledgerexpense", editedArgs);
+  const rereadEdited = await action("getledger", { period: "all", q: editedArgs.title });
+  check("导入账目可修改账名、日期时间、金额、类型、分类、渠道和备注", rereadEdited.entries[0].id === original.id
+    && corrected.txnAt === new Date(yesterday + "T15:38:00+08:00").toISOString()
+    && corrected.title === editedArgs.title && corrected.note === editedArgs.note && corrected.amountCents === editedArgs.amountCents
+    && corrected.category === editedArgs.category && corrected.kind === "income" && corrected.channel === "银行转账"
+    && corrected.smsRaw === imported.smsRaw && corrected.source === "backfill");
+  const rereadOriginal = await action("ingestledger", { source: "backfill", entries: [imported] });
+  const { csv: editedCsv } = await action("exportledgercsv", { scope: "all" });
+  check("重复导入保留更正，导出使用账名", rereadOriginal.skipped === 1
+    && editedCsv.includes(editedArgs.title) && editedCsv.includes(yesterday + " 15:38"));
+  await action("deleteledgerentry", { id: original.id });
+  const removedAgain = await action("deleteledgerentry", { id: original.id });
+  const retryImport = await action("ingestledger", { source: "backfill", entries: [imported] });
+  const deletedLookup = await action("getledger", { period: "all", q: imported.merchant });
+  check("删除导入账单后从明细消失，重复删除和重导均不恢复", removedAgain.ok && retryImport.skipped === 1
+    && deletedLookup.entriesTotal === 0 && (await action("getledger", { period: "all", q: editedArgs.title })).entriesTotal === 0);
+
+  const refundRecord = { kind: "refund", amountCents: 1987654, txnAt: ledger.today + "T20:01:00+08:00",
+    merchant: "删除关联退款样本", smsRaw: "回归核验凭据", fingerprint: "smoke-entry-delete-refund" };
+  const refundableArgs = { requestId: "smoke-linked-deletion", title: "已关联退款手工账单", kind: "expense",
+    amountCents: 2238600, category: "other", date: ledger.today, time: "09:18" };
+  const { entry: refundable } = await action("saveledgerexpense", refundableArgs);
+  await action("ingestledger", { source: "backfill", entries: [refundRecord] });
+  const refundToRecheck = (await action("getledger")).pendingRefunds.find((item) => item.merchant === refundRecord.merchant);
+  await action("linkrefund", { refundId: refundToRecheck.id, entryId: refundable.id });
+  const { entry: renamedLinked } = await action("saveledgerexpense", { ...refundableArgs, id: refundable.id, title: "仍关联退款的账单" });
+  const blockedTimeEdit = await action("saveledgerexpense", { ...refundableArgs, id: refundable.id, time: "10:20" })
+    .then(() => false, (error) => error.message.includes("解除配对"));
+  check("有关联的账目可改账名，时间变动前须解除配对", renamedLinked.refunds.length === 1 && blockedTimeEdit);
+  await action("deleteledgerentry", { id: refundable.id });
+  const recheck = (await action("getledger", { compact: true })).pendingRefunds.find(({ id }) => id === refundToRecheck.id);
+  const retryDeleted = await action("saveledgerexpense", refundableArgs).then(() => false, (error) => error.message.includes("已删除"));
+  const { entry: another } = await action("saveledgerexpense", { ...refundableArgs, requestId: "smoke-next-after-deletion" });
+  check("删除手工账单后关联退款回到待核对，重试不恢复且编号不复用",
+    recheck?.matchStatus === "unmatched" && retryDeleted && another.id > refundable.id);
 
   const page = await (await fetch(`${base}/`)).text();
   check("页面骨架", page.includes("/client/app.js") && page.includes('id="eventEditor"'));

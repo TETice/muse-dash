@@ -579,6 +579,7 @@ function presentLedgerEntry(row, matchedRefunds = [], aliases) {
         displayMerchant: displayMerchantName(row.merchant, aliases), category: row.category,
         categoryOrigin: row.categoryOrigin, autoCategory: row.autoCategory,
         balanceCents: row.balanceCents, smsRaw: row.smsRaw, source: row.source,
+        title: row.title ?? "",
         note: row.note ?? "",
         channel: row.channel ?? extractChannel(row.smsRaw),
         refundedCents,
@@ -646,6 +647,11 @@ const shanghaiClock = (date) => {
     const shifted = new Date(date.getTime() + SHANGHAI_OFFSET_MS);
     return { hour: shifted.getUTCHours(), minute: shifted.getUTCMinutes() };
 };
+/** 获取上海时区的时分，用于账目编辑和导出。 */
+function shanghaiTime(date) {
+    const { hour, minute } = shanghaiClock(date);
+    return String(hour).padStart(2, "0") + ":" + String(minute).padStart(2, "0");
+}
 /** 未知认领辅助提示（任务 #10）：只陈述账里真有的规律，或把推测标明是推测；
  *  提示不落账，用户点确认才走既有手动分类，点「别再提示」该规律永久消失。
  *  优先级：用户自己的手动先例 > 同渠道同金额反复出现 > 时段推测（门槛从严）。 */
@@ -775,7 +781,7 @@ function displayMerchantName(merchant, aliases) {
 /** 存量账目渠道回填：原文在库，只填还空着且能提取出的行，不动账目本身。 */
 async function backfillChannels(rows) {
     for (const row of rows) {
-        if (!row.channel)
+        if (row.channel == null)
             row.channel = extractChannel(row.smsRaw);
     }
 }
@@ -996,9 +1002,11 @@ export const Actions = {
         // 商家规则只套在新行上（整批前一次性加载，批内一致）；指纹冲突跳过、
         // 旧行永不更新，所以用户手动改过的分类重读短信也纹丝不动。
         const rules = new Map(ledger.merchantRules.map((rule) => [normalizeMerchant(rule.merchant), rule.category]));
-        const knownEntries = new Set(ledger.entries.map((r) => r.smsFingerprint));
+        // 已删除账单仍保留导入指纹，既不会被补录回来，也不会复用旧编号。
+        const previousEntries = ledger.entries.concat(ledger.deletedEntries ?? []);
+        const knownEntries = new Set(previousEntries.map((r) => r.smsFingerprint));
         const insertedRows = [];
-        let entryId = nextId(ledger.entries);
+        let entryId = nextId(previousEntries);
         for (const { entry, txnAt } of bankEntries) {
             if (knownEntries.has(entry.fingerprint))
                 continue; // 指纹冲突跳过，旧行永不更新
@@ -1110,38 +1118,66 @@ export const Actions = {
         ledger.customCategories = [...items, category];
         return { category };
     },
+    /** 新增手工账目或更正已有账目，保留导入来源、短信和去重标识。 */
     async saveLedgerExpense(args) {
         const ledger = getState().ledger;
-        const kind = args.kind ?? "expense";
+        const row = args.id === undefined ? null : ledger.entries.find((entry) => entry.id === args.id);
+        if (args.id !== undefined && !row) throw new Error("这笔账不存在或已删除");
+        const kind = args.kind ?? row?.kind ?? "expense";
         if (ledgerCategoryKind(ledger, args.category) !== kind) throw new Error("请选择对应收支类型的分类");
-        const now = new Date(), today = shanghaiKey(now), note = (args.note ?? "").trim();
-        if (args.date > today) throw new Error("消费日期不能晚于今天");
-        if (args.id !== undefined) {
-            const row = ledger.entries.find((entry) => entry.id === args.id && entry.source === "manual");
-            if (!row) throw new Error("只能编辑手工录入的账目");
+        const now = new Date(), today = shanghaiKey(now);
+        if (args.date > today) throw new Error("交易日期不能晚于今天");
+        const title = (args.title ?? row?.title ?? "").trim();
+        const note = (args.note ?? row?.note ?? "").trim();
+        const channel = args.channel === undefined ? row?.channel ?? null : args.channel.trim();
+        const txnAt = row && args.date === shanghaiKey(row.txnAt) && (args.time === undefined || args.time === shanghaiTime(row.txnAt))
+            ? row.txnAt : args.time ? new Date(args.date + "T" + args.time + ":00+08:00")
+            : !row && args.date === today ? now : shanghaiMidnight(args.date);
+        const fields = { txnAt, title, note, channel, kind, category: args.category, amountCents: args.amountCents };
+        if (row) {
             const refunds = ledger.refunds.filter((item) => item.matchStatus === "matched" && item.matchedEntryId === row.id);
-            if (refunds.length && (args.amountCents !== row.amountCents || args.date !== shanghaiKey(row.txnAt) || kind === "income"))
-                throw new Error("这笔支出已关联退款，请先解除配对再修改");
-            const txnAt = args.date === shanghaiKey(row.txnAt) ? row.txnAt : shanghaiMidnight(args.date);
-            Object.assign(row, { txnAt, note, kind, category: args.category, autoCategory: args.category, amountCents: args.amountCents });
-            return { entry: presentLedgerEntry(row, refunds) };
+            if (refunds.length && (args.amountCents !== row.amountCents || txnAt.getTime() !== row.txnAt.getTime() || kind === "income"))
+                throw new Error("这笔支出已关联退款，请先在账单详情解除配对，再修改金额、时间或收支类型");
+            if (row.category !== args.category || (row.kind ?? "expense") !== kind) row.categoryOrigin = "manual";
+            if (row.source === "manual") row.autoCategory = args.category;
+            Object.assign(row, fields);
+            const aliases = new Map(ledger.aliases.map((item) => [normalizeMerchant(item.merchant), item.displayName]));
+            return { entry: presentLedgerEntry(row, refunds, aliases) };
         }
         const smsFingerprint = "manual:" + args.requestId;
+        const deleted = ledger.deletedEntries ?? [];
+        if (deleted.some((entry) => entry.smsFingerprint === smsFingerprint)) throw new Error("这笔账已删除，请重新记一笔");
         const duplicate = ledger.entries.find((row) => row.source === "manual" && row.smsFingerprint === smsFingerprint);
         if (duplicate) {
             if (duplicate.amountCents !== args.amountCents || (duplicate.kind ?? "expense") !== kind || duplicate.category !== args.category
-                || duplicate.note !== note || shanghaiKey(duplicate.txnAt) !== args.date)
-                throw new Error("这笔支出已经保存，请到明细中编辑");
+                || (duplicate.title ?? "") !== title || (duplicate.note ?? "") !== note || (duplicate.channel ?? "") !== (channel ?? "")
+                || shanghaiKey(duplicate.txnAt) !== args.date || (args.time !== undefined && shanghaiTime(duplicate.txnAt) !== args.time))
+                throw new Error("这笔账已经保存，请到明细中编辑");
             return { entry: presentLedgerEntry(duplicate, ledger.refunds) };
         }
-        const row = {
-            id: nextId(ledger.entries), txnAt: args.date === today ? now : shanghaiMidnight(args.date),
-            amountCents: args.amountCents, note, kind, merchant: null, category: args.category,
+        const entry = {
+            ...fields, id: nextId(ledger.entries.concat(deleted)), merchant: null,
             categoryOrigin: "manual", autoCategory: args.category, balanceCents: null,
-            smsFingerprint, smsRaw: "", source: "manual", channel: null, createdAt: now,
+            smsFingerprint, smsRaw: "", source: "manual", createdAt: now,
         };
-        ledger.entries.push(row);
-        return { entry: presentLedgerEntry(row) };
+        ledger.entries.push(entry);
+        return { entry: presentLedgerEntry(entry) };
+    },
+    /** 删除账目后保留去重标识，并把此前抵扣此账目的退款放回待核对。 */
+    async deleteLedgerEntry(args) {
+        const ledger = getState().ledger;
+        const index = ledger.entries.findIndex((entry) => entry.id === args.id);
+        if (index < 0) {
+            if (ledger.deletedEntries?.some((entry) => entry.id === args.id)) return { ok: true };
+            throw new Error("这笔账不存在");
+        }
+        const [entry] = ledger.entries.splice(index, 1);
+        (ledger.deletedEntries ??= []).push({ id: entry.id, smsFingerprint: entry.smsFingerprint });
+        for (const refund of ledger.refunds) {
+            if (refund.matchedEntryId !== entry.id) continue;
+            Object.assign(refund, { matchStatus: "unmatched", matchOrigin: "manual", matchedEntryId: null, matchedCents: null, matchNote: null });
+        }
+        return { ok: true };
     },
     async getLedger(args) {
         const now = new Date();
@@ -1384,7 +1420,7 @@ export const Actions = {
                 id: e.id, txnAt: e.txnAt.toISOString(), date: shanghaiKey(e.txnAt),
                 amountCents: e.amountCents, remainingCents: e.amountCents - (refunded.get(e.id) ?? 0), merchant: e.merchant,
                 displayMerchant: displayMerchantName(e.merchant, aliases),
-                category: e.category, channel: e.channel, note: e.note ?? "", source: e.source,
+                category: e.category, channel: e.channel, title: e.title ?? "", note: e.note ?? "", source: e.source,
             })),
         }));
         const unmatched = refunds.filter((r) => r.matchStatus === "unmatched");
@@ -1440,7 +1476,7 @@ export const Actions = {
             .filter((row) => args.maxCents == null || row.amountCents <= args.maxCents)
             .filter((row) => {
                 if (!terms.length) return true;
-                const text = [row.merchant, displayMerchantName(row.merchant, aliases), row.channel, row.note]
+                const text = [row.title, row.merchant, displayMerchantName(row.merchant, aliases), row.channel, row.note]
                     .filter(Boolean).join(" ").normalize("NFKC").toLowerCase();
                 return terms.every((term) => text.includes(term));
             });
@@ -1549,6 +1585,8 @@ export const Actions = {
         const aliases = new Map(ledger.aliases.map((a) => [normalizeMerchant(a.merchant), a.displayName]));
         if (args.revertToAuto) {
             if (row.source === "manual") throw new Error("手工支出没有自动分类");
+            if (ledgerCategoryKind(ledger, row.autoCategory) !== (row.kind ?? "expense"))
+                throw new Error("原自动分类不适用于当前收支类型");
             // 恢复自动只针对这一笔，不删商家规则（规则是独立意愿）。
             row.category = row.autoCategory;
             row.categoryOrigin = "auto";
@@ -1666,10 +1704,7 @@ export const Actions = {
         const month = args.month ?? shanghaiKey(new Date()).slice(0, 7);
         const inScope = (date) => args.scope === "all" || shanghaiKey(date).slice(0, 7) === month;
         const refunded = refundedByEntry(refunds);
-        const stamp = (date) => {
-            const { hour, minute } = shanghaiClock(date);
-            return `${shanghaiKey(date)} ${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}`;
-        };
+        const stamp = (date) => `${shanghaiKey(date)} ${shanghaiTime(date)}`;
         const yuan = (cents) => (cents / 100).toFixed(2);
         const cell = (value, index) => {
             let text = value == null ? "" : String(value);
@@ -1682,7 +1717,7 @@ export const Actions = {
         for (const row of rows.filter((r) => inScope(r.txnAt))) {
             const back = refunded.get(row.id) ?? 0;
             lines.push({ at: row.txnAt.getTime(), cells: [
-                    row.kind === "income" ? "收入" : "扣款", stamp(row.txnAt), row.merchant, displayMerchantName(row.merchant, aliases),
+                    row.kind === "income" ? "收入" : "扣款", stamp(row.txnAt), row.merchant, row.title || displayMerchantName(row.merchant, aliases),
                     ledgerCategoryLabel(row.category, ledger.customCategories), row.channel ?? extractChannel(row.smsRaw),
                     yuan(row.amountCents), back ? yuan(back) : "", yuan(row.amountCents - back),
                     sourceLabel(row.source),

@@ -12,7 +12,7 @@
  * 水族馆存档与记账表；不得把旧数据标成最新，不编造评分、档期或天气。
  */
 import { createAquarium } from "./aquarium.js";
-import { createLedger } from "./ledger.js";
+import { createLedger } from "./ledger.js?v=2";
 
 export function mountDash(bridge) {
 
@@ -191,6 +191,7 @@ const ledger = createLedger({
   updateCategory: (args) => bridge.updateEntryCategory(args),
   saveCategory: (args) => bridge.saveLedgerCategory(args),
   saveExpense: (args) => bridge.saveLedgerExpense(args),
+  deleteEntry: (args) => bridge.deleteLedgerEntry(args),
   linkRefund: (args) => bridge.linkRefund(args),
   exportCsv: (args) => bridge.exportLedgerCsv(args),
   toast: (m) => toast(m),

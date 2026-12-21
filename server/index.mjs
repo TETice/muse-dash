@@ -29,9 +29,12 @@ function sendJson(res, status, value) {
   res.end(body);
 }
 function sendFile(res, file) {
+  const extension = path.extname(file).toLowerCase();
+  // 刷新页面时重新检查前端代码，避免加载上一次预览缓存的脚本和样式。
+  const revalidate = extension === ".html" || extension === ".js" || extension === ".css";
   res.writeHead(200, {
-    "content-type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
-    "cache-control": file.endsWith(".html") ? "no-cache" : "public, max-age=3600",
+    "content-type": MIME[extension] || "application/octet-stream",
+    "cache-control": revalidate ? "no-cache" : "public, max-age=3600",
   });
   fs.createReadStream(file).pipe(res);
 }

@@ -4,7 +4,7 @@
  * 日程、导入片单、发薪日、水族馆存档）全部存服务端，刷新和换设备都在；
  * 同一个键的保存排队串行，失败在页面底部如实提示。
  */
-import { mountDash } from "./legacy.js";
+import { mountDash } from "./legacy.js?v=2";
 import { WALLPAPERS } from "./wallpapers.js";
 
 async function action(name, args = {}) {
@@ -104,6 +104,7 @@ async function main() {
     updateEntryCategory: (args) => action("updateentrycategory", args),
     saveLedgerCategory: (args) => action("saveledgercategory", args),
     saveLedgerExpense: (args) => action("saveledgerexpense", args),
+    deleteLedgerEntry: (args) => action("deleteledgerentry", args),
     linkRefund: (args) => action("linkrefund", args),
     hideSubscription: (args) => action("hidesubscription", args),
     setMerchantAlias: (args) => action("setmerchantalias", args),

@@ -1401,18 +1401,37 @@ body:has(#eventEditor[open]){overflow:hidden}
 .led-list-meta{padding-top:6px;border-top:1px solid var(--line)}
 .led-day{margin:10px 0 0;padding:6px 8px;border-radius:7px;background:var(--surface-2);font-size:13px;color:var(--ink2)}
 .led-day small{margin-left:5px;color:var(--muted);font-size:12px;font-weight:500}
-.led-entry{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
+.led-entry{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:8px;min-height:54px;border-bottom:1px solid var(--line)}
 .led-entry-open{min-width:0;text-align:left;padding:7px 3px}
+.led-entry-open::after{content:"";position:absolute;inset:0}
 .led-entry-main{display:grid;min-width:0;gap:1px}
 .led-entry-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px;font-weight:680}
 .led-entry-main small,.led-raw small{font-size:12px;color:var(--muted)}
-.led-tag{display:flex;align-items:center;justify-content:end;min-height:44px}
+.led-tag{position:relative;z-index:1;display:flex;align-items:center;justify-content:end;min-height:44px}
 .led-tag-pill{display:flex;align-items:center;gap:5px;max-width:140px;padding:4px 7px;border-radius:7px;
   background:var(--surface-2);font-size:12px;text-align:left;overflow-wrap:anywhere}
 .led-entry-amount{color:var(--ink);white-space:nowrap;text-align:right;font-size:14px;font-weight:750}
 .led-raw{background:var(--surface-2);padding:9px 11px;border-radius:9px;font-size:13px;overflow-wrap:anywhere;margin:5px 0}
 .led-raw p{margin:0 0 4px}
 .led-raw-refund{display:block}
+.led-record-title{display:flex;justify-content:space-between;align-items:baseline;gap:6px;padding:6px 0;overflow-wrap:anywhere}
+.led-record-title strong{font-size:16px}.led-record-title b{font-size:19px;white-space:nowrap}
+.led-record-title .income{color:var(--led-in)}.led-record-title .expense,.led-destructive{color:var(--led-out)}
+.led-record-fields{display:grid;gap:4px;padding:6px 0;border-block:1px solid var(--line)}
+.led-record-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.led-record-edit,.led-record-static{display:grid;align-content:start;gap:2px;min-width:0;padding:5px 8px;
+  font-size:14px;text-align:left;overflow-wrap:anywhere}
+.led-record-edit{position:relative;min-height:40px;padding-right:21px;border-radius:7px}
+.led-record-edit::after{content:"";position:absolute;right:9px;top:calc(50% - 3px);width:6px;height:6px;color:var(--brand);
+  transform:rotate(45deg);border-top:1.5px solid currentColor;border-right:1.5px solid currentColor}
+.led-record-edit:hover{background:var(--brand-tint)}
+.led-record-edit small,.led-record-static small{color:var(--muted);font-size:12px}
+.led-record-title .led-record-edit{align-content:center}
+.led-record-title .led-record-edit:last-child{flex:none}
+.led-record-edit[data-key="note"]{width:100%;margin:4px 0;white-space:pre-wrap}
+.led-record-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:6px;margin-top:12px}
+.led-record-actions>.led-destructive:first-child{margin-right:auto}
+.led-record-actions>.btn{font-size:13px}
 .led-unlink{min-height:35px;padding:4px 7px;color:var(--brand);font-weight:650}
 .led-refund-cands{display:grid;gap:4px}
 .led-cand{min-height:46px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:5px 8px;text-align:left;overflow-wrap:anywhere}
@@ -1429,6 +1448,9 @@ body:has(#eventEditor[open]){overflow:hidden}
 .led-sheet{width:min(430px,calc(100% - 28px));max-height:85dvh;overflow:auto;overscroll-behavior:contain;padding:17px;border:1px solid var(--line);border-radius:16px;
   background:var(--surface);color:var(--ink);box-shadow:var(--shadow-pop)}
 .led-sheet::backdrop{background:var(--scrim)}
+.led-sheet-field{width:min(370px,calc(100% - 48px))}
+.led-sheet-field::backdrop{background:color-mix(in srgb,var(--scrim) 55%,transparent)}
+.led-sheet-field .led-form-actions{justify-content:flex-end}
 .led-sheet-catalog{width:min(630px,calc(100% - 24px))}
 .led-dialog-actions{display:flex;align-items:center;gap:4px}
 .led-settings-section{padding:10px 0 12px}

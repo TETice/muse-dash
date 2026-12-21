@@ -6,12 +6,12 @@
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" href="data:," />
     <title>甜筒的 Muse Dash</title>
-    <link rel="stylesheet" href="/client/theme.css" />
+    <link rel="stylesheet" href="/client/theme.css?v=2" />
     <style>
       /* 动态版里由 Muse 外壳注入底部安全区；独立运行时用浏览器自己的。 */
       :root { --bottom-padding: env(safe-area-inset-bottom, 0px); }
     </style>
-    <script src="/client/app.js" type="module"></script>
+    <script src="/client/app.js?v=2" type="module"></script>
   </head>
   <body>
     <div id="app"></div>
@@ -21,5 +21,6 @@
     <div class="toast" id="toast" role="status"></div>
     <dialog id="eventEditor" aria-labelledby="eventTitle"></dialog>
     <dialog class="led-sheet" id="ledgerDialog" aria-labelledby="ledgerDialogTitle"></dialog>
+    <dialog class="led-sheet led-sheet-field" id="ledgerFieldDialog" aria-labelledby="ledgerFieldDialogTitle"></dialog>
   </body>
 </html>
