@@ -1188,7 +1188,7 @@ function greetingWord(){
 function topbarHtml(){
   const updated = String(DATA.updatedAt || "").replace(/^(\d+月\d+日)\s*/, (full,date) => String(DATA.dateLabel).startsWith(date) ? "" : full);
   return '<header class="topbar"><div class="topbar-in">'
-    + '<div class="brand"><span class="brand-mark">'+icon("check",20,2.8)+'</span>Muse Dash</div>'
+    + '<button class="brand" type="button" data-act="home" aria-label="返回 Muse Dash 首页"><span class="brand-mark">'+icon("check",20,2.8)+'</span>Muse Dash</button>'
     + '<div class="topbar-mid">'+icon("clockCal",16)+'<span class="topbar-date">'+esc(DATA.dateLabel)+'</span>'
     + '<span class="updated">'+esc([weatherPlace,updated+" 更新"].filter(Boolean).join("　·　"))+'</span></div>'
     + '<div class="topbar-actions">'
@@ -1844,6 +1844,15 @@ document.addEventListener("click", e => {
   const id  = el.getAttribute("data-id");
   const key = el.getAttribute("data-key");
   if(act === "ledger-open"){ state.mobilePage = "ledger"; render(false); ledger.enter(); return; }
+  if(act === "home"){
+    document.getElementById("ledgerFieldDialog")?.close();
+    document.getElementById("ledgerDialog")?.close();
+    state.mobilePage = "home";
+    state.query = "";
+    state.filter = "all";
+    render(false);
+    return;
+  }
   if(act === "aq-open"){ state.mobilePage = "aquarium"; render(false); return; }
   if(act === "aq-back"){ state.mobilePage = "home"; render(false); return; }
   if(ledger.handle(act, key, el)) return;

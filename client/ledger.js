@@ -545,7 +545,8 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
         + refunds.map((refund) => '<div class="led-raw-refund">退款 ' + money(refund.amountCents)
           + (refund.amountCents !== refund.deductedCents ? ' · 已抵扣 ' + money(refund.deductedCents) : '') + ' · ' + dateLabel(refund.date)
           + ' <button type="button" class="led-unlink" data-act="led-unlink-refund" data-key="' + refund.id + '">解除配对</button></div>').join("") + '</div>' : '')
-      + '<div class="led-record-actions"><button type="button" class="led-quiet led-destructive" data-act="led-delete-entry">删除账单</button>'
+      + '<div class="led-record-actions"><button type="button" class="btn primary" data-act="led-edit-field" data-key="category">修改分类</button>'
+      + '<button type="button" class="led-quiet led-destructive" data-act="led-delete-entry">删除账单</button>'
       + '<button type="button" class="btn" data-act="led-add-similar">按同类记一笔</button>'
       + '<button type="button" class="btn primary" data-act="led-edit-expense">编辑账目</button></div>';
   }
@@ -769,43 +770,67 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       max: detail.maxCents == null ? "" : (detail.maxCents / 100).toFixed(2) });
   }
 
-  /** 按收支和一级分类组织选择项，搜索时同时匹配分类名和所属分组。 */
+  /** 按层级绘制分类选择器，每次只显示当前层，避免子分类向下堆叠。 */
   function categoryChoices(kind) {
     const map = categories();
     const terms = (sheet.categoryQuery ?? "").normalize("NFKC").toLowerCase().trim().split(/\s+/).filter(Boolean);
     const matches = (...labels) => terms.every((term) => labels.join(" ").normalize("NFKC").toLowerCase().includes(term));
-    const option = (id, text) => {
+    const option = (id, text, detail = "") => {
       const selected = sheet.category === id;
       return '<button type="button" class="led-pick' + (selected ? ' current' : '') + '" data-act="led-pick" data-key="'
-        + esc(id) + '" aria-pressed="' + selected + '">' + esc(text) + '</button>';
+        + esc(id) + '" aria-pressed="' + selected + '"><span>' + esc(text) + '</span>'
+        + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</button>';
     };
-    const activeChildParent = map[sheet.category]?.[4];
-    const activeParent = activeChildParent ?? sheet.category;
-    const accordion = terms.length ? '' : ' name="ledger-category-pick"';
-    const groups = Object.keys(BUILTIN).filter((id) => !kind || map[id][3] === kind).map((id) => {
-      const [label, , icon, tone] = map[id];
-      const rootMatch = matches(label);
-      let count = 0;
-      const sections = (data.categoryCatalog?.[id] ?? []).map(({ name, children }) => {
-        const visible = children.filter((child) => matches(label, name, child));
-        count += visible.length;
-        return visible.length ? '<div class="led-pick-section"><h3>' + esc(name) + '</h3><div class="led-picker-grid">'
-          + visible.map((child) => option(id + ":" + child, child)).join("") + '</div></div>' : '';
+    const back = (key, label) => '<button type="button" class="led-category-back" data-act="led-category-back" data-key="'
+      + esc(key) + '">‹ ' + esc(label) + '</button>';
+    const roots = Object.keys(BUILTIN).filter((id) => !kind || map[id][3] === kind);
+    const custom = (data.customCategories ?? []).filter((item) => !kind || map[item.id][3] === kind);
+    const parentId = sheet.categoryParent ?? "";
+    const groupIndex = sheet.categoryGroup == null ? "" : String(sheet.categoryGroup);
+
+    if (terms.length) {
+      const results = [];
+      roots.forEach((id) => {
+        const [label] = map[id];
+        if (matches(label)) results.push(option(id, (sheet.type === "filter" ? "全部" : "只选") + label, "一级分类"));
+        (data.categoryCatalog?.[id] ?? []).forEach(({ name, children }) => children.forEach((child) => {
+          if (matches(label, name, child)) results.push(option(id + ":" + child, child, label + " / " + name));
+        }));
+      });
+      custom.forEach((item) => { if (matches("自定义分类", item.name)) results.push(option(item.id, item.name, "自定义分类")); });
+      return results.length ? '<div class="led-category-level"><p class="led-category-hint">搜索结果</p>' + results.join("") + '</div>'
+        : '<p class="led-none">没有找到分类，请换个关键词。</p>';
+    }
+
+    if (!parentId) {
+      const rootButtons = roots.map((id) => {
+        const [label, , icon, tone] = map[id];
+        const count = (data.categoryCatalog?.[id] ?? []).reduce((sum, group) => sum + group.children.length, 0);
+        return '<button type="button" class="led-category-level-button" data-act="led-category-parent" data-key="' + esc(id) + '">'
+          + glyph(icon, tone) + '<span><b>' + esc(label) + '</b><small>' + count + ' 个子分类</small></span><i>›</i></button>';
       }).join("");
-      if (!rootMatch && !count) return '';
-      return '<details class="led-pick-group' + (activeParent === id ? ' current' : '') + '" data-led-dialog-section="' + esc(id) + '"' + accordion
-        + (terms.length || activeChildParent === id ? ' open' : '') + '>'
-        + '<summary>' + glyph(icon, tone) + '<b>' + esc(label) + '</b><small>' + count + ' 项</small></summary>'
-        + '<div class="led-pick-body">' + (rootMatch ? option(id, (sheet.type === "filter" ? "全部" : "只选") + label) : '') + sections + '</div></details>';
-    }).join("");
-    const custom = (data.customCategories ?? []).filter((item) =>
-      (!kind || map[item.id][3] === kind) && matches("自定义分类", item.name));
-    const own = custom.length ? '<details class="led-pick-group" data-led-dialog-section="custom"' + accordion
-      + (terms.length || custom.some((item) => item.id === activeParent) ? ' open' : '')
-      + '><summary>' + glyph("tag") + '<b>自定义分类</b><small>' + custom.length + ' 项</small></summary>'
-      + '<div class="led-pick-body"><div class="led-picker-grid">' + custom.map((item) => option(item.id, item.name)).join("") + '</div></div></details>' : "";
-    const clear = sheet.type === "filter" && !terms.length ? option("", "全部分类") : "";
-    return clear + (groups || own ? groups + own : '<p class="led-none">没有找到分类，请换个关键词。</p>');
+      const customButtons = custom.map((item) => option(item.id, item.name, "自定义分类")).join("");
+      return '<div class="led-category-level"><p class="led-category-hint">先选择一级分类</p>'
+        + (sheet.type === "filter" ? option("", "全部分类", "不限定分类") : "") + rootButtons
+        + (customButtons ? '<p class="led-category-hint">自定义分类</p>' + customButtons : "") + '</div>';
+    }
+
+    const [parentLabel, , parentIcon, parentTone] = map[parentId] ?? BUILTIN.unknown;
+    const groups = data.categoryCatalog?.[parentId] ?? [];
+    if (groupIndex === "") {
+      const groupButtons = groups.map((group, index) => '<button type="button" class="led-category-level-button" data-act="led-category-group" data-key="'
+        + esc(parentId + "|" + index) + '">' + glyph(parentIcon, parentTone) + '<span><b>' + esc(group.name)
+        + '</b><small>' + group.children.length + ' 个子分类</small></span><i>›</i></button>').join("");
+      return '<div class="led-category-level">' + back("", "全部一级分类")
+        + '<div class="led-category-level-title">' + glyph(parentIcon, parentTone) + '<b>' + esc(parentLabel) + '</b></div>'
+        + option(parentId, (sheet.type === "filter" ? "全部" : "只选") + parentLabel, "使用一级分类") + groupButtons + '</div>';
+    }
+
+    const group = groups[Number(groupIndex)];
+    if (!group) return '<p class="led-none">这个分类暂时没有子分类。</p>';
+    return '<div class="led-category-level">' + back(parentId, parentLabel)
+      + '<div class="led-category-level-title"><b>' + esc(parentLabel) + '</b><span>/ ' + esc(group.name) + '</span></div>'
+      + group.children.map((child) => option(parentId + ":" + child, child)).join("") + '</div>';
   }
 
   /** 修改分类时直接显示选择器，填写表单时把同一选择器折叠在分类字段里。 */
@@ -813,7 +838,7 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     const choices = '<div class="led-category-picker"><input type="search" id="ledgerCategorySearch" aria-label="搜索分类"'
       + ' placeholder="搜索分类，如 咖啡、网约车" value="' + esc(sheet.categoryQuery ?? "") + '">'
       + '<div class="led-picker-scroll" id="ledgerCategoryResults" data-kind="' + kind + '">' + categoryChoices(kind) + '</div></div>';
-    if (sheet.type === "pick") return choices;
+    if (sheet.type === "pick" || sheet.editField === "category") return choices;
     const label = sheet.category ? categoryPath(categories(), sheet.category)
       : sheet.type === "filter" ? "全部分类" : "选择分类";
     return '<input type="hidden" name="category" value="' + esc(sheet.category) + '">'
@@ -826,7 +851,13 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
   function chooseFormCategory(id) {
     sheet.category = id;
     sheet.categoryQuery = "";
+    sheet.categoryParent = "";
+    sheet.categoryGroup = "";
     const field = document.getElementById("ledgerCategoryField");
+    if (!field) {
+      renderDialog();
+      return;
+    }
     field.parentElement.elements.category.value = id;
     field.querySelector("summary span").textContent = id ? categoryPath(categories(), id) : "全部分类";
     const results = document.getElementById("ledgerCategoryResults");
@@ -1234,6 +1265,22 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       renderDialog();
     } else if (act === "led-cancel-field") {
       cancelEntryField();
+    } else if (act === "led-category-parent") {
+      sheet.categoryParent = key;
+      sheet.categoryGroup = "";
+      sheet.categoryQuery = "";
+      renderDialog();
+    } else if (act === "led-category-group") {
+      const [parent, index] = key.split("|");
+      sheet.categoryParent = parent;
+      sheet.categoryGroup = index;
+      sheet.categoryQuery = "";
+      renderDialog();
+    } else if (act === "led-category-back") {
+      if (sheet.categoryGroup != null && sheet.categoryGroup !== "") sheet.categoryGroup = "";
+      else sheet.categoryParent = "";
+      sheet.categoryQuery = "";
+      renderDialog();
     } else if (act === "led-expense") expenseSheet();
     else if (act === "led-add-similar") expenseSheet(null, { category: sheet.entry.category, date: data.today });
     else if (act === "led-edit-expense") expenseSheet(sheet.entry);

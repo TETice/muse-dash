@@ -431,6 +431,10 @@ try {
   check("发薪日和账本配置集中到记账设置", !legacy.includes('data-act="payday-open"')
     && ledgerSource.includes('data-act="led-settings"') && ledgerSource.includes('data-act="led-payday-pick"')
     && !ledgerSource.includes('data-act="led-more"'));
+  check("分类按层级逐步进入", ledgerSource.includes('data-act="led-category-parent"')
+    && ledgerSource.includes('data-act="led-category-group"') && ledgerSource.includes('data-act="led-category-back"')
+    && !ledgerSource.includes('<details class="led-pick-group'));
+  check("Muse Dash 返回每日待办首页", legacy.includes('data-act="home"') && legacy.includes('返回 Muse Dash 首页'));
   check("记账弹窗独立于整页重绘", page.includes('id="ledgerDialog"') && !ledgerSource.includes('<dialog'));
   check("无开屏动画", !legacy.includes("playBootAnimation") && !legacy.includes("bootAnim")
     && !legacy.includes("boot.js"));
