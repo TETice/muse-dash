@@ -418,6 +418,7 @@ function valid(o){
 /** 旧版空缸获得首条鱼的本金，已有鱼的旧存档从首笔出售开始积累金币。 */
 function restoreWallet(record){
  record.coins??=record.fish.length?0:startingCoins;
+ record.fish.forEach((f,index)=>{if(typeof f.id!=='string'||!f.id)f.id='fish-'+f.born+'-'+f.kind+'-'+index});
  if(!Number.isSafeInteger(record.claimedKinds))record.claimedKinds=0;
  if(record.accounts){
   const log=record.accounts;
@@ -570,7 +571,7 @@ function quote(f){
  return salePrice(f)+saleBonus()+marketBonus(f.kind)
 }
 /** 留养中的鱼退出普通出售和订单交付，仍记入养成图鉴。 */
-function canSell(f){return stage(f)===3 && f.keep!==true&&!sponsorship(f)}
+function canSell(f){return stage(f)===3 && f.keep!==true&&!sponsorship(f)&&!activeExhibitionFish(f)}
 function statsHtml(){
  const book=accounts();
  return '<div class="totals">'+[['余额',data.coins],['今日收入',book.income],['今日支出',book.expense],['累计售出',book.sold]].map(([label,n])=>'<div>'+label+'<b>'+n+'</b></div>').join('')+'</div>'
@@ -592,7 +593,7 @@ function showAccounts(){
  }
  $('#returnOps').onclick=business
 }
-/** 根据累计来客解锁馆级，每日开一次展，售卖与参展相互独立。 */
+/** 根据累计来客解锁馆级，持续展览和售卖相互独立。 */
 const ranks=[['海边小馆',0],['人气展馆',30],['海洋剧场',120],['星光海洋馆',300]];
 const audiences=['亲子团','摄影团','科考团'];
 const specialties=['亲子互动','镜头表现','科普展示'];
@@ -616,120 +617,131 @@ function gallery(){
 function galleryRank(){
  return ranks.filter(r=>gallery().visits>=r[1]).length-1
 }
-/** 今日推荐每天轮换，三种客群始终可以选。 */
-function spotlight(){return Math.floor(Date.parse(accountDate())/day)%3}
-/** 每条参展鱼贡献基础客流。亲子偏爱幼龄，摄影偏爱饱食，科考偏爱多样性。 */
-function forecast(team,group,price=1){
- const base=team.reduce((n,f)=>n+2+stage(f),0);
- const match=[team.filter(f=>stage(f)<2).length*2,team.filter(f=>f.full>=60).length*2,new Set(team.map(f=>f.kind)).size*2][group];
- const hot=spotlight()===group?2:0;
- // 镇馆鱼成年后成为看点。每场只计一条，鼓励搭配其他鱼种。
- const featured=poster();
- const promo=featured&&team.some(f=>f.kind===featured.kind)?featured.stars:0;
- const headliner=team.some(f=>stage(f)===3&&fishTier(f.kind)===fishPrices[3])?3:0;
- const trained=team.reduce((sum,f)=>{
-  const t=trainingOf(f);
-  return sum+(t&&t.specialty===group?trainingSteps[t.level-1].guests:0)
- },0);
- // 亲子团更看重票价，摄影团愿意为小团体验付费。
- const ratio=price===1?1:price===2?[.49,.63,.68][group]:[.29,.48,.39][group];
- const visitors=team.length?Math.max(1,Math.round((base+match+hot+headliner+promo+trained)*ratio)):0;
- const bonus=galleryRank()+facilityEffect('kiosk')+(completeSet(2)?5:0);
- return {base,match,hot,headliner,promo,trained,visitors,bonus,pay:visitors*price+bonus}
+const exhibitionTicket=[2,3,5,8,12], exhibitionVisitors=[2,3,5,7,10];
+const exhibitionOpenHour=8, exhibitionCloseHour=17;
+/** 只有成鱼能展出，鱼种价格档位决定基础星级，饱食度较高时提升一星。 */
+function exhibitionStars(f){
+ if(stage(f)!==3)return 0;
+ const tier=Math.max(0,fishPrices.indexOf(fishTier(f.kind)));
+ return clamp(tier+1+(f.full>=80?1:0),1,5)
 }
-/** 展后保存当日阵容快照，改名或出售后仍能回看。 */
+/** 根据展馆等级返回可同时展出的鱼数量。 */
+function exhibitionCapacity(){return 20+galleryRank()*4}
+/** 初始化并读取持续展览状态，兼容没有展览字段的旧存档。 */
+function exhibitionState(){
+ const g=gallery(),e=g.exhibition;
+ if(!e||typeof e!=='object'||Array.isArray(e))g.exhibition={active:false,team:[],lastSettledAt:Date.now(),remainder:0,visitorRemainder:0,todayDate:accountDate(),todayVisitors:0,todayIncome:0};
+ const current=g.exhibition;
+ if(!Array.isArray(current.team))current.team=[];
+ if(!Number.isSafeInteger(current.lastSettledAt)||current.lastSettledAt<0)current.lastSettledAt=Date.now();
+ if(!Number.isFinite(current.remainder)||current.remainder<0)current.remainder=0;
+ if(!Number.isFinite(current.visitorRemainder)||current.visitorRemainder<0)current.visitorRemainder=0;
+ if(current.todayDate!==accountDate()){current.todayDate=accountDate();current.todayVisitors=0;current.todayIncome=0}
+ if(!Number.isSafeInteger(current.todayVisitors)||current.todayVisitors<0)current.todayVisitors=0;
+ if(!Number.isSafeInteger(current.todayIncome)||current.todayIncome<0)current.todayIncome=0;
+ return current
+}
+/** 把时间转换为上海时区的日期字符串。 */
+function shanghaiDayStamp(date){return dateFormat.format(date)}
+/** 计算两个时间点之间落在每天营业时段内的秒数。 */
+function exhibitionSeconds(from,to){
+ let start=Math.min(from,to),end=Math.max(from,to),total=0;
+ for(let cursor=new Date(start);cursor<end;){
+  const key=shanghaiDayStamp(cursor),open=Date.parse(key+'T'+String(exhibitionOpenHour).padStart(2,'0')+':00:00+08:00'),close=Date.parse(key+'T'+String(exhibitionCloseHour).padStart(2,'0')+':00:00+08:00');
+  total+=Math.max(0,Math.min(end,close)-Math.max(start,open))/1000;
+  const next=new Date(Date.parse(key+'T00:00:00+08:00')+day);
+  cursor=next
+ }
+ return total
+}
+/** 判断鱼儿是否被当前展览锁定。 */
+function activeExhibitionFish(f){
+ const e=exhibitionState();
+ return e.active&&e.team.some(item=>item.id&&item.id===f.id)
+}
+/** 结算上次打开水族馆以来的展览门票，离线时间只计算每天 08:00–17:00。 */
+function settleExhibition(now=Date.now()){
+ const e=exhibitionState();
+ if(!e.active||!e.team.length){e.lastSettledAt=now;return 0}
+ const seconds=exhibitionSeconds(e.lastSettledAt,now);
+ if(seconds<=0){e.lastSettledAt=now;return 0}
+ const stars=e.team.map(item=>item.stars).filter(n=>Number.isInteger(n)&&n>=1&&n<=5);
+ const ticket=exhibitionTicket[Math.max(0,Math.min(4,Math.max(...stars,1)-1))];
+ const visitorsPerHour=stars.reduce((sum,n)=>sum+exhibitionVisitors[n-1],0);
+ const earnedBefore=e.remainder+seconds*(visitorsPerHour*ticket+facilityEffect('kiosk'))/3600;
+ const coins=Math.floor(earnedBefore);
+ e.remainder=earnedBefore-coins;
+ const visitorsBefore=e.visitorRemainder+seconds*visitorsPerHour/3600;
+ const visitors=Math.floor(visitorsBefore);
+ e.visitorRemainder=visitorsBefore-visitors;
+ if(coins){data.coins+=coins;e.todayIncome+=coins;ledger('展览门票',coins)}
+ if(visitors){gallery().visits+=visitors;e.todayVisitors+=visitors;addWeekly('guests',visitors)}
+ e.lastSettledAt=now;
+ return coins
+}
+/** 根据参展阵容计算票价、每小时客流和每小时门票收入。 */
+function exhibitionPlan(team){
+ const stars=team.map(f=>Number.isInteger(f.stars)?f.stars:exhibitionStars(f)).filter(Boolean),highest=Math.max(...stars,1);
+ const visitorsPerHour=stars.reduce((sum,n)=>sum+exhibitionVisitors[n-1],0);
+ return {stars,ticket:exhibitionTicket[highest-1],visitorsPerHour,hourly:visitorsPerHour*exhibitionTicket[highest-1]+facilityEffect('kiosk'),highest}
+}
+/** 展览馆按固定营业时间持续运行，鱼和门票收入会在页面打开或定时刷新时自动结算。 */
 function exhibition(){
- const g=gallery(),today=accountDate();
+ settleExhibition();
+ const g=gallery(),e=exhibitionState(),capacity=exhibitionCapacity();
  data.fish.forEach(f=>update(f));
- const done=g.day===today;
- openPanel(done?'今日特展战报':'策划每日特展','<div class="aquariumOffice"><div class="officeBar"><button id="expoBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><div id="showBody"></div><div id="stage" aria-label="参展阵容"></div></div>');
+ openPanel('展览馆','<div class="aquariumOffice"><div class="officeBar"><button id="expoBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><div id="showBody"></div><div id="stage" aria-label="参展阵容"></div></div>');
  $('#expoBack').onclick=business;
  const body=$('#showBody');
- if(done){
-  const show=g.last;
-  if(!show||!Array.isArray(show.team)||!show.team.every(f=>f&&Number.isInteger(f.kind)&&species[f.kind]&&typeof f.name==='string')||!Number.isInteger(show.group)||!audiences[show.group]||![show.pay,show.visitors].every(Number.isSafeInteger)){body.textContent='今日已开馆，明天再来吧';return}
-  cast(show.team);
-  const rank=galleryRank(),next=ranks[rank+1];
-  body.innerHTML='<section class="officeHero"><small>'+audiences[show.group]+' · 票价 '+([1,2,3].includes(show.price)?show.price:1)+' 币</small><h3>'+show.visitors+' 人到访 · +'+show.pay+' 金币</h3><p>已入账，明天 00:00（上海时间）可再次开馆。</p><button id="visitHall">去展厅</button></section>'+
-   '<p>'+ranks[rank][0]+' · 累计 '+g.visits+' 人次'+(next?' · 升级还差 '+(next[1]-g.visits)+' 人':' · 已满级')+'</p>';
+ const timeNote='每天 '+String(exhibitionOpenHour).padStart(2,'0')+':00 开馆，'+String(exhibitionCloseHour).padStart(2,'0')+':00 闭馆，闭馆时间不产生门票收入。';
+ if(e.active){
+  const plan=exhibitionPlan(e.team),next=ranks[galleryRank()+1];
+  body.innerHTML='<section class="officeHero"><small>展览运行中 · '+timeNote+'</small><h3>今日收入 +'+e.todayIncome+' 金币</h3><div class="showMetrics"><b>'+e.todayVisitors+' 人次</b><b>'+plan.hourly+' 币 / 小时</b></div><p>按秒累计小时收益，离开页面也会继续计算。当前票价 '+plan.ticket+' 币 / 人。</p><button id="visitHall">去展厅</button> <button id="closeShow">暂停展览</button></section><p>展馆累计 '+g.visits+' 人次'+(next?' · 距 '+next[0]+' 还差 '+(next[1]-g.visits)+' 人':' · 已满级')+'</p><p id="expoRoster"></p>';
+  $('#expoRoster').textContent=e.team.map(item=>item.name+' · '+item.stars+' 星').join('　');
   $('#visitHall').onclick=()=>hall?panel.close():changeRoom();
+  $('#closeShow').onclick=async()=>{
+   settleExhibition();
+   if(!await askConfirm('暂停展览并把参展鱼收回养鱼区？'))return;
+   for(const f of data.fish)if(e.team.some(item=>item.id===f.id))f.display=false;
+   e.active=false;e.team=[];e.lastSettledAt=Date.now();save();resize();hint();exhibition()
+  };
   return
  }
- if(!data.fish.length){body.innerHTML='<p>先养一条鱼就能开馆，鱼苗也能参展。</p><button class="primary" id="firstFish">去鱼店</button>';$('#firstFish').onclick=()=>addFish();return}
- const limit=[3,3,4,5][galleryRank()];
+ if(!data.fish.length){body.innerHTML='<p>先养一条鱼，成年后才能进入展览馆。</p><button class="primary" id="firstFish">去鱼店</button>';$('#firstFish').onclick=()=>addFish();return}
  const team=[];
- let group=spotlight(),price=1;
- body.innerHTML='<section class="officeHero"><small>本场预计</small><div id="estimate" class="showMetrics" aria-live="polite"></div><button id="openShow">确认开馆</button></section>'+
-  '<section class="officeGroup showControls"><h3>接待客群</h3><div id="tabs" role="group" aria-label="接待客群"></div><small id="guestPreference"></small><div id="prices" role="group" aria-label="票价">'+
-  [1,2,3].map(value=>'<button data-price="'+value+'">'+value+' 币票<small></small></button>').join('')+'</div>'+
-  '<details class="officeDetails"><summary id="rosterSummary"></summary><div class="opsRow"><small id="rosterTip" aria-live="polite"></small><button id="bestTeam">重选推荐阵容</button></div><div id="roster"></div></details>'+
-  '<label class="moveTeam"><input id="sendTeam" type="checkbox">开馆时把参展鱼移入展缸</label></section>';
- /** 用画布预览实际阵容，昵称只写入文本节点。 */
- function cast(fish){
-  const stageBox=$('#stage');stageBox.replaceChildren();
-  for(const f of fish){
-   const cell=document.createElement('div');cell.innerHTML='<canvas></canvas><div></div>';
-   const level=done?f.level:stage(f);
-   preview(cell.firstChild,f.kind,[0,1,2,3].includes(level)?level:3);
-   cell.lastChild.textContent=f.name;stageBox.append(cell)
-  }
- }
+ body.innerHTML='<section class="officeHero"><small>展览配置 · '+timeNote+'</small><h3 id="expoEstimate">至少选择 1 条成鱼</h3><div class="showMetrics" id="expoMetrics"></div><p>一星成鱼票价 2 币/人。每条一星鱼每小时带来 2 位游客，3 条一星成鱼挂机 9 小时约赚 108 币。</p><button id="openShow" disabled>开馆并开始挂机</button></section><section class="officeGroup showControls"><h3>选择成鱼 · '+team.length+' / '+capacity+' 条</h3><small id="rosterTip">鱼苗、幼鱼和亚成鱼不能参展</small><div id="roster"></div></section>';
+ const roster=$('#roster');
  function refresh(){
-  cast(team);
-  $('#rosterSummary').textContent='调整参展阵容 · '+team.length+' / '+limit+' 条';
-  $('#rosterTip').textContent='选 1 至 '+limit+' 条鱼';
-  const q=forecast(team,group,price);
-  Array.from($('#tabs').children).forEach((b,i)=>{b.classList.toggle('active',i===group);b.setAttribute('aria-pressed',String(i===group))});
-  Array.from($('#roster').children).forEach((b,i)=>b.setAttribute('aria-pressed',String(team.includes(data.fish[i]))));
-  $('#estimate').innerHTML=team.length?'<b>'+q.visitors+' 位游客</b><b>+'+q.pay+' 金币</b>':'请先选择参展鱼';
-  $('#guestPreference').textContent=['鱼苗和幼鱼每条 +2 人','饱食度达到 60% 每条 +2 人','每个不同品种 +2 人'][group]+(q.hot?' · 今日热门 +2 人':'')+(q.trained?' · 专长基础客流 +'+q.trained:'')+(q.bonus?' · 展馆加成 +'+q.bonus+' 币':'');
-  for(const btn of $('#prices').children){
-   const value=Number(btn.dataset.price),option=forecast(team,group,value);
-   btn.firstElementChild.textContent=team.length?option.visitors+' 人 / '+option.pay+' 币':'—';
-   btn.setAttribute('aria-pressed',String(value===price))
-  }
-  $('#openShow').disabled=!team.length
+  const plan=exhibitionPlan(team),valid=team.length>0;
+  $('#expoEstimate').textContent=valid?plan.highest+' 星展览 · 票价 '+plan.ticket+' 币/人':'至少选择 1 条成鱼';
+  $('#expoMetrics').innerHTML=valid?'<b>'+plan.visitorsPerHour+' 人/小时</b><b>+'+plan.hourly+' 币/小时</b>':'<span>选鱼后显示每小时收益</span>';
+  $('#openShow').disabled=!valid;
+  for(const button of roster.children)button.setAttribute('aria-pressed',String(team.includes(button._fish)))
  }
- for(const btn of $('#prices').children)btn.onclick=()=>{price=Number(btn.dataset.price);refresh()};
- audiences.forEach((name,i)=>{
-  const b=document.createElement('button');b.textContent=(i===spotlight()?'★ ':'')+name;
-  b.onclick=()=>{group=i;refresh()};$('#tabs').append(b)
- });
  for(const f of data.fish){
-  const b=document.createElement('button');b.innerHTML='<canvas></canvas><span></span><small></small>';
-  preview(b.firstChild,f.kind,stage(f));b.children[1].textContent=f.name;
-  const training=trainingOf(f);
-  b.lastChild.textContent=(training?specialties[training.specialty]+' '+training.level+' 级':species[f.kind][0]+' · '+stages[stage(f)])+' · '+Math.floor(f.full)+'%';
-  b.onclick=()=>{
-   if(team.includes(f))team.splice(team.indexOf(f),1);
-   else if(team.length<limit)team.push(f);
-   else{$('#rosterTip').textContent='阵容已满。先取消一条，再换另一条。';return}
+  const stars=exhibitionStars(f),button=document.createElement('button');
+  button.innerHTML='<canvas></canvas><span></span><small></small>';
+  preview(button.firstChild,f.kind,stage(f));button.children[1].textContent=f.name;
+  button.lastChild.textContent=stars?stars+' 星 · '+species[f.kind][0]+' · 饱食 '+Math.floor(f.full)+'%':'未成年 · '+stages[stage(f)];
+  button._fish=f;button.disabled=!stars;
+  button.onclick=()=>{
+   if(!stars)return;
+   if(team.includes(f))team.splice(team.indexOf(f),1);else if(team.length<capacity)team.push(f);else{$('#rosterTip').textContent='展览馆容量已满，请先取消一条鱼。';return}
    refresh()
   };
-  $('#roster').append(b)
+  roster.append(button)
  }
- /** 逐条选择能带来最多新增客流的鱼，第一次打开时先填好阵容。 */
- function recommendTeam(){
-  team.length=0;
-  while(team.length<Math.min(limit,data.fish.length)){
-   const rest=data.fish.filter(f=>!team.includes(f)).map(f=>({f,guests:forecast([...team,f],group,1).visitors}));
-   rest.sort((a,b)=>b.guests-a.guests);
-   team.push(rest[0].f)
-  }
- }
- $('#bestTeam').onclick=()=>{recommendTeam();refresh()};
  $('#openShow').onclick=async()=>{
-  if(!team.length||g.day===today||g!==gallery()||accountDate()!==today)return exhibition();
-  const q=forecast(team,group,price);
-  if(!await askConfirm('邀请'+audiences[group]+'，预计收入 '+q.pay+' 金币。今天只能开馆一次，确认吗？'))return;
-  if(accountDate()!==today)return exhibition();
-  if($('#sendTeam').checked){for(const f of team)f.display=true;resize()}
-  g.day=today;g.shows++;g.visits+=q.visitors;
-  g.last={group,price,visitors:q.visitors,pay:q.pay,team:team.map(f=>({kind:f.kind,name:f.name,level:stage(f)}))};
-  data.coins+=q.pay;addWeekly('guests',q.visitors);ledger('特展 · '+audiences[group],q.pay);
-  hint();save();exhibition()
+  if(!team.length)return;
+  const plan=exhibitionPlan(team);
+  if(!await askConfirm('开馆后每天 08:00–17:00 自动售票，当前预计 '+plan.hourly+' 币/小时，确认开馆？'))return;
+  const current=exhibitionState();
+  current.active=true;current.team=team.map(f=>({id:f.id,kind:f.kind,name:f.name,stars:exhibitionStars(f)}));current.lastSettledAt=Date.now();current.remainder=0;current.visitorRemainder=0;current.todayDate=accountDate();current.todayVisitors=0;current.todayIncome=0;
+  g.shows++;
+  for(const f of team)f.display=true;
+  save();resize();hint();exhibition()
  };
- recommendTeam();refresh()
+ refresh()
 }
 /** 每条航线带回三种标本，集齐后永久提升对应经营收入。 */
 const routes=[
@@ -993,10 +1005,11 @@ let officeTab='今日';
 function business(tab=officeTab){
  if(officeTabs.includes(tab))officeTab=tab;
  data.fish.forEach(f=>{update(f);recordFish(f)});
+ settleExhibition();
  const today=accountDate(),g=gallery(),rank=galleryRank(),order=dailyOrders(),photoStars=photoRecord().stars;
  const home=data.fish.filter(f=>!inHall(f)&&hungry(f)).length;
  const display=data.fish.filter(f=>inHall(f)&&hungry(f)).length;
- const hasFish=data.fish.length>0,opened=g.day===today,voyageTime=voyageLeft(voyage()),landed=voyageTime===0;
+ const hasFish=data.fish.length>0,opened=exhibitionState().active,voyageTime=voyageLeft(voyage()),landed=voyageTime===0;
  const stamp=partnerships().day!==today&&partnerReady().some(Boolean);
  const weekly=weeklyClaimable(),adults=data.fish.some(canSell);
  const sponsors=data.fish.some(f=>{const s=sponsorship(f);return s?.hours===0&&s.meals>=2});
@@ -1006,7 +1019,7 @@ function business(tab=officeTab){
   care:['我的鱼',data.fish.length+' / 40 条在养'+(home+display?' · '+(home+display)+' 条可喂':''),()=>openCareList(true)],
   training:['成鱼培养','让留养成鱼获得特展专长',()=>openCareList(true,'成鱼')],
   orders:['每日订单','今日照料 '+order.meals+' / 2 餐'+(order.meals===0?' · 首餐 +'+firstCareReward:order.meals===1?' · 下餐 +'+(careReward()-order.paid):' · 已赚 '+order.paid)+' 金币'+(order.done?' · 已交付':adults?' · 有成鱼可交付':''),ordersPanel],
-  expo:[opened?'今日特展战报':'每日特展',opened?'今日已开馆':hasFish?'选阵容和票价，赚门票收入':'养第一条鱼后可开馆',exhibition],
+  expo:[opened?'展览运行中':'展览馆',opened?'08:00–17:00 自动售票 · '+exhibitionState().todayIncome+' 金币':hasFish?'选择成年鱼并开始挂机':'养第一条鱼后可开馆',exhibition],
   voyage:['海域考察',voyageLabel(),surveyPanel],
   photo:['摄影委托',photoStars?'今日最高 '+photoStars+' 星':'拍照最多赚 12 金币',()=>hasFish?cameraMode(true):addFish()],
   partner:['长期合作',stamp?'今日有印章可盖':partnerships().day===today?'今日已盖章':'集章解锁摆件',partnerPanel],
@@ -1037,18 +1050,18 @@ function business(tab=officeTab){
   links.feed=['投喂','',()=>startCareFeeding(!home||Boolean(display&&hall))];
   const earlyGame=data.fish.length===1&&g.visits<ranks[1][1]&&stage(data.fish[0])<3;
   const secondFishShortage=minFishPrice-data.coins;
-  const firstShow=earlyGame&&secondFishShortage>0?'。离下一条入门鱼还差 '+secondFishShortage+' 金币。':'，开馆后立即结算门票收入。';
+  const firstShow=earlyGame&&secondFishShortage>0?'。离下一条入门鱼还差 '+secondFishShortage+' 金币。':'，每天 08:00–17:00 自动赚门票。';
   const next=landed?['voyage','考察船已返航','领取金币和本次带回的标本。','领取考察奖励']:
    !hasFish?['shop','先养第一条鱼','买入鱼苗后就能投喂、办展和出航。','去鱼店']:
    home+display?['feed',(home+display)+' 条鱼可投喂',[home&&'养鱼区 '+home+' 条',display&&'展厅 '+display+' 条'].filter(Boolean).join(' · ')+(order.meals===0?'。今天首餐奖励 '+firstCareReward+' 金币。':data.feeder===true?'。可使用定量饲喂器。':'。投喂 3 颗记一餐。'),'去投喂']:
    earlyGame&&secondFishShortage<=0?['shop','可以养第二条鱼了','现有余额已够买一条入门鱼苗。','挑鱼苗']:
-   !opened?['expo','今天可以开馆','挑选参展鱼和票价'+firstShow,'策划特展']:
+   !opened?['expo','今天可以开馆','挑选成年鱼，开馆后按小时自动赚门票'+firstShow,'配置展览馆']:
    sponsors?['sponsor','认养金可以领取','已有认养鱼达到照料与时长要求。','查看认养']:
    collection?['collection','有养成奖励可领取','在图鉴领取成鱼品种奖励。','查看图鉴']:
    weekly?['weekly','周任务有奖励','查看已完成的任务并选择要领取的奖励。','查看周任务']:
    earlyGame&&photoStars<3?['photo','拍照可以赚金币','离下一条入门鱼还差 '+secondFishShortage+' 金币，今天拍照最多还能赚 '+(3-photoStars)*4+' 金币。','去拍鱼']:
    stamp?['partner','今天可以盖章','选一家已完成委托的合作方，累计三枚印章结算奖励。','去盖章']:
-   ['expo','今日已开馆','鱼儿当前无需投喂，可以回看今日客流，或去活动页安排考察。','查看今日战报'];
+   ['expo','展览运行中','鱼儿当前无需管理，门票会在营业时间自动结算。','查看展览馆'];
   const [id,title,description,label]=next;
   const shortcuts=[voyageTime>0&&'voyage',sponsors&&'sponsor',collection&&'collection',weekly&&'weekly',stamp&&'partner',hasFish&&'orders',hasFish&&'expo',hasFish&&'care'].filter(key=>key&&key!==id).slice(0,3);
   page='<section class="officeHero"><small>现在可以做</small><h3>'+title+'</h3><p>'+description+'</p>'+button(id,label)+'</section>'+(shortcuts.length?menu(...shortcuts):'');
@@ -1724,10 +1737,11 @@ function drawHall(){
  drawHallVisitors(v)
 }
 let hallVisitors=0;
-/** 每次进入展厅同步已结算客流，游客仅作场景展示。 */
+/** 每次进入展厅同步今日自动售票客流，游客仅作场景展示。 */
 function refreshHallVisitors(){
- const record=gallery();
- hallVisitors=record.day===accountDate()&&Number.isSafeInteger(record.last?.visitors)?record.last.visitors:0;
+ settleExhibition();
+ const exhibition=exhibitionState();
+ hallVisitors=exhibition.todayDate===accountDate()&&Number.isSafeInteger(exhibition.todayVisitors)?exhibition.todayVisitors:0;
  if(hall)$('#roomGuests').textContent=hallVisitors?'今日 '+hallVisitors+' 人次':data.fish.some(inHall)?'游客参观中':'展缸待布置';
 }
 const art=document.createElement('canvas'),g=art.getContext('2d');
@@ -2627,7 +2641,7 @@ function addFish(preselect,affordableOnly=false){
   if(data.coins<cost)return;
   data.coins-=cost;
   data.shopping=shoppingList().filter(kind=>kind!==chosen);
-  const now=Date.now(),f={name,kind:chosen,born:now,last:now,full:25,meals:0,growth:0,cost,seenStage:0};
+  const now=Date.now(),f={id:'fish-'+now+'-'+Math.random().toString(36).slice(2,8),name,kind:chosen,born:now,last:now,full:25,meals:0,growth:0,cost,seenStage:0};
   ledger('买入 · '+species[chosen][0],-cost);recordFish(f);
   data.fish.push(f);if(!hall)swimmers.push(spawn(f));panel.close();hint();notify(name+' 已入住养鱼区 · 剩余 '+data.coins+' 金币');save()
  }
@@ -2791,8 +2805,8 @@ function adultEstimate(f){
 function detail(f,filter="全部",trainingOpen=filter==='成鱼'){
  update(f);
  const age=Math.max(0,Math.floor((Date.now()-f.born)/day)),p=Math.floor(progress(f)*100);
- const desc=species[f.kind],level=stage(f);
- openPanel(f.name,'<div class="fishCare"><div class="fishOverview"><canvas id="portrait" width="40" height="30"></canvas><div><b>'+desc[0]+'</b><p>'+stages[level]+' · '+(inHall(f)?'展厅':'养鱼区')+' · 陪伴第 '+(age+1)+' 天</p></div></div>'+
+ const desc=species[f.kind],level=stage(f),showStars=exhibitionStars(f);
+ openPanel(f.name,'<div class="fishCare"><div class="fishOverview"><canvas id="portrait" width="40" height="30"></canvas><div><b>'+desc[0]+'</b><p>'+stages[level]+' · '+(inHall(f)?'展厅':'养鱼区')+' · 陪伴第 '+(age+1)+' 天'+(showStars?' · 展览 '+showStars+' 星':'')+'</p></div></div>'+
  '<div class="fishVitals"><div><strong>'+feedingTip(f)+'</strong><small>饱食度 '+round(f.full)+'%</small><progress aria-label="饱食度" max="100" value="'+f.full+'"></progress></div>'+
  '<div><strong>成长 '+p+'%</strong><small>已吃 '+f.meals+' 餐'+(data.nursery===true&&f.growth<nurseryGrowth?' · 育苗灯加速':'')+'</small><progress aria-label="成长进度" max="100" value="'+p+'"></progress></div></div>'+
  '<div class="row careActions"><button id="serve"'+(hungry(f)?' class="primary"':'')+'>喂这条鱼</button><button id="observeFish"'+(hungry(f)?'':' class="primary"')+'>观察</button><button id="back">我的鱼</button></div>'+
@@ -2807,8 +2821,11 @@ function detail(f,filter="全部",trainingOpen=filter==='成鱼'){
   '<small>余额 '+data.coins+' 金币 · 留养的鱼不会被出售或交付。'+(level===3?' 成鱼基础价 '+baseSalePrice(f.kind)+(marketBonus(f.kind)?' · 本周海域 +15':'')+(saleBonus()?' · 设施与标本 +'+saleBonus():'')+(salePrice(f)>baseSalePrice(f.kind)?' · 当日订单 +60':''):'')+(Number.isSafeInteger(f.cost)&&f.cost>0?' 买入 '+f.cost+' 币'+(level===3?' · 预计盈亏 '+(quote(f)>=f.cost?'+':'')+(quote(f)-f.cost)+' 币':''):'')+'</small>';
  $('#fishTrade').append(offer);
  const transfer=document.createElement('button');
- transfer.textContent=inHall(f)?'带回养鱼区':'移入展缸';
+ const locked=activeExhibitionFish(f);
+ transfer.textContent=locked?'展览中锁定':inHall(f)?'带回养鱼区':'移入展缸';
+ transfer.disabled=locked;
  transfer.onclick=()=>{
+  if(locked)return;
   f.display=!inHall(f);save();resize();hint();detail(f,filter);$('#fishTransfer').closest('details').open=true
  };
  $('#fishTransfer').append(transfer);
@@ -3051,7 +3068,7 @@ function facilityBenefit(id,level){
  const effect=facilities[id].effects[level];
  if(id==='nursery')return '最初 6 小时的有效成长加速 '+effect+'%。';
  if(id==='feeder')return '养鱼区和展厅各可每天定量饲喂 '+effect+' 次。';
- if(id==='kiosk')return '每场特展额外收入 '+effect+' 金币。';
+ if(id==='kiosk')return '展览收益结算时额外增加 '+effect+' 金币。';
  return '每条成鱼出售多得 '+effect+' 金币。'+(level>=2?'解锁 '+level+' 级成鱼培养。':'')
 }
 /** 按展馆累计客流开放设施升阶。购买时保留空缸开局所需的鱼苗本金。 */
@@ -3067,7 +3084,7 @@ function upgradesPanel(){
  const context={
   nursery:young?'当前有 '+young+' 条鱼能受益':'购买鱼苗后开始受益',
   feeder:'每次给使用水域中能进食的鱼补完一餐。',
-  kiosk:'开馆时自动结算。',
+  kiosk:'展览收益按每天 08:00–17:00 自动结算。',
   showcase:mature?'有 '+mature+' 条鱼可出售；升阶也能解锁成鱼培养。':'升阶后可以解锁更高的成鱼培养等级。'
  };
  const recommended=[data.fish.length>=3&&'feeder',mature&&'showcase',young&&'nursery',g.shows>0&&'kiosk'].find(id=>{
@@ -3161,6 +3178,7 @@ function announceGrowth(){
  else notify(changes.length+' 条鱼进入了新的成长阶段')
 }
 function tick(){
+ settleExhibition();
  data.fish.forEach(f=>{update(f);recordFish(f)});announceGrowth();updateRewardBadge();refreshSky();refreshWatch();refreshHallVisitors();feedingHint();
 }
 on(document,'visibilitychange',()=>{if(!document.hidden)tick()});
@@ -3174,6 +3192,7 @@ return ()=>{
  timers.forEach(clearInterval);
  listeners.forEach(([target,type,fn])=>target.removeEventListener(type,fn));
  clearTimeout(timer);
+ settleExhibition();
  save()
 };
 }
