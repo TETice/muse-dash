@@ -387,10 +387,14 @@ const skies=['晴天','多云','雨天','雷雨','下雪'];
 const startingCoins=100,minFishPrice=65,firstCareReward=20;
 const fishPrices=[['入门',65,130],['精选',95,195],['珍稀',135,280],['镇馆',195,410]];
 const facilities={
- nursery:{name:'育苗灯',costs:[80,130,210],effects:[0,15,30,50]},
- feeder:{name:'定量饲喂器',costs:[100,145,240],effects:[0,1,2,3]},
- kiosk:{name:'纪念品店',costs:[90,135,220],effects:[0,3,9,18]},
- showcase:{name:'展示缸',costs:[120,160,250],effects:[0,20,35,55]}
+ nursery:{name:'育苗灯',costs:[80,130,210,340,520],effects:[0,15,30,50,70,90]},
+ feeder:{name:'定量饲喂器',costs:[100,145,240,380,560],effects:[0,1,2,3,4,5]},
+ kiosk:{name:'纪念品店',costs:[90,135,220,350,540],effects:[0,3,9,18,30,45]},
+ showcase:{name:'展示缸',costs:[120,160,250,400,600],effects:[0,20,35,55,80,110]},
+ filter:{name:'水质过滤器',costs:[110,170,270,430,650],effects:[0,20,35,50,65,80]},
+ waterChange:{name:'自动换水泵',costs:[100,155,250,390,590],effects:[0,15,25,35,45,55]},
+ medical:{name:'鱼类医疗站',costs:[130,200,320,500,760],effects:[0,.4,.8,1.2,1.7,2.3]},
+ oxygen:{name:'增氧设备',costs:[95,150,240,370,560],effects:[0,4,8,12,17,22]}
 };
 /** 以成体规格给店内鱼苗分档。旧版下架鱼种保留原成鱼基础价。 */
 function fishTier(kind){
@@ -406,10 +410,62 @@ let storageOK=true;
 function facilityLevel(id){
  if(data[id]!==true)return 0;
  const level=data.facilityLevels?.[id];
- return [2,3].includes(level)?level:1
+ return [2,3,4,5].includes(level)?level:1
 }
 /** 读取当前等级的数值加成，未安装时返回零。 */
 function facilityEffect(id){return facilities[id].effects[facilityLevel(id)]}
+const facilityUnlockVisits=[0,30,120,300,600];
+/** 初始化两个鱼缸的水质状态，旧存档默认从干净水质开始。 */
+function waterState(){
+ if(!data.water||typeof data.water!=='object'||Array.isArray(data.water))data.water={};
+ for(const id of ['home','hall']){
+  const tank=data.water[id];
+  if(!tank||typeof tank!=='object'||Array.isArray(tank))data.water[id]={pollution:0,lastAt:Date.now(),lastChangeDate:'',lastAutoDate:''};
+  const current=data.water[id];
+  if(!Number.isFinite(current.pollution)||current.pollution<0)current.pollution=0;
+  current.pollution=clamp(current.pollution,0,100);
+  if(!Number.isSafeInteger(current.lastAt)||current.lastAt<0)current.lastAt=Date.now();
+  if(typeof current.lastChangeDate!=='string')current.lastChangeDate='';
+  if(typeof current.lastAutoDate!=='string')current.lastAutoDate='';
+ }
+ return data.water
+}
+/** 按鱼缸中的鱼数量和过滤器等级增加污染物。 */
+function advanceWater(now=Date.now()){
+ const water=waterState();
+ const today=accountDate();
+ for(const id of ['home','hall']){
+  const tank=water[id],elapsed=Math.max(0,now-tank.lastAt),hours=elapsed/3600000;
+  if(tank.lastAutoDate!==today){
+   if(tank.lastAutoDate&&facilityEffect('waterChange'))tank.pollution=clamp(tank.pollution-(10+facilityEffect('waterChange')*.4),0,100);
+   tank.lastAutoDate=today
+  }
+  if(hours){
+   const count=data.fish.filter(f=>inHall(f)===(id==='hall')).length;
+   const rate=(.45+count*.28)*(1-facilityEffect('filter')/100);
+   tank.pollution=clamp(tank.pollution+hours*rate,0,100);
+   tank.lastAt=now
+  }
+ }
+ return water
+}
+/** 返回指定鱼缸的清洁度，供成长和生命值计算使用。 */
+function waterQuality(inDisplay){return 100-advanceWater()[inDisplay?'hall':'home'].pollution}
+/** 每天允许人工换水一次，换水量随自动换水泵等级提高。 */
+function changeWater(id){
+ const water=advanceWater(),tank=water[id],today=accountDate();
+ if(tank.lastChangeDate===today){notify((id==='hall'?'展厅':'养鱼区')+'今天已经换过水');return false}
+ const amount=25+facilityEffect('waterChange')*.55;
+ tank.pollution=clamp(tank.pollution-amount,0,100);tank.lastChangeDate=today;save();notify((id==='hall'?'展厅':'养鱼区')+'换水完成 · 清洁度 '+Math.round(100-tank.pollution)+'%');return true
+}
+/** 返回需要优先处理的水质提醒，供主界面和经营页共用。 */
+function waterAlert(){
+ if(!data.fish.length)return '';
+ const water=advanceWater(),quality=Math.min(100-water.home.pollution,100-water.hall.pollution),low=data.fish.filter(f=>f.health<70).length;
+ if(quality<60)return '水质警报 · 清洁度 '+Math.round(quality)+'%';
+ if(low)return low+' 条鱼生命值偏低';
+ return ''
+}
 function valid(o){
  
  return o && (o.coins===undefined || (Number.isSafeInteger(o.coins)&&o.coins>=0)) && Array.isArray(o.fish)&&o.fish.length<=40&&[...skies,'天气同步'].includes(o.sky)&&['白天','夜晚','自动'].includes(o.light)&&typeof o.calm==='boolean'&&
@@ -418,7 +474,7 @@ function valid(o){
 /** 旧版空缸获得首条鱼的本金，已有鱼的旧存档从首笔出售开始积累金币。 */
 function restoreWallet(record){
  record.coins??=record.fish.length?0:startingCoins;
- record.fish.forEach((f,index)=>{if(typeof f.id!=='string'||!f.id)f.id='fish-'+f.born+'-'+f.kind+'-'+index});
+ record.fish.forEach((f,index)=>{if(typeof f.id!=='string'||!f.id)f.id='fish-'+f.born+'-'+f.kind+'-'+index;if(!Number.isFinite(f.health))f.health=100});
  if(!Number.isSafeInteger(record.claimedKinds))record.claimedKinds=0;
  if(record.accounts){
   const log=record.accounts;
@@ -436,8 +492,15 @@ function save(){
 }
 // 一餐提供约十二小时营养，最多保存一天的余量，饥饿时停止生长。
 function update(f,now=Date.now()){
+ advanceWater(now);
  const elapsed=Math.max(0,now-f.last);
- const fedTime=Math.min(elapsed,f.full*day/100);
+ const quality=waterQuality(inHall(f)),health=Number.isFinite(f.health)?f.health:100;
+ const pollutionLoss=Math.max(0,(70-quality))*.16*elapsed/3600000;
+ const healthRecovery=facilityEffect('medical')*elapsed/3600000;
+ const oxygenRecovery=facilityEffect('oxygen')*.04*elapsed/3600000;
+ f.health=clamp(health-pollutionLoss+(quality>=75?healthRecovery+oxygenRecovery:0),0,100);
+ const growthFactor=clamp(.35+quality/200+f.health/400,0.35,1);
+ const fedTime=Math.min(elapsed,f.full*day/100)*growthFactor;
  // 旧档保留实际成长时间，超过新成年线的部分按成年封顶。
  const boost=facilityEffect('nursery')/100;
  const boosted=boost?Math.min(fedTime,Math.max(0,nurseryGrowth-f.growth)/(1+boost)):0;
@@ -1009,7 +1072,7 @@ function business(tab=officeTab){
  const today=accountDate(),g=gallery(),rank=galleryRank(),order=dailyOrders(),photoStars=photoRecord().stars;
  const home=data.fish.filter(f=>!inHall(f)&&hungry(f)).length;
  const display=data.fish.filter(f=>inHall(f)&&hungry(f)).length;
- const hasFish=data.fish.length>0,opened=exhibitionState().active,voyageTime=voyageLeft(voyage()),landed=voyageTime===0;
+ const hasFish=data.fish.length>0,opened=exhibitionState().active,voyageTime=voyageLeft(voyage()),landed=voyageTime===0,waterIssue=waterAlert();
  const stamp=partnerships().day!==today&&partnerReady().some(Boolean);
  const weekly=weeklyClaimable(),adults=data.fish.some(canSell);
  const sponsors=data.fish.some(f=>{const s=sponsorship(f);return s?.hours===0&&s.meals>=2});
@@ -1017,6 +1080,7 @@ function business(tab=officeTab){
  const nextRank=ranks[rank+1];
  const links={
   care:['我的鱼',data.fish.length+' / 40 条在养'+(home+display?' · '+(home+display)+' 条可喂':''),()=>openCareList(true)],
+  water:['水质管理',waterIssue||'查看污染物、生命值并给鱼缸换水',waterPanel],
   training:['成鱼培养','让留养成鱼获得特展专长',()=>openCareList(true,'成鱼')],
   orders:['每日订单','今日照料 '+order.meals+' / 2 餐'+(order.meals===0?' · 首餐 +'+firstCareReward:order.meals===1?' · 下餐 +'+(careReward()-order.paid):' · 已赚 '+order.paid)+' 金币'+(order.done?' · 已交付':adults?' · 有成鱼可交付':''),ordersPanel],
   expo:[opened?'展览运行中':'展览馆',opened?'08:00–17:00 自动售票 · '+exhibitionState().todayIncome+' 金币':hasFish?'选择成年鱼并开始挂机':'养第一条鱼后可开馆',exhibition],
@@ -1045,7 +1109,7 @@ function business(tab=officeTab){
  if(officeTab==='活动'){
   page='<section class="officeGroup"><h3>展厅与考察</h3>'+menu('expo','voyage','photo')+'</section><section class="officeGroup"><h3>合作与任务</h3>'+menu('orders','partner','weekly','sponsor')+'</section>';
  }else if(officeTab==='管理'){
-  page='<section class="officeGroup"><h3>鱼群与设施</h3>'+menu('care','training','facility','plan')+'</section><section class="officeGroup"><h3>收藏与收支</h3>'+menu('collection','album','books')+'</section>';
+  page='<section class="officeGroup"><h3>鱼群与设施</h3>'+menu('care','water','training','facility','plan')+'</section><section class="officeGroup"><h3>收藏与收支</h3>'+menu('collection','album','books')+'</section>';
  }else{
   links.feed=['投喂','',()=>startCareFeeding(!home||Boolean(display&&hall))];
   const earlyGame=data.fish.length===1&&g.visits<ranks[1][1]&&stage(data.fish[0])<3;
@@ -1053,6 +1117,7 @@ function business(tab=officeTab){
   const firstShow=earlyGame&&secondFishShortage>0?'。离下一条入门鱼还差 '+secondFishShortage+' 金币。':'，每天 08:00–17:00 自动赚门票。';
   const next=landed?['voyage','考察船已返航','领取金币和本次带回的标本。','领取考察奖励']:
    !hasFish?['shop','先养第一条鱼','买入鱼苗后就能投喂、办展和出航。','去鱼店']:
+   waterIssue?['water','水质需要维护',waterIssue+'。先换水，避免生命值和成长继续下降。','打开水质管理']:
    home+display?['feed',(home+display)+' 条鱼可投喂',[home&&'养鱼区 '+home+' 条',display&&'展厅 '+display+' 条'].filter(Boolean).join(' · ')+(order.meals===0?'。今天首餐奖励 '+firstCareReward+' 金币。':data.feeder===true?'。可使用定量饲喂器。':'。投喂 3 颗记一餐。'),'去投喂']:
    earlyGame&&secondFishShortage<=0?['shop','可以养第二条鱼了','现有余额已够买一条入门鱼苗。','挑鱼苗']:
    !opened?['expo','今天可以开馆','挑选成年鱼，开馆后按小时自动赚门票'+firstShow,'配置展览馆']:
@@ -1063,7 +1128,7 @@ function business(tab=officeTab){
    stamp?['partner','今天可以盖章','选一家已完成委托的合作方，累计三枚印章结算奖励。','去盖章']:
    ['expo','展览运行中','鱼儿当前无需管理，门票会在营业时间自动结算。','查看展览馆'];
   const [id,title,description,label]=next;
-  const shortcuts=[voyageTime>0&&'voyage',sponsors&&'sponsor',collection&&'collection',weekly&&'weekly',stamp&&'partner',hasFish&&'orders',hasFish&&'expo',hasFish&&'care'].filter(key=>key&&key!==id).slice(0,3);
+  const shortcuts=[voyageTime>0&&'voyage',sponsors&&'sponsor',collection&&'collection',weekly&&'weekly',stamp&&'partner',waterIssue&&'water',hasFish&&'orders',hasFish&&'expo',hasFish&&'care'].filter(key=>key&&key!==id).slice(0,3);
   page='<section class="officeHero"><small>现在可以做</small><h3>'+title+'</h3><p>'+description+'</p>'+button(id,label)+'</section>'+(shortcuts.length?menu(...shortcuts):'');
  }
  openPanel('水族馆经营','<div class="aquariumOffice"><div class="officeBar"><span>'+ranks[rank][0]+' · '+g.visits+' 人次'+(nextRank?' · 距升级 '+(nextRank[1]-g.visits):'')+'</span><b class="wallet">'+data.coins+' 金币</b></div><div class="officeTabs" role="group" aria-label="经营分类">'+officeTabs.map(name=>'<button aria-pressed="'+(name===officeTab)+'">'+name+'</button>').join('')+'</div>'+page+'</div>');
@@ -1125,7 +1190,11 @@ function hint(){
  $('#balance').textContent=data.coins;
  $('#add').setAttribute('aria-label','鱼店，余额 '+data.coins+' 金币');
  if(feeding)feedingHint();
- else $('#hint').textContent=hall?(swimmers.length?'按住拖动 · 点鱼可带回养鱼区':'展缸还没有鱼 · 从「我的鱼」移入'):data.fish.length?'点鱼查看或出售 · 按住拖动 · 免费投喂':'去鱼店挑一条鱼吧 · 饲料免费';
+ else{
+  const base=hall?(swimmers.length?'按住拖动 · 点鱼可带回养鱼区':'展缸还没有鱼 · 从「我的鱼」移入'):data.fish.length?'点鱼查看或出售 · 按住拖动 · 免费投喂':'去鱼店挑一条鱼吧 · 饲料免费';
+  const alert=waterAlert();
+  $('#hint').textContent=alert?base+' · '+alert:base
+ }
  $('#mine').lastChild.textContent='我的鱼 '+data.fish.length;
 }
 const palette=['#183458','#2b5277','#4d8298','#80c2c0'];
@@ -2641,7 +2710,7 @@ function addFish(preselect,affordableOnly=false){
   if(data.coins<cost)return;
   data.coins-=cost;
   data.shopping=shoppingList().filter(kind=>kind!==chosen);
-  const now=Date.now(),f={id:'fish-'+now+'-'+Math.random().toString(36).slice(2,8),name,kind:chosen,born:now,last:now,full:25,meals:0,growth:0,cost,seenStage:0};
+  const now=Date.now(),f={id:'fish-'+now+'-'+Math.random().toString(36).slice(2,8),name,kind:chosen,born:now,last:now,full:25,health:100,meals:0,growth:0,cost,seenStage:0};
   ledger('买入 · '+species[chosen][0],-cost);recordFish(f);
   data.fish.push(f);if(!hall)swimmers.push(spawn(f));panel.close();hint();notify(name+' 已入住养鱼区 · 剩余 '+data.coins+' 金币');save()
  }
@@ -2738,7 +2807,7 @@ function listFish(filter='全部'){
   const btn=document.createElement('button');
   const training=trainingOf(f);
   btn.innerHTML='<canvas width="40" height="30"></canvas><span><b></b><small>'+species[f.kind][0]+' · '+(inHall(f)?'展厅':'养鱼区')+' · '+stages[stage(f)]+
-   '</small><small>'+(filter==='成鱼'&&training?specialties[training.specialty]+' '+training.level+' 级':feedingTip(f))+'</small><progress aria-label="成长进度" max="1" value="'+progress(f)+'"></progress></span>';
+   '</small><small>生命 '+Math.round(f.health)+'% · '+(filter==='成鱼'&&training?specialties[training.specialty]+' '+training.level+' 级':feedingTip(f))+'</small><progress aria-label="成长进度" max="1" value="'+progress(f)+'"></progress><progress aria-label="生命值" max="100" value="'+f.health+'"></progress></span>';
   btn.querySelector('b').textContent=(f.keep===true?'♥ ':'')+f.name;
   btn.dataset.search=(f.name+' '+species[f.kind][0]).toLocaleLowerCase();
   $('.list').append(btn);preview(btn.firstChild,f.kind,stage(f));btn.onclick=()=>detail(f,filter)
@@ -2808,7 +2877,8 @@ function detail(f,filter="全部",trainingOpen=filter==='成鱼'){
  const desc=species[f.kind],level=stage(f),showStars=exhibitionStars(f);
  openPanel(f.name,'<div class="fishCare"><div class="fishOverview"><canvas id="portrait" width="40" height="30"></canvas><div><b>'+desc[0]+'</b><p>'+stages[level]+' · '+(inHall(f)?'展厅':'养鱼区')+' · 陪伴第 '+(age+1)+' 天'+(showStars?' · 展览 '+showStars+' 星':'')+'</p></div></div>'+
  '<div class="fishVitals"><div><strong>'+feedingTip(f)+'</strong><small>饱食度 '+round(f.full)+'%</small><progress aria-label="饱食度" max="100" value="'+f.full+'"></progress></div>'+
- '<div><strong>成长 '+p+'%</strong><small>已吃 '+f.meals+' 餐'+(data.nursery===true&&f.growth<nurseryGrowth?' · 育苗灯加速':'')+'</small><progress aria-label="成长进度" max="100" value="'+p+'"></progress></div></div>'+
+ '<div><strong>成长 '+p+'%</strong><small>已吃 '+f.meals+' 餐'+(data.nursery===true&&f.growth<nurseryGrowth?' · 育苗灯加速':'')+'</small><progress aria-label="成长进度" max="100" value="'+p+'"></progress></div>'+
+ '<div><strong>生命 '+Math.round(f.health)+'%</strong><small>水质 '+Math.round(waterQuality(inHall(f)))+'% · 水质差会减慢成长</small><progress aria-label="生命值" max="100" value="'+f.health+'"></progress></div></div>'+
  '<div class="row careActions"><button id="serve"'+(hungry(f)?' class="primary"':'')+'>喂这条鱼</button><button id="observeFish"'+(hungry(f)?'':' class="primary"')+'>观察</button><button id="back">我的鱼</button></div>'+
  (level===3?'<details id="fishTraining"'+(trainingOpen?' open':'')+'><summary>特展专长</summary><div class="trainingControls"></div></details>':'')+
  '<details><summary>成长与照料记录</summary><p>'+growthTip(f)+(level<3?'<br><small>'+adultEstimate(f)+'</small>':'')+'</p>'+careCard(f)+'</details>'+
@@ -3069,47 +3139,69 @@ function facilityBenefit(id,level){
  if(id==='nursery')return '最初 6 小时的有效成长加速 '+effect+'%。';
  if(id==='feeder')return '养鱼区和展厅各可每天定量饲喂 '+effect+' 次。';
  if(id==='kiosk')return '展览收益结算时额外增加 '+effect+' 金币。';
+ if(id==='filter')return '污染物累积速度降低 '+effect+'%。';
+ if(id==='waterChange')return '每天自动清除 '+Math.round(10+effect*.4)+' 点污染，手动换水额外清除 '+Math.round(effect*.55)+' 点。';
+ if(id==='medical')return '水质良好时每小时恢复 '+effect.toFixed(1)+' 点生命。';
+ if(id==='oxygen')return '改善生命恢复，并提高鱼的成长状态。';
  return '每条成鱼出售多得 '+effect+' 金币。'+(level>=2?'解锁 '+level+' 级成鱼培养。':'')
+}
+/** 展示两个鱼缸的污染、清洁度和鱼儿生命状态，并处理每日换水。 */
+function waterPanel(){
+ const water=advanceWater();
+ data.fish.forEach(f=>update(f));
+ openPanel('水质管理','<div class="aquariumOffice"><div class="officeBar"><button id="waterBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div><p>鱼的粪便和残余饲料会增加污染。污染越高，生命值下降越快，成长速度也会变慢。每天每个鱼缸可以换水一次，安装自动换水泵后每天还会离线自动清除污染。</p><div id="waterGrid" class="facilityGrid"></div></div>');
+ $('#waterBack').onclick=business;
+ const grid=$('#waterGrid');
+ for(const id of ['home','hall']){
+  const tank=water[id],fish=data.fish.filter(f=>inHall(f)===(id==='hall')),quality=Math.round(100-tank.pollution),health=fish.length?Math.round(fish.reduce((sum,f)=>sum+f.health,0)/fish.length):100;
+  const card=document.createElement('section');card.className='facilityItem'+(quality<60?' recommended':'');
+  card.innerHTML='<div class="opsRow"><h3>'+(id==='hall'?'展厅鱼缸':'养鱼区鱼缸')+'</h3><small class="facilityTag">'+fish.length+' 条鱼</small></div><p>清洁度 '+quality+'% · 污染物 '+Math.round(tank.pollution)+' · 平均生命 '+health+'%</p><progress max="100" value="'+quality+'" aria-label="水质清洁度"></progress>';
+  const button=document.createElement('button');button.className=quality<70?'primary':'';button.textContent=tank.lastChangeDate===accountDate()?'今日已换水':'换水';button.disabled=tank.lastChangeDate===accountDate();button.onclick=()=>{if(changeWater(id))waterPanel()};card.append(button);grid.append(card)
+ }
 }
 /** 按展馆累计客流开放设施升阶。购买时保留空缸开局所需的鱼苗本金。 */
 function upgradesPanel(){
  const reserve=data.fish.length?0:minFishPrice;
  openPanel('设施升级','<div class="aquariumOffice"><div class="officeBar"><button id="facilityBack">‹ 返回经营</button><b class="wallet">'+data.coins+' 金币</b></div>'+
-  '<div id="facilityGrid" class="facilityGrid"></div><small>升到 2、3 级分别需要累计 30、120 人次。'+(reserve?' 空缸时预留 '+reserve+' 金币购买鱼苗。':'')+'</small></div>');
+  '<div id="facilityGrid" class="facilityGrid"></div><small>设施共 5 级，升到 2、3、4、5 级分别需要累计 30、120、300、600 人次。'+(reserve?' 空缸时预留 '+reserve+' 金币购买鱼苗。':'')+'</small></div>');
  $('#facilityBack').onclick=business;
  data.fish.forEach(f=>update(f));
  const young=data.fish.filter(f=>f.growth<nurseryGrowth).length;
  const mature=data.fish.filter(canSell).length;
- const g=gallery(),rank=galleryRank();
+ const g=gallery(),water=waterState(),dirty=water.home.pollution>20||water.hall.pollution>20;
  const context={
   nursery:young?'当前有 '+young+' 条鱼能受益':'购买鱼苗后开始受益',
   feeder:'每次给使用水域中能进食的鱼补完一餐。',
   kiosk:'展览收益按每天 08:00–17:00 自动结算。',
-  showcase:mature?'有 '+mature+' 条鱼可出售；升阶也能解锁成鱼培养。':'升阶后可以解锁更高的成鱼培养等级。'
+  showcase:mature?'有 '+mature+' 条鱼可出售；升阶也能解锁成鱼培养。':'升阶后可以解锁更高的成鱼培养等级。',
+  filter:dirty?'当前至少一个鱼缸污染物超过 20。':'当前水质仍然良好。',
+  waterChange:'在水质管理中每天可手动换水一次。',
+  medical:'生命值低于 100% 的鱼会在干净水质中恢复。',
+  oxygen:'在水质良好时提高鱼的恢复和成长状态。'
  };
- const recommended=[data.fish.length>=3&&'feeder',mature&&'showcase',young&&'nursery',g.shows>0&&'kiosk'].find(id=>{
+ const recommended=[dirty&&'filter',data.fish.some(f=>f.health<80)&&'medical',data.fish.length>=3&&'feeder',mature&&'showcase',young&&'nursery',g.shows>0&&'kiosk'].find(id=>{
   if(!id)return false;
   const level=facilityLevel(id);
-  return level<3&&rank>=level&&data.coins>=facilities[id].costs[level]+reserve
+  return level<5&&g.visits>=facilityUnlockVisits[level]&&data.coins>=facilities[id].costs[level]+reserve
  });
  const entries=Object.entries(facilities).sort(([a],[b])=>(b===recommended)-(a===recommended));
  for(const [id,{name,costs}] of entries){
   const card=document.createElement('section');
   card.className='facilityItem'+(id===recommended?' recommended':'');
-  const level=facilityLevel(id),cost=costs[level],shortage=cost+reserve-data.coins;
-  const visitGap=level<3?Math.max(0,ranks[level][1]-g.visits):0;
-  card.innerHTML='<div class="opsRow"><h3>'+name+'</h3><small class="facilityTag">'+(level?level===3?'3 级 · 已满级':level+' 级':id===recommended?'适合现在':'未安装')+'</small></div>'+
+  const level=facilityLevel(id),cost=costs[level]??0,shortage=cost+reserve-data.coins;
+  const visitGap=level<5?Math.max(0,facilityUnlockVisits[level]-g.visits):0;
+  card.innerHTML='<div class="opsRow"><h3>'+name+'</h3><small class="facilityTag">'+(level?level===5?'5 级 · 已满级':level+' 级':id===recommended?'适合现在':'未安装')+'</small></div>'+
    '<p>'+facilityBenefit(id,level||1)+'</p><small>'+context[id]+'</small>';
-  if(level<3){
+  if(level<5){
    if(level)card.insertAdjacentHTML('beforeend','<small>下一级 · '+facilityBenefit(id,level+1)+'</small>');
    const button=document.createElement('button');
    button.className='facilityControls'+(id===recommended?' primary':'');
    button.textContent=visitGap?'距解锁还差 '+visitGap+' 人次':shortage>0?cost+' 金币 · 还差 '+shortage:(level?'升至 '+(level+1)+' 级':'建造')+' · '+cost+' 金币';
    button.disabled=visitGap>0||shortage>0;
    button.onclick=async()=>{
-    if(!button.isConnected||facilityLevel(id)!==level||galleryRank()<level||data.coins<cost+(data.fish.length?0:minFishPrice))return;
+    if(!button.isConnected||facilityLevel(id)!==level||g.visits<facilityUnlockVisits[level]||data.coins<cost+(data.fish.length?0:minFishPrice))return;
     if(!await askConfirm('花费 '+cost+' 金币将'+name+'升到 '+(level+1)+' 级？'))return;
-    if(facilityLevel(id)!==level||data.coins<cost+(data.fish.length?0:minFishPrice))return;
+    if(facilityLevel(id)!==level||g.visits<facilityUnlockVisits[level]||data.coins<cost+(data.fish.length?0:minFishPrice))return;
     // 先按旧等级结算已经过去的成长时间，再启用新等级。
     data.fish.forEach(f=>update(f));
     data.coins-=cost;data[id]=true;
