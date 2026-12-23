@@ -424,11 +424,27 @@ function waterState(){
   const current=data.water[id];
   if(!Number.isFinite(current.pollution)||current.pollution<0)current.pollution=0;
   current.pollution=clamp(current.pollution,0,100);
+  for(const key of ['waste','residue','algae'])if(!Number.isFinite(current[key])||current[key]<0)current[key]=current.pollution*({waste:.6,residue:.25,algae:.15}[key]);
+  const parts=current.waste+current.residue+current.algae;
+  if(Math.abs(parts-current.pollution)>.01){
+   const ratio=parts?current.pollution/parts:0;
+   current.waste*=ratio;current.residue*=ratio;current.algae*=ratio
+  }
   if(!Number.isSafeInteger(current.lastAt)||current.lastAt<0)current.lastAt=Date.now();
   if(typeof current.lastChangeDate!=='string')current.lastChangeDate='';
   if(typeof current.lastAutoDate!=='string')current.lastAutoDate='';
  }
  return data.water
+}
+/** 按污染物类型增加鱼缸污染，保留旧存档的总污染值。 */
+function addPollution(tank,amount,type='waste'){
+ tank[type]=clamp(tank[type]+amount,0,100);
+ tank.pollution=clamp(tank.waste+tank.residue+tank.algae,0,100)
+}
+/** 按比例清除污染物，换水和自动维护共用。 */
+function reducePollution(tank,amount){
+ const ratio=tank.pollution?clamp((tank.pollution-amount)/tank.pollution,0,1):0;
+ tank.waste*=ratio;tank.residue*=ratio;tank.algae*=ratio;tank.pollution=tank.waste+tank.residue+tank.algae
 }
 /** 按鱼缸中的鱼数量和过滤器等级增加污染物。 */
 function advanceWater(now=Date.now()){
@@ -437,13 +453,15 @@ function advanceWater(now=Date.now()){
  for(const id of ['home','hall']){
   const tank=water[id],elapsed=Math.max(0,now-tank.lastAt),hours=elapsed/3600000;
   if(tank.lastAutoDate!==today){
-   if(tank.lastAutoDate&&facilityEffect('waterChange'))tank.pollution=clamp(tank.pollution-(10+facilityEffect('waterChange')*.4),0,100);
+   if(tank.lastAutoDate&&facilityEffect('waterChange'))reducePollution(tank,10+facilityEffect('waterChange')*.4);
    tank.lastAutoDate=today
   }
   if(hours){
    const count=data.fish.filter(f=>inHall(f)===(id==='hall')).length;
    const rate=(.45+count*.28)*(1-facilityEffect('filter')/100);
-   tank.pollution=clamp(tank.pollution+hours*rate,0,100);
+   addPollution(tank,hours*rate*.68,'waste');
+   addPollution(tank,hours*rate*.2,'algae');
+   addPollution(tank,hours*rate*.12,'residue');
    tank.lastAt=now
   }
  }
@@ -456,7 +474,7 @@ function changeWater(id){
  const water=advanceWater(),tank=water[id],today=accountDate();
  if(tank.lastChangeDate===today){notify((id==='hall'?'展厅':'养鱼区')+'今天已经换过水');return false}
  const amount=25+facilityEffect('waterChange')*.55;
- tank.pollution=clamp(tank.pollution-amount,0,100);tank.lastChangeDate=today;save();notify((id==='hall'?'展厅':'养鱼区')+'换水完成 · 清洁度 '+Math.round(100-tank.pollution)+'%');return true
+ reducePollution(tank,amount);tank.lastChangeDate=today;save();notify((id==='hall'?'展厅':'养鱼区')+'换水完成 · 清洁度 '+Math.round(100-tank.pollution)+'%');return true
 }
 /** 返回需要优先处理的水质提醒，供主界面和经营页共用。 */
 function waterAlert(){
@@ -730,7 +748,7 @@ function settleExhibition(now=Date.now()){
  if(seconds<=0){e.lastSettledAt=now;return 0}
  const stars=e.team.map(item=>item.stars).filter(n=>Number.isInteger(n)&&n>=1&&n<=5);
  const ticket=exhibitionTicket[Math.max(0,Math.min(4,Math.max(...stars,1)-1))];
- const visitorsPerHour=stars.reduce((sum,n)=>sum+exhibitionVisitors[n-1],0);
+ const visitorsPerHour=stars.reduce((sum,n)=>sum+exhibitionVisitors[n-1],0)*exhibitionCondition(e.team).bonus;
  const earnedBefore=e.remainder+seconds*(visitorsPerHour*ticket+facilityEffect('kiosk'))/3600;
  const coins=Math.floor(earnedBefore);
  e.remainder=earnedBefore-coins;
@@ -745,8 +763,14 @@ function settleExhibition(now=Date.now()){
 /** 根据参展阵容计算票价、每小时客流和每小时门票收入。 */
 function exhibitionPlan(team){
  const stars=team.map(f=>Number.isInteger(f.stars)?f.stars:exhibitionStars(f)).filter(Boolean),highest=Math.max(...stars,1);
- const visitorsPerHour=stars.reduce((sum,n)=>sum+exhibitionVisitors[n-1],0);
+ const condition=exhibitionCondition(team),visitorsPerHour=stars.reduce((sum,n)=>sum+exhibitionVisitors[n-1],0)*condition.bonus;
  return {stars,ticket:exhibitionTicket[highest-1],visitorsPerHour,hourly:visitorsPerHour*exhibitionTicket[highest-1]+facilityEffect('kiosk'),highest}
+}
+/** 水质良好且参展鱼状态稳定时，提高展厅的接待效率。 */
+function exhibitionCondition(team){
+ const fish=team.map(item=>data.fish.find(f=>f.id===item.id||f===item)).filter(Boolean);
+ const quality=waterQuality(true),health=fish.length?fish.reduce((sum,f)=>sum+(Number.isFinite(f.health)?f.health:100),0)/fish.length:100;
+ return {quality,health,bonus:quality>=85&&health>=85?1.1:1}
 }
 /** 展览馆按固定营业时间持续运行，鱼和门票收入会在页面打开或定时刷新时自动结算。 */
 function exhibition(){
@@ -758,8 +782,8 @@ function exhibition(){
  const body=$('#showBody');
  const timeNote='每天 '+String(exhibitionOpenHour).padStart(2,'0')+':00 开馆，'+String(exhibitionCloseHour).padStart(2,'0')+':00 闭馆，闭馆时间不产生门票收入。';
  if(e.active){
-  const plan=exhibitionPlan(e.team),next=ranks[galleryRank()+1];
-  body.innerHTML='<section class="officeHero"><small>展览运行中 · '+timeNote+'</small><h3>今日收入 +'+e.todayIncome+' 金币</h3><div class="showMetrics"><b>'+e.todayVisitors+' 人次</b><b>'+plan.hourly+' 币 / 小时</b></div><p>按秒累计小时收益，离开页面也会继续计算。当前票价 '+plan.ticket+' 币 / 人。</p><button id="visitHall">去展厅</button> <button id="closeShow">暂停展览</button></section><p>展馆累计 '+g.visits+' 人次'+(next?' · 距 '+next[0]+' 还差 '+(next[1]-g.visits)+' 人':' · 已满级')+'</p><p id="expoRoster"></p>';
+  const plan=exhibitionPlan(e.team),condition=exhibitionCondition(e.team),next=ranks[galleryRank()+1];
+  body.innerHTML='<section class="officeHero"><small>展览运行中 · '+timeNote+'</small><h3>今日收入 +'+e.todayIncome+' 金币</h3><div class="showMetrics"><b>'+e.todayVisitors+' 人次</b><b>'+Math.round(plan.hourly)+' 币 / 小时</b></div><p>按秒累计小时收益，离开页面也会继续计算。当前票价 '+plan.ticket+' 币 / 人。'+(condition.bonus>1?'水质与生命状态良好，客流 +10%。':'保持清洁度和生命值达到 85%，可获得客流加成。')+'</p><button id="visitHall">去展厅</button> <button id="closeShow">暂停展览</button></section><p>展馆累计 '+g.visits+' 人次'+(next?' · 距 '+next[0]+' 还差 '+(next[1]-g.visits)+' 人':' · 已满级')+'</p><p id="expoRoster"></p>';
   $('#expoRoster').textContent=e.team.map(item=>item.name+' · '+item.stars+' 星').join('　');
   $('#visitHall').onclick=()=>hall?panel.close():changeRoom();
   $('#closeShow').onclick=async()=>{
@@ -775,9 +799,10 @@ function exhibition(){
  body.innerHTML='<section class="officeHero"><small>展览配置 · '+timeNote+'</small><h3 id="expoEstimate">至少选择 1 条成鱼</h3><div class="showMetrics" id="expoMetrics"></div><p>一星成鱼票价 2 币/人。每条一星鱼每小时带来 2 位游客，3 条一星成鱼挂机 9 小时约赚 108 币。</p><button id="openShow" disabled>开馆并开始挂机</button></section><section class="officeGroup showControls"><h3>选择成鱼 · '+team.length+' / '+capacity+' 条</h3><small id="rosterTip">鱼苗、幼鱼和亚成鱼不能参展</small><div id="roster"></div></section>';
  const roster=$('#roster');
  function refresh(){
-  const plan=exhibitionPlan(team),valid=team.length>0;
+  const plan=exhibitionPlan(team),condition=exhibitionCondition(team),valid=team.length>0;
   $('#expoEstimate').textContent=valid?plan.highest+' 星展览 · 票价 '+plan.ticket+' 币/人':'至少选择 1 条成鱼';
-  $('#expoMetrics').innerHTML=valid?'<b>'+plan.visitorsPerHour+' 人/小时</b><b>+'+plan.hourly+' 币/小时</b>':'<span>选鱼后显示每小时收益</span>';
+  $('#expoMetrics').innerHTML=valid?'<b>'+Math.round(plan.visitorsPerHour)+' 人/小时</b><b>+'+Math.round(plan.hourly)+' 币/小时</b>':'<span>选鱼后显示每小时收益</span>';
+  if(valid)$('#rosterTip').textContent=condition.bonus>1?'水质与生命状态良好 · 当前客流 +10%':'鱼苗、幼鱼和亚成鱼不能参展 · 清洁度和生命值达到 85% 可获客流加成';
   $('#openShow').disabled=!valid;
   for(const button of roster.children)button.setAttribute('aria-pressed',String(team.includes(button._fish)))
  }
@@ -2355,6 +2380,8 @@ function queuedPellets(s){
 function eatPellets(f,count){
  f.full=Math.min(100,f.full+50*count/pelletsPerMeal);
  f.bites=(mealBites(f)+count)%pelletsPerMeal;
+ const tank=advanceWater()[inHall(f)?'hall':'home'];
+ addPollution(tank,count*.22,'residue');
  let reward=0;
  if(!f.bites){
   f.meals++;recordMeal(f);
@@ -3155,7 +3182,7 @@ function waterPanel(){
  for(const id of ['home','hall']){
   const tank=water[id],fish=data.fish.filter(f=>inHall(f)===(id==='hall')),quality=Math.round(100-tank.pollution),health=fish.length?Math.round(fish.reduce((sum,f)=>sum+f.health,0)/fish.length):100;
   const card=document.createElement('section');card.className='facilityItem'+(quality<60?' recommended':'');
-  card.innerHTML='<div class="opsRow"><h3>'+(id==='hall'?'展厅鱼缸':'养鱼区鱼缸')+'</h3><small class="facilityTag">'+fish.length+' 条鱼</small></div><p>清洁度 '+quality+'% · 污染物 '+Math.round(tank.pollution)+' · 平均生命 '+health+'%</p><progress max="100" value="'+quality+'" aria-label="水质清洁度"></progress>';
+  card.innerHTML='<div class="opsRow"><h3>'+(id==='hall'?'展厅鱼缸':'养鱼区鱼缸')+'</h3><small class="facilityTag">'+fish.length+' 条鱼</small></div><p>清洁度 '+quality+'% · 污染物 '+Math.round(tank.pollution)+' · 平均生命 '+health+'%</p><small>鱼粪 '+Math.round(tank.waste)+' · 残余饲料 '+Math.round(tank.residue)+' · 藻类 '+Math.round(tank.algae)+'</small><progress max="100" value="'+quality+'" aria-label="水质清洁度"></progress>';
   const button=document.createElement('button');button.className=quality<70?'primary':'';button.textContent=tank.lastChangeDate===accountDate()?'今日已换水':'换水';button.disabled=tank.lastChangeDate===accountDate();button.onclick=()=>{if(changeWater(id))waterPanel()};card.append(button);grid.append(card)
  }
 }
