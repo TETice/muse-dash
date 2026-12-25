@@ -2642,7 +2642,7 @@ function addFish(preselect,affordableOnly=false){
  openPanel('鱼店','<div class="market"><b class="wallet">'+data.coins+' 金币</b><span>鱼苗 65–195 币 · 饲料免费</span><button id="shopBatch" aria-pressed="false">批量买入</button></div>'+
  '<div class="opsRow"><div id="tabs"></div></div><div class="shopControls"><button id="shopBudget" aria-pressed="false">只看买得起</button><button id="shopFilter" aria-pressed="false">只看未养过</button><label>排序 <select id="shopSort"><option value="default">默认</option><option value="low">价格低到高</option><option value="high">价格高到低</option></select></label></div><div id="grid"></div><p id="trait"></p><div class="opsRow shopPlan"><button id="watchFish" type="button"></button><button id="shopPlans" type="button">采购清单</button></div>'+
  '<div id="singlePurchase"><form id="singleBuy" class="row"><input aria-label="鱼儿昵称" required maxlength="16" placeholder="给它取个名字"><button id="buy" class="primary">选择鱼苗</button></form><div id="tradeNote"></div></div>'+
- '<section id="batchPurchase" class="opsCard" hidden><form id="batchQtyForm" class="opsRow"><label for="batchQty">数量</label><input id="batchQty" type="number" min="1" max="40" value="1" required><button id="batchQtyApply">加入本批</button></form><ul id="batchBuyList" class="batchTradeList"></ul><div class="opsRow"><small id="batchBuyStatus" role="status"></small><button id="batchBuy" class="primary" disabled>确认买入</button></div></section>');
+ '<section id="batchPurchase" class="opsCard" hidden><form id="batchQtyForm" class="opsRow"><label for="batchQty">数量</label><input id="batchQty" type="number" min="1" max="40" value="1" required aria-describedby="batchQtyLimit"><button id="batchQtyApply">加入本批</button><button id="batchBuyMax" type="button">最大买入</button><small id="batchQtyLimit" role="status"></small></form><ul id="batchBuyList" class="batchTradeList"></ul><div class="opsRow"><small id="batchBuyStatus" role="status"></small><button id="batchBuy" class="primary" disabled>确认买入</button></div></section>');
  let chosen,activeZone,unseenOnly=false,budgetOnly=affordableOnly;
  const grid=$('#grid'),batch=new Map(),qty=$('#batchQty'),batchBuy=$('#batchBuy');
  /**
@@ -2655,11 +2655,32 @@ function addFish(preselect,affordableOnly=false){
   for(const [kind,quantity] of items){count+=quantity;cost+=buyPrice(kind)*quantity}
   return {count,cost}
  }
- /** 按选中的鱼种载入本批已有数量，切换海域时仍保留已选鱼苗。 */
+ /**
+  * 先给本批其他鱼种留出预算和缸位，再算当前鱼种能选的总数。
+  * @returns {{slots:number, coins:number, price:number, max:number}} 可用缸位、预算、单价和数量上限
+  */
+ function batchQuantityLimit(){
+  const {count,cost}=purchaseTotals(batch),previous=batch.get(chosen)??0,price=buyPrice(chosen);
+  const slots=40-data.fish.length-count+previous,coins=data.coins-cost+previous*price;
+  return {slots,coins,price,max:Math.max(0,Math.min(slots,Math.floor(coins/price)))}
+ }
+ /** 按选中的鱼种显示本批数量和可买上限。 */
  function showBatchQuantity(){
-  $('#batchQtyForm').hidden=chosen===undefined;
-  qty.value=batch.get(chosen)??1;
-  $('#batchQtyApply').textContent=batch.has(chosen)?'更新数量':'加入本批'
+  const form=$('#batchQtyForm');
+  form.hidden=chosen===undefined;
+  if(form.hidden)return;
+  const {slots,max}=batchQuantityLimit(),apply=$('#batchQtyApply');
+  qty.value=batch.get(chosen)??(max?1:'');
+  qty.disabled=apply.disabled=$('#batchBuyMax').disabled=max===0;
+  apply.textContent=batch.has(chosen)?'更新数量':'加入本批';
+  $('#batchQtyLimit').textContent='当前鱼种最多可买 '+max+' 条'+(max?'':slots<=0?' · 缸位不足':' · 余额不足')
+ }
+ /**
+  * 更新当前鱼种在本批中的总数量，再刷新整批预览。
+  * @param {number} quantity 校验后的鱼苗数量
+  */
+ function setBatchQuantity(quantity){
+  batch.set(chosen,quantity);showBatchQuantity();showBatchPurchase()
  }
  /** 刷新已选鱼苗、可用缸位和结算金额。 */
  function showBatchPurchase(){
@@ -2707,11 +2728,17 @@ function addFish(preselect,affordableOnly=false){
  $('#batchQtyForm').onsubmit=e=>{
   e.preventDefault();
   if(chosen===undefined)return;
-  const quantity=qty.valueAsNumber,previous=batch.get(chosen)??0,{count,cost}=purchaseTotals(batch),change=quantity-previous;
-  const shortage=cost+change*buyPrice(chosen)-data.coins;
-  if(data.fish.length+count+change>40){$('#batchBuyStatus').textContent='缸位不足，请减少本批数量';return}
-  if(shortage>0){$('#batchBuyStatus').textContent='余额还差 '+shortage+' 金币，请减少本批数量';return}
-  batch.set(chosen,quantity);showBatchQuantity();showBatchPurchase()
+  const quantity=qty.valueAsNumber,{slots,coins,price,max}=batchQuantityLimit();
+  if(quantity>max){
+   $('#batchBuyStatus').textContent=quantity>slots?'缸位不足，请减少本批数量':'余额还差 '+(quantity*price-coins)+' 金币，请减少本批数量';
+   return
+  }
+  setBatchQuantity(quantity)
+ };
+ $('#batchBuyMax').onclick=()=>{
+  const {max}=batchQuantityLimit();
+  if(max)setBatchQuantity(max);
+  else showBatchQuantity()
  };
  batchBuy.onclick=async()=>{
   const items=new Map(batch),{count,cost}=purchaseTotals(items);
@@ -2722,7 +2749,7 @@ function addFish(preselect,affordableOnly=false){
  };
  function showGroup(zone){
   activeZone=zone;
-  chosen=null;
+  chosen=undefined;
   $('#trait').textContent='';
   grid.replaceChildren();
   [...$('#tabs').children].forEach((el,i)=>el.classList.toggle('active',i===zone));

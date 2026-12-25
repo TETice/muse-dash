@@ -1169,8 +1169,10 @@ body:has(#eventEditor[open]){overflow:hidden}
 .aq2 .shopPlan{margin:7px 0 10px}
 .aq2 .shopPlan button{font-size:13px;padding:8px 10px;color:#553791}
 .aq2 #shopBatch[aria-pressed=true]{background:#7150c8;color:white}
-.aq2 #batchQtyForm{justify-content:flex-start}
-.aq2 #batchQty{width:74px;font-size:16px;padding:7px 9px;background:white;border:1px solid #ddd4f5}
+.aq2 #batchQtyForm{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:6px}
+.aq2 #batchQtyForm button{padding:8px 9px;font-size:13px;white-space:nowrap}
+.aq2 #batchQty{width:100%;min-width:0;font-size:16px;padding:7px 9px;background:white;border:1px solid #ddd4f5}
+.aq2 #batchQtyLimit{grid-column:1/-1;margin:0}
 .aq2 .batchTradeList{max-height:38dvh;overflow:auto;margin:8px 0;padding:2px;list-style:none}
 .aq2 .batchTradeList:empty{display:none}
 .aq2 .batchTradeList li,.aq2 .batchTradeList label{padding:6px 0;border-bottom:1px solid #e9e1f6}
