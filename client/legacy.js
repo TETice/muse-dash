@@ -153,11 +153,10 @@ let settings = {
   agenda:      oldSettings.agenda  !== undefined ? !!oldSettings.agenda  : oldSettings.comingUp !== false,
   aux:         oldSettings.aux     !== undefined ? !!oldSettings.aux     : (oldSettings.forYou !== false || oldSettings.shared !== false),
   doneExpanded: !!oldSettings.doneExpanded,
-  calendarMotion: oldSettings.calendarMotion !== false,
   cinemaGenres: normalizeCinemaGenres(oldSettings.cinemaGenres),
   ledgerTheme: oldSettings.ledgerTheme === "classic" ? "classic" : "modern"
 };
-const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false, calendarMotion:true, cinemaGenres:DEFAULT_CINEMA_GENRES.slice(), ledgerTheme:"modern"};
+const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false, cinemaGenres:DEFAULT_CINEMA_GENRES.slice(), ledgerTheme:"modern"};
 /** 明暗模式与强调色独立选择，系统切换主题时保留用户指定的颜色。 */
 function applyTheme(){
   const root=document.documentElement;
@@ -641,7 +640,6 @@ function renderCalendar(control,revealDetails=false){
     render(!revealDetails);
     calendar=$(".calendar",app);
   }
-  if(calendar && settings.calendarMotion && !reducedMotion()) animateCalendar(calendar,act,key);
   if(revealDetails){
     const cinema=act==="film-date"?$('[data-cal-section="cinema"]',app):null;
     if(cinema) cinema.open=true;
@@ -658,42 +656,6 @@ function renderCalendar(control,revealDetails=false){
       const next=$$(".calendar button[data-act]",app).find(el=>el.dataset.act===act && el.dataset.key===key);
       next?.focus({preventScroll:true});
     }
-  }
-}
-
-/**
- * 翻页动画只作用于月历纸面和右侧日程，不移动整页，避免重排抖动。
- * 前进从右侧翻入、后退从左侧翻入；切换视图或日期只做轻微淡入。
- *
- * @param calendar 新的日历区域
- * @param act 触发重绘的动作
- * @param key 按钮上的日期或方向键
- */
-function animateCalendar(calendar,act,key){
-  const paper=$(".cal-paper",calendar);
-  const agenda=$(".cal-agenda-inner",calendar)||$(".cal-agenda",calendar);
-  const ease="cubic-bezier(.22,.68,.28,1)";
-  if(act==="cal-shift" && key!=="0"){
-    const direction=Number(key)>0?1:-1;
-    if(paper){
-      const origin=direction>0?"left center":"right center";
-      paper.animate([
-        {opacity:.35,transform:`translateX(${direction*20}px) rotateY(${-direction*8}deg)`,transformOrigin:origin},
-        {opacity:1,transform:"none",transformOrigin:origin}
-      ],{duration:240,easing:ease});
-    }
-    agenda?.animate([
-      {opacity:.35,transform:`translateX(${direction*10}px)`},
-      {opacity:1,transform:"none"}
-    ],{duration:240,easing:ease});
-    return;
-  }
-  if(act==="cal-mode"){
-    [paper,agenda].forEach(el=>el?.animate([{opacity:.5},{opacity:1}],{duration:180,easing:"ease-out"}));
-    return;
-  }
-  if(act==="cal-date"){
-    agenda?.animate([{opacity:.55},{opacity:1}],{duration:150,easing:"ease-out"});
   }
 }
 
@@ -1754,8 +1716,6 @@ function renderSettings(entering=false, focus='[data-act="close-modal"]'){
   const tabs=seg("settings-tab",settingsTab,[["features","功能"],["calendar","日历"],["appearance","外观"],["theme","主题"]]);
   const calendarPanel = '<h4 class="d-h">日历显示</h4>'
     + '<div class="switch-row"><span class="lbl">影视内容</span><label class="switch"><input type="checkbox" data-calendar-setting="showCinema"'+(showCinema?' checked':'')+' aria-label="影视内容"><span class="track"></span></label></div>'
-    + '<div class="switch-row"><span class="lbl">翻页动画</span><label class="switch"><input type="checkbox" data-calendar-setting="calendarMotion"'+(settings.calendarMotion?' checked':'')+' aria-label="翻页动画"><span class="track"></span></label></div>'
-    + '<p class="settings-note">关闭后切换日期只更新内容，不播放翻页过渡。</p>'
     + '<h4 class="d-h">影视偏好</h4><div class="calendar-genre-settings">'
     + CINEMA_GENRES.map(type=>'<label><input type="checkbox" data-calendar-genre="'+esc(type)+'"'+(settings.cinemaGenres.includes(type)?' checked':'')+'><span>'+esc(type)+'</span></label>').join("")
     + '</div><p class="settings-note">只显示已勾选的类别。欧美演唱会会优先读取服务端演出记录，也可以直接打开大麦查看。</p>';
@@ -1782,14 +1742,8 @@ function renderSettings(entering=false, focus='[data-act="close-modal"]'){
     saveSettings(); render(true);
   }));
   $$('[data-calendar-setting]', modalWrap).forEach(inp => inp.addEventListener("change", () => {
-    const key=inp.getAttribute("data-calendar-setting");
-    if(key === "showCinema"){
-      showCinema=inp.checked;
-      storeSet("dash-cinema-visible",showCinema);
-    }else{
-      settings.calendarMotion=inp.checked;
-      saveSettings();
-    }
+    showCinema=inp.checked;
+    storeSet("dash-cinema-visible",showCinema);
     render(true);
   }));
   $$('[data-calendar-genre]', modalWrap).forEach(inp => inp.addEventListener("change", () => {
