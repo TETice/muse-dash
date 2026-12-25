@@ -250,6 +250,19 @@ form.row input{flex:1 1 0;min-width:0;width:0;padding-inline:10px;font-size:16px
 .facilityItem p{font-size:13px;margin:7px 0;color:#375863}
 .facilityItem button{padding:8px 11px;font-size:13px}
 .facilityItem .facilityTag{margin:0;color:#166259;font-weight:700}
+.facilityHead{display:flex;align-items:center;gap:11px}
+.facilityHead h3{flex:1;min-width:0}
+.facilityIcon{display:grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid #cfe4e6;border-radius:15px;background:linear-gradient(145deg,#f4fcfc,#d7edef);color:#186575;box-shadow:inset 0 1px 0 #fff,0 2px 5px #1643520d}
+.facilityIcon svg{width:28px;height:28px}
+.facilityIcon .f-soft{fill:currentColor;stroke:none;opacity:.2}
+.facilityIcon .f-solid{fill:currentColor;stroke:none;opacity:.9}
+.facilityIcon[data-facility=nursery]{color:#a87426;border-color:#ecdcc0;background:linear-gradient(145deg,#fffbf2,#f5e6c8)}
+.facilityIcon[data-facility=kiosk]{color:#b35f45;border-color:#efd5c9;background:linear-gradient(145deg,#fff8f4,#f6dfd3)}
+.facilityIcon[data-facility=showcase]{color:#3f6ea8;border-color:#cfdff2;background:linear-gradient(145deg,#f5f9ff,#dbe8f8)}
+.facilityItem.recommended .facilityIcon{border-color:#9fd0cc;box-shadow:inset 0 1px 0 #fff,0 0 0 3px #80b8b52e}
+.facilityItem.recommended .facilityIcon[data-facility=nursery]{border-color:#e0c48f}
+.facilityItem.recommended .facilityIcon[data-facility=kiosk]{border-color:#e6bba8}
+.facilityItem.recommended .facilityIcon[data-facility=showcase]{border-color:#a9c6e6}
 .facilityControls{margin-top:10px}
 .fishCare{margin-top:11px}
 .fishOverview{display:grid;grid-template-columns:100px minmax(0,1fr);align-items:center;gap:11px}
@@ -622,6 +635,17 @@ const facilities={
  kiosk:{name:'纪念品店',costs:[90,135,220],effects:[0,3,9,18]},
  showcase:{name:'展示缸',costs:[120,160,250],effects:[0,20,35,55]}
 };
+/** 设施物品图标：主线描边 + 柔和填色块，颜色随设施色系变化。 */
+const facilityIcons={
+ nursery:'<path d="M4 4h16l-2 5H6z" class="f-soft"/><path d="M4 4h16l-2 5H6z"/><path d="M8.5 9v1.4M12 9v2.6M15.5 9v1.4"/><path d="M12 21v-5"/><path d="M12 17.2c-2.2 0-3.8-1.1-4-3 2.2-.2 3.8 1 4 3Zm0 0c2.2 0 3.8-1.1 4-3-2.2-.2-3.8 1-4 3Z" class="f-soft"/><path d="M12 17.2c-2.2 0-3.8-1.1-4-3 2.2-.2 3.8 1 4 3Zm0 0c2.2 0 3.8-1.1 4-3-2.2-.2-3.8 1-4 3Z"/>',
+ feeder:'<path d="M7 3h10l-2 7H9z" class="f-soft"/><path d="M7 3h10l-2 7H9z"/><path d="M10 10h4v3h-4z"/><path d="M12 5v3M5 18c2.3 1.2 4.7-1.2 7 0s4.7 1.2 7 0"/><circle cx="10.5" cy="16.2" r=".9" class="f-solid"/><circle cx="13.5" cy="16.2" r=".9" class="f-solid"/><circle cx="12" cy="18.6" r=".9" class="f-solid"/>',
+ kiosk:'<path d="M4 5h16v3a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0z" class="f-soft"/><path d="M4 5h16v3a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0z"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/><path d="M9.5 13.5h5M12 13.5v3"/>',
+ showcase:'<path d="M4 5h16v11H4z" class="f-soft"/><path d="M4 5h16v11H4z"/><path d="M4 10c2 1 3-1 5 0s3 1 5 0 3-1 6 0"/><path d="M8 12.5q2-1.6 4 0-2 1.6-4 0Zm0 0-1.6-1v2z"/><path d="M7 16v3M17 16v3M5 20h14"/>'
+};
+/** 生成设施图标块，图标编号仅从本地字典取。 */
+function facilityIcon(id){
+ return '<span class="facilityIcon" data-facility="'+id+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(facilityIcons[id]||'')+'</svg></span>'
+}
 /** 以成体规格给店内鱼苗分档。旧版下架鱼种保留原成鱼基础价。 */
 function fishTier(kind){
  const size=marine[kind]?.size;
@@ -3448,7 +3472,7 @@ function upgradesPanel(){
   card.className='facilityItem'+(id===recommended?' recommended':'');
   const level=facilityLevel(id),cost=costs[level],shortage=cost+reserve-data.coins;
   const visitGap=level<3?Math.max(0,ranks[level][1]-g.visits):0;
-  card.innerHTML='<div class="opsRow"><h3>'+name+'</h3><small class="facilityTag">'+(level?level===3?'3 级 · 已满级':level+' 级':id===recommended?'适合现在':'未安装')+'</small></div>'+
+  card.innerHTML='<div class="facilityHead">'+facilityIcon(id)+'<h3>'+name+'</h3><small class="facilityTag">'+(level?level===3?'3 级 · 已满级':level+' 级':id===recommended?'适合现在':'未安装')+'</small></div>'+
    '<p>'+facilityBenefit(id,level||1)+'</p><small>'+context[id]+'</small>';
   if(level<3){
    if(level)card.insertAdjacentHTML('beforeend','<small>下一级 · '+facilityBenefit(id,level+1)+'</small>');

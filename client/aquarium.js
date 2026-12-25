@@ -396,6 +396,21 @@ const facilities={
  medical:{name:'鱼类医疗站',costs:[130,200,320,500,760],effects:[0,.4,.8,1.2,1.7,2.3]},
  oxygen:{name:'增氧设备',costs:[95,150,240,370,560],effects:[0,4,8,12,17,22]}
 };
+/** 设施物品图标：主线描边 + 柔和填色块，颜色随设施色系变化。 */
+const facilityIcons={
+ nursery:'<path d="M4 4h16l-2 5H6z" class="f-soft"/><path d="M4 4h16l-2 5H6z"/><path d="M8.5 9v1.4M12 9v2.6M15.5 9v1.4"/><path d="M12 21v-5"/><path d="M12 17.2c-2.2 0-3.8-1.1-4-3 2.2-.2 3.8 1 4 3Zm0 0c2.2 0 3.8-1.1 4-3-2.2-.2-3.8 1-4 3Z" class="f-soft"/><path d="M12 17.2c-2.2 0-3.8-1.1-4-3 2.2-.2 3.8 1 4 3Zm0 0c2.2 0 3.8-1.1 4-3-2.2-.2-3.8 1-4 3Z"/>',
+ feeder:'<path d="M7 3h10l-2 7H9z" class="f-soft"/><path d="M7 3h10l-2 7H9z"/><path d="M10 10h4v3h-4z"/><path d="M12 5v3M5 18c2.3 1.2 4.7-1.2 7 0s4.7 1.2 7 0"/><circle cx="10.5" cy="16.2" r=".9" class="f-solid"/><circle cx="13.5" cy="16.2" r=".9" class="f-solid"/><circle cx="12" cy="18.6" r=".9" class="f-solid"/>',
+ kiosk:'<path d="M4 5h16v3a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0z" class="f-soft"/><path d="M4 5h16v3a2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-4 0z"/><path d="M5 11v9h14v-9M9 20v-5h6v5"/><path d="M9.5 13.5h5M12 13.5v3"/>',
+ showcase:'<path d="M4 5h16v11H4z" class="f-soft"/><path d="M4 5h16v11H4z"/><path d="M4 10c2 1 3-1 5 0s3 1 5 0 3-1 6 0"/><path d="M8 12.5q2-1.6 4 0-2 1.6-4 0Zm0 0-1.6-1v2z"/><path d="M7 16v3M17 16v3M5 20h14"/>',
+ filter:'<rect x="6" y="5" width="12" height="15" rx="2" class="f-soft"/><rect x="6" y="5" width="12" height="15" rx="2"/><path d="M12 2v3M12 20v2"/><path d="M12 8.2c1.4 1.8 2.3 2.8 2.3 4a2.3 2.3 0 0 1-4.6 0c0-1.2.9-2.2 2.3-4z" class="f-soft"/><path d="M12 8.2c1.4 1.8 2.3 2.8 2.3 4a2.3 2.3 0 0 1-4.6 0c0-1.2.9-2.2 2.3-4z"/><path d="M8.5 16.5h7"/>',
+ waterChange:'<path d="M4 12h9v7H4z" class="f-soft"/><path d="M4 12h9v7H4z"/><path d="M8.5 12V8h6.5v3.5H19V4"/><path d="M17.5 3c1.1 1.5 1.9 2.3 1.9 3.3a1.9 1.9 0 0 1-3.8 0c0-1 .8-1.8 1.9-3.3z" class="f-solid"/><path d="M6.5 15.5h4"/>',
+ medical:'<path d="M12 3l7 2.6v5.6c0 4.1-3 7.2-7 8.8-4-1.6-7-4.7-7-8.8V5.6z" class="f-soft"/><path d="M12 3l7 2.6v5.6c0 4.1-3 7.2-7 8.8-4-1.6-7-4.7-7-8.8V5.6z"/><path d="M12 8v6M9 11h6"/>',
+ oxygen:'<path d="M4 18h9v3H4z" class="f-soft"/><path d="M4 18h9v3H4z"/><path d="M8.5 18v-2.5"/><circle cx="7" cy="13" r="1.3"/><circle cx="10.5" cy="10" r="1.8" class="f-soft"/><circle cx="10.5" cy="10" r="1.8"/><circle cx="7.5" cy="6.5" r="1.1"/><circle cx="11.5" cy="4" r=".8" class="f-solid"/>'
+};
+/** 生成设施图标块，图标编号仅从本地字典取。 */
+function facilityIcon(id){
+ return '<span class="facilityIcon" data-facility="'+id+'" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+(facilityIcons[id]||'')+'</svg></span>'
+}
 /** 以成体规格给店内鱼苗分档。旧版下架鱼种保留原成鱼基础价。 */
 function fishTier(kind){
  const size=marine[kind]?.size;
@@ -3357,7 +3372,7 @@ function upgradesPanel(){
   card.className='facilityItem'+(id===recommended?' recommended':'');
   const level=facilityLevel(id),cost=costs[level]??0,shortage=cost+reserve-data.coins;
   const visitGap=level<5?Math.max(0,facilityUnlockVisits[level]-g.visits):0;
-  card.innerHTML='<div class="opsRow"><h3>'+name+'</h3><small class="facilityTag">'+(level?level===5?'5 级 · 已满级':level+' 级':id===recommended?'适合现在':'未安装')+'</small></div>'+
+  card.innerHTML='<div class="facilityHead">'+facilityIcon(id)+'<h3>'+name+'</h3><small class="facilityTag">'+(level?level===5?'5 级 · 已满级':level+' 级':id===recommended?'适合现在':'未安装')+'</small></div>'+
    '<p>'+facilityBenefit(id,level||1)+'</p><small>'+context[id]+'</small>';
   if(level<5){
    if(level)card.insertAdjacentHTML('beforeend','<small>下一级 · '+facilityBenefit(id,level+1)+'</small>');
