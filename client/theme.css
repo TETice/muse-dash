@@ -1168,6 +1168,17 @@ body:has(#eventEditor[open]){overflow:hidden}
 .aq2 #buy{white-space:nowrap}
 .aq2 .shopPlan{margin:7px 0 10px}
 .aq2 .shopPlan button{font-size:13px;padding:8px 10px;color:#553791}
+.aq2 #shopBatch[aria-pressed=true]{background:#7150c8;color:white}
+.aq2 #batchQtyForm{justify-content:flex-start}
+.aq2 #batchQty{width:74px;font-size:16px;padding:7px 9px;background:white;border:1px solid #ddd4f5}
+.aq2 .batchTradeList{max-height:38dvh;overflow:auto;margin:8px 0;padding:2px;list-style:none}
+.aq2 .batchTradeList:empty{display:none}
+.aq2 .batchTradeList li,.aq2 .batchTradeList label{padding:6px 0;border-bottom:1px solid #e9e1f6}
+.aq2 .batchTradeList label{display:flex;align-items:center;gap:9px;cursor:pointer;margin:0}
+.aq2 .batchTradeList label:has(input:checked){background:#efe7fc}
+.aq2 .batchTradeList label span{flex:1;min-width:0;overflow-wrap:anywhere}
+.aq2 .batchTradeList label strong{white-space:nowrap}
+.aq2 .batchTradeList input{margin:5px;width:18px;height:18px;accent-color:#7150c8}
 .aq2 .orderChooser{display:flex;gap:8px;margin:6px 0;font-size:13px}.aq2 .orderChooser select{font-size:13px;padding:6px}
 .aq2 #roomArrow{position:fixed;right:max(8px,env(safe-area-inset-right));top:45%;width:39px;height:52px;padding:0;font-size:30px;color:#463b68}
 .aq2.inHall #roomArrow{right:auto;left:max(8px,env(safe-area-inset-left))}
@@ -1218,6 +1229,8 @@ body:has(#eventEditor[open]){overflow:hidden}
 .aq2 .careSearch{display:flex;align-items:center;gap:8px;margin:8px 0}
 .aq2 .careSearch input{flex:1;min-width:0;font-size:16px;padding:8px 10px}
 .aq2 .careSearch small{margin:0;white-space:nowrap}
+.aq2 .careTrade .careSearch{flex:1;min-width:0}
+.aq2 #openBatchSale{font-size:13px;padding:8px 10px;white-space:nowrap}
 .aq2 .careActions{flex-wrap:wrap;gap:6px}
 .aq2 .careActions button{padding:8px;font-size:13px;white-space:nowrap}
 .aq2 #panel:has(.aquariumOffice),.aq2 #panel:has(.fishCare){background:#eef5f6;color:#163b4a}

@@ -648,8 +648,8 @@ function ledger(title,amount){
 }
 /** 全部卖鱼入口使用同一份报价，展示缸加价与订单溢价叠加。 */
 function saleBonus(){return facilityEffect('showcase')+(completeSet(1)?10:0)}
-function quote(f){
- return salePrice(f)+saleBonus()+marketBonus(f.kind)
+function quote(f,withOrder=true){
+ return (withOrder?salePrice(f):baseSalePrice(f.kind))+saleBonus()+marketBonus(f.kind)
 }
 /** 留养中的鱼退出普通出售和订单交付，仍记入养成图鉴。 */
 function canSell(f){return stage(f)===3 && f.keep!==true&&!sponsorship(f)&&!activeExhibitionFish(f)}
@@ -1183,7 +1183,7 @@ function ordersPanel(){
  const delivery=$('#orderSell');
  if(delivery)delivery.onclick=()=>{
   const fish=orderFish();
-  if(fish)sellFish(fish);
+  if(fish)sellFish([fish]);
   else ordersPanel()
  };
 }
@@ -2633,16 +2633,93 @@ feedButton.onclick=e=>{
 };
 
 /**
- * 打开鱼店选购鱼苗。经营页的开局推荐会默认查看买得起的鱼，优先展示低价鱼苗。
+ * 打开鱼店单买或批量买鱼苗。经营页的开局推荐会默认查看买得起的鱼，优先展示低价鱼苗。
  * @param {number} [preselect] 默认选中的鱼种编号
  * @param {boolean} [affordableOnly] 是否按预算开始浏览
  */
 function addFish(preselect,affordableOnly=false){
  if(data.fish.length>=40){notify('已养到 40 条鱼');return}
- openPanel('鱼店','<div class="market"><b class="wallet">'+data.coins+' 金币</b><span>鱼苗 65–195 币 · 饲料免费</span></div>'+
- '<div class="opsRow"><div id="tabs"></div></div><div class="shopControls"><button id="shopBudget" aria-pressed="false">只看买得起</button><button id="shopFilter" aria-pressed="false">只看未养过</button><label>排序 <select id="shopSort"><option value="default">默认</option><option value="low">价格低到高</option><option value="high">价格高到低</option></select></label></div><div id="grid"></div><p id="trait"></p><div class="opsRow shopPlan"><button id="watchFish" type="button"></button><button id="shopPlans" type="button">采购清单</button></div><form class="row"><input aria-label="鱼儿昵称" required maxlength="16" placeholder="给它取个名字"><button id="buy" class="primary">选择鱼苗</button></form><div id="tradeNote"></div>');
+ openPanel('鱼店','<div class="market"><b class="wallet">'+data.coins+' 金币</b><span>鱼苗 65–195 币 · 饲料免费</span><button id="shopBatch" aria-pressed="false">批量买入</button></div>'+
+ '<div class="opsRow"><div id="tabs"></div></div><div class="shopControls"><button id="shopBudget" aria-pressed="false">只看买得起</button><button id="shopFilter" aria-pressed="false">只看未养过</button><label>排序 <select id="shopSort"><option value="default">默认</option><option value="low">价格低到高</option><option value="high">价格高到低</option></select></label></div><div id="grid"></div><p id="trait"></p><div class="opsRow shopPlan"><button id="watchFish" type="button"></button><button id="shopPlans" type="button">采购清单</button></div>'+
+ '<div id="singlePurchase"><form id="singleBuy" class="row"><input aria-label="鱼儿昵称" required maxlength="16" placeholder="给它取个名字"><button id="buy" class="primary">选择鱼苗</button></form><div id="tradeNote"></div></div>'+
+ '<section id="batchPurchase" class="opsCard" hidden><form id="batchQtyForm" class="opsRow"><label for="batchQty">数量</label><input id="batchQty" type="number" min="1" max="40" value="1" required><button id="batchQtyApply">加入本批</button></form><ul id="batchBuyList" class="batchTradeList"></ul><div class="opsRow"><small id="batchBuyStatus" role="status"></small><button id="batchBuy" class="primary" disabled>确认买入</button></div></section>');
  let chosen,activeZone,unseenOnly=false,budgetOnly=affordableOnly;
- const grid=$('#grid');
+ const grid=$('#grid'),batch=new Map(),qty=$('#batchQty'),batchBuy=$('#batchBuy');
+ /**
+  * 汇总本次买入的数量和金额，用于预览、校验和扣款。
+  * @param {Map<number, number>} items 待购买的鱼种和数量
+  * @returns {{count:number, cost:number}} 鱼苗总数和应付金币
+  */
+ function purchaseTotals(items){
+  let count=0,cost=0;
+  for(const [kind,quantity] of items){count+=quantity;cost+=buyPrice(kind)*quantity}
+  return {count,cost}
+ }
+ /** 按选中的鱼种载入本批已有数量，切换海域时仍保留已选鱼苗。 */
+ function showBatchQuantity(){
+  $('#batchQtyForm').hidden=chosen===undefined;
+  qty.value=batch.get(chosen)??1;
+  $('#batchQtyApply').textContent=batch.has(chosen)?'更新数量':'加入本批'
+ }
+ /** 刷新已选鱼苗、可用缸位和结算金额。 */
+ function showBatchPurchase(){
+  const items=$('#batchBuyList'),{count,cost}=purchaseTotals(batch),slots=40-data.fish.length-count;
+  items.replaceChildren();
+  for(const [kind,quantity] of batch){
+   const row=document.createElement('li');
+   row.className='opsRow';
+   row.innerHTML='<span>'+species[kind][0]+' × '+quantity+' · '+buyPrice(kind)*quantity+' 币</span><button type="button" aria-label="移除'+species[kind][0]+'">移除</button>';
+   row.lastChild.onclick=()=>{batch.delete(kind);showBatchQuantity();showBatchPurchase()};
+   items.append(row)
+  }
+  $('#batchBuyStatus').textContent=slots<0?'缸位不足，还需腾出 '+(-slots)+' 个':cost>data.coins?'余额还差 '+(cost-data.coins)+' 金币':'本批 '+count+' 条 · 还可加入 '+slots+' 条';
+  batchBuy.disabled=!count||slots<0||cost>data.coins;
+  batchBuy.textContent=count?'买入 '+count+' 条 · '+cost+' 币':'确认买入'
+ }
+ /**
+  * 一次登记整笔买入，批量买入的新鱼使用鱼种名作为昵称。
+  * @param {Map<number, number>} items 待购买的鱼种和数量
+  * @param {string} [nickname] 单买时输入的昵称
+  */
+ function completePurchase(items,nickname){
+  const {count,cost}=purchaseTotals(items);
+  if(!count||!panel.open||data.fish.length+count>40||cost>data.coins)return;
+  data.coins-=cost;
+  data.shopping=shoppingList().filter(kind=>!items.has(kind));
+  const now=Date.now();
+  for(const [kind,quantity] of items){
+   for(let i=0;i<quantity;i++){
+    const f={id:'fish-'+now+'-'+Math.random().toString(36).slice(2,8),name:nickname??species[kind][0],kind,born:now,last:now,full:25,health:100,meals:0,growth:0,cost:buyPrice(kind),seenStage:0};
+    recordFish(f);data.fish.push(f);if(!hall)swimmers.push(spawn(f))
+   }
+  }
+  ledger('买入 · '+(nickname?species[items.keys().next().value][0]:'批量 '+count+' 条'),-cost);
+  panel.close();hint();
+  notify((nickname??count+' 条鱼苗')+' 已入住养鱼区 · 剩余 '+data.coins+' 金币');save()
+ }
+ $('#shopBatch').onclick=e=>{
+  const active=$('#batchPurchase').hidden;
+  e.currentTarget.setAttribute('aria-pressed',active);
+  $('#singlePurchase').hidden=active;
+  $('#batchPurchase').hidden=!active;
+  if(active){showBatchQuantity();showBatchPurchase()}
+ };
+ $('#batchQtyForm').onsubmit=e=>{
+  e.preventDefault();
+  if(chosen===undefined)return;
+  const quantity=qty.valueAsNumber,previous=batch.get(chosen)??0,{count,cost}=purchaseTotals(batch),change=quantity-previous;
+  const shortage=cost+change*buyPrice(chosen)-data.coins;
+  if(data.fish.length+count+change>40){$('#batchBuyStatus').textContent='缸位不足，请减少本批数量';return}
+  if(shortage>0){$('#batchBuyStatus').textContent='余额还差 '+shortage+' 金币，请减少本批数量';return}
+  batch.set(chosen,quantity);showBatchQuantity();showBatchPurchase()
+ };
+ batchBuy.onclick=async()=>{
+  const items=new Map(batch),{count,cost}=purchaseTotals(items);
+  if(!await askConfirm('买入 '+count+' 条鱼苗，共花费 '+cost+' 金币？鱼苗会以鱼种名入住养鱼区。'))return;
+  if(!alive||!batchBuy.isConnected||!panel.open)return;
+  if(data.fish.length+count>40||cost>data.coins){showBatchPurchase();return}
+  completePurchase(items)
+ };
  function showGroup(zone){
   activeZone=zone;
   chosen=null;
@@ -2677,6 +2754,7 @@ function addFish(preselect,affordableOnly=false){
     $('#buy').textContent=shortage>0?'还差 '+shortage+' 币':'购买 · '+cost+' 币';
     $('#trait').textContent=tier+' · '+name+' · '+marine[i].layer+(marine[i].school?'群游':'活动')+' · 成鱼基础卖价 '+sale+' 币';
     $('#tradeNote').textContent=shortage>0?'可以通过特展、摄影或海域考察攒金币。':'养成后基础收益 +'+(sale-cost)+' 币，订单和市场加价另算。';
+    showBatchQuantity();
    }
   });
   $('#buy').disabled=true;
@@ -2684,6 +2762,7 @@ function addFish(preselect,affordableOnly=false){
   $('#watchFish').disabled=true;
   $('#watchFish').textContent='加入采购清单';
   $('#tradeNote').textContent='';
+  showBatchQuantity();
   if(grid.childElementCount){
    grid.scrollTop=0;grid.firstChild.click()
   }else{
@@ -2729,17 +2808,10 @@ function addFish(preselect,affordableOnly=false){
   const pick=grid.querySelector('[data-kind="'+preselect+'"]');
   if(pick){pick.click();grid.scrollTop=pick.offsetTop-grid.firstChild.offsetTop}
  }
- $('form').onsubmit=e=>{
-  e.preventDefault();const name=$('form input').value.trim();
-  if(!name){$('form input').focus();return}
-  if(!marine[chosen]||data.fish.length>=40||!panel.open)return;
-  const cost=buyPrice(chosen);
-  if(data.coins<cost)return;
-  data.coins-=cost;
-  data.shopping=shoppingList().filter(kind=>kind!==chosen);
-  const now=Date.now(),f={id:'fish-'+now+'-'+Math.random().toString(36).slice(2,8),name,kind:chosen,born:now,last:now,full:25,health:100,meals:0,growth:0,cost,seenStage:0};
-  ledger('买入 · '+species[chosen][0],-cost);recordFish(f);
-  data.fish.push(f);if(!hall)swimmers.push(spawn(f));panel.close();hint();notify(name+' 已入住养鱼区 · 剩余 '+data.coins+' 金币');save()
+ $('#singleBuy').onsubmit=e=>{
+  e.preventDefault();const input=e.currentTarget.querySelector('input'),name=input.value.trim();
+  if(!name){input.focus();return}
+  if(marine[chosen])completePurchase(new Map([[chosen,1]]),name)
  }
 }
 $('#add').onclick=()=>addFish();
@@ -2810,12 +2882,13 @@ function listFish(filter='全部'){
  openPanel('我的鱼 · '+data.fish.length,'<div class="fishCare">'+(careFromOffice?'<button id="careBack">‹ 返回经营</button>':'')+
   '<div class="row careRoom"><label>位置 <select id="careRoom"></select></label>'+
   (ready.length?'<button class="primary" id="roomFeed">喂'+(targetHall?'展厅':'养鱼区')+'</button>':'<small>当前没有待喂的鱼</small>')+
-  '</div><div class="careFilters"></div><div class="careSearch"><input id="careQuery" type="search" placeholder="搜名字或鱼种" aria-label="搜索鱼儿"><small id="careCount" aria-live="polite"></small></div><div class="list"></div><p id="careEmpty" role="status" hidden>没有匹配的鱼儿。</p></div>');
+  '</div><div class="careFilters"></div><div class="opsRow careTrade"><div class="careSearch"><input id="careQuery" type="search" placeholder="搜名字或鱼种" aria-label="搜索鱼儿"><small id="careCount" aria-live="polite"></small></div><button id="openBatchSale">批量卖出</button></div><div class="list"></div><p id="careEmpty" role="status" hidden>没有匹配的鱼儿。</p></div>');
  if($('#careBack'))$('#careBack').onclick=business;
  if($('#roomFeed'))$('#roomFeed').onclick=()=>startCareFeeding(targetHall);
  const options=[['all','全部水域'],['home','养鱼区'],['hall','展厅']];
  for(const [value,name] of options)$('#careRoom').add(new Option(name,value,false,careRoom===value));
  $('#careRoom').onchange=e=>{careRoom=e.target.value;listFish(filter)};
+ $('#openBatchSale').onclick=()=>batchSalePanel(filter);
  const groups={'全部':residents,'可投喂':residents.filter(hungry),'快成年':residents.filter(nearAdult),'成鱼':residents.filter(f=>stage(f)===3),'可出售':residents.filter(canSell)};
  for(const [name,rows] of Object.entries(groups)){
   const tab=document.createElement('button');
@@ -2930,7 +3003,7 @@ function detail(f,filter="全部",trainingOpen=filter==='成鱼'){
   f.keep=f.keep!==true;
   save();detail(f,filter);$('#fishTrade').open=true
  };
- $('#sell').onclick=()=>sellFish(f);
+ $('#sell').onclick=()=>sellFish([f]);
  if(level===3)renderTraining(f,()=>detail(f,filter,true));
  preview($('#portrait'),f.kind,level);$('form input').value=f.name;
  $('form').onsubmit=e=>{e.preventDefault();const name=$('form input').value.trim();if(name){f.name=name;$('h2').textContent=name;save()}};
@@ -3033,10 +3106,15 @@ function orderFish(){
  const order=dailyOrders();
  if(!order.done)return data.fish.find(f=>f.kind===order.kind&&canSell(f))
 }
-/** 仅成交后核销当日加价，取消出售仍可继续交付。 */
-function orderSold(f,price){
- const order=dailyOrders();
- if(price===baseSalePrice(f.kind)+60&&order.kind===f.kind)order.done=true
+/**
+ * 合计所选成鱼的报价，当日订单加价只计入第一条符合条件的鱼。
+ * @param {object[]} fish 所选成鱼
+ * @returns {{price:number, delivery:object|undefined}} 总价和享受订单加价的鱼
+ */
+function saleBatchQuote(fish){
+ const order=dailyOrders(),delivery=order.done?undefined:fish.find(f=>f.kind===order.kind);
+ const price=fish.reduce((sum,f)=>sum+quote(f,f===delivery),0);
+ return {price,delivery}
 }
 /** 订单只展示固定文案与本地品种名称，昵称由出售确认框显示。 */
 function ordersHtml(){
@@ -3052,28 +3130,72 @@ function ordersHtml(){
   '<div class="opsRow"><span>'+title+'</span>'+status+'</div>'+chooser+
   '<small>指定成鱼首条 +60 币 · 本周「'+categories[marketZone()]+'」成鱼每条 +15 币。</small></section>'
 }
-/** 确认后按成交前的报价核销订单、登记图鉴和收入。 */
-async function sellFish(f){
- const index=data.fish.indexOf(f);
- if(index<0||!canSell(f))return;
- const orderPrice=salePrice(f),price=quote(f),today=accountDate();
- if(!await askConfirm('卖掉「'+f.name+'」（'+species[f.kind][0]+'）？出售后它会离开水族馆，你将获得 '+price+' 金币。'))return;
- if(today!==accountDate()||!data.fish.includes(f)||!canSell(f)||quote(f)!==price){
-  notify('收购报价已刷新，请重新确认');business();return
+/**
+ * 列出全馆可出售的成鱼，勾选时更新预计收入。
+ * @param {string} filter 返回「我的鱼」时恢复的筛选项
+ */
+function batchSalePanel(filter){
+ data.fish.forEach(f=>update(f));
+ const fish=data.fish.filter(canSell);
+ openPanel('批量卖出','<div class="opsRow"><button id="batchSaleBack">‹ 返回我的鱼</button><b class="wallet">'+data.coins+' 金币</b></div>'+
+  (fish.length?'<section class="opsCard"><div class="opsRow"><b>可出售 '+fish.length+' 条</b><button id="batchSaleAll">全选</button></div><div id="batchSaleList" class="batchTradeList"></div><div class="opsRow"><small id="batchSaleTotal" role="status"></small><button id="batchSell" class="primary" disabled>确认卖出</button></div></section>':'<p>目前没有可出售的鱼。成鱼在留养、认养或参展期间无法出售。</p>'));
+ $('#batchSaleBack').onclick=()=>listFish(filter);
+ if(!fish.length)return;
+ const list=$('#batchSaleList'),selectAll=$('#batchSaleAll'),submit=$('#batchSell');
+ const checks=fish.map(f=>{
+  const row=document.createElement('label');
+  row.innerHTML='<input type="checkbox"><span><b></b><small>'+species[f.kind][0]+' · '+(inHall(f)?'展厅':'养鱼区')+'</small></span><strong>'+quote(f,false)+' 币</strong>';
+  row.querySelector('b').textContent=f.name;
+  list.append(row);
+  return row.firstChild
+ });
+ /** 从当前勾选读取成鱼，预览和提交使用相同的选择顺序。 */
+ const selected=()=>fish.filter((f,i)=>checks[i].checked);
+ /** 逐条展示普通报价，把当日订单加价合并到汇总中。 */
+ function showSaleTotal(){
+  const chosen=selected(),{price,delivery}=saleBatchQuote(chosen);
+  selectAll.textContent=chosen.length===fish.length?'取消全选':'全选';
+  $('#batchSaleTotal').textContent='已选 '+chosen.length+' 条'+(delivery?' · 含订单加价 +60 币':'');
+  submit.disabled=!chosen.length;
+  submit.textContent=chosen.length?'卖出 · '+price+' 币':'确认卖出'
  }
- orderSold(f,orderPrice);
- recordFish(f,true);addWeekly('sales',f.kind);
- accounts().sold++;
- ledger('出售 · '+species[f.kind][0],price);
- data.fish.splice(index,1);
+ list.onchange=showSaleTotal;
+ selectAll.onclick=()=>{
+  const checked=selected().length!==fish.length;
+  checks.forEach(box=>{box.checked=checked});showSaleTotal()
+ };
+ submit.onclick=()=>sellFish(selected(),()=>batchSalePanel(filter));
+ showSaleTotal()
+}
+/**
+ * 确认后重新核对整批鱼与报价，一次核销订单、登记图鉴和收入。
+ * @param {object[]} fish 待出售的成鱼
+ * @param {Function} refresh 报价失效后重新打开的面板
+ */
+async function sellFish(fish,refresh=business){
+ if(!fish.length||fish.some(f=>!data.fish.includes(f)||!canSell(f)))return;
+ const {price,delivery}=saleBatchQuote(fish),today=accountDate(),single=fish.length===1?fish[0]:null;
+ const offer=single?'卖掉「'+single.name+'」（'+species[single.kind][0]+'）':'卖出 '+fish.length+' 条成鱼';
+ if(!await askConfirm(offer+'？出售后'+(single?'它':'它们')+'会离开水族馆，你将获得 '+price+' 金币。'))return;
+ if(!alive||!panel.open)return;
+ const current=saleBatchQuote(fish);
+ if(today!==accountDate()||fish.some(f=>!data.fish.includes(f)||!canSell(f))||current.price!==price||current.delivery!==delivery){
+  notify('收购报价已刷新，请重新确认');refresh();return
+ }
+ if(delivery)dailyOrders().done=true;
+ for(const f of fish){recordFish(f,true);addWeekly('sales',f.kind)}
+ accounts().sold+=fish.length;
+ ledger('出售 · '+(single?species[single.kind][0]:'批量 '+fish.length+' 条'),price);
+ const sold=new Set(fish);
+ data.fish=data.fish.filter(f=>!sold.has(f));
  for(const pellet of flakes){
-  if(pellet.owner?.f===f)pellet.owner=null;
-  if(pellet.preferred?.f===f)pellet.preferred=null
+  if(sold.has(pellet.owner?.f))pellet.owner=null;
+  if(sold.has(pellet.preferred?.f))pellet.preferred=null
  }
- swimmers=swimmers.filter(s=>s.f!==f);
+ swimmers=swimmers.filter(s=>!sold.has(s.f));
  data.coins+=price;
  panel.close();hint();
- notify('出售成功 · +'+price+' 金币 · 余额 '+data.coins);
+ notify((single?'出售成功':'已卖出 '+fish.length+' 条成鱼')+' · +'+price+' 金币 · 余额 '+data.coins);
  save()
 }
 let observation=null;
