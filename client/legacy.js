@@ -351,12 +351,12 @@ function applyWeatherResult(result){
 }
 function paintWeatherBits(){
   app.querySelectorAll(".sky-card").forEach(el=>el.outerHTML=weatherCardHtml());
-  const photo=app.querySelector(".cal-photo"), credit=app.querySelector(".cal-weather-source");
+  const photo=app.querySelector(".cal-photo");
   const weatherSummary=app.querySelector('[data-cal-section="weather"] .cal-section-meta');
   paintCalendarWeather();
-  if(credit) credit.innerHTML=weatherCredit();
   if(photo) photo.innerHTML=weatherPhoto();
   if(weatherSummary) weatherSummary.textContent=calendarForecastText();
+  updateWeatherSetting();
 }
 async function updateWeather(manual=false){
   const today=calendarToday();
@@ -485,13 +485,13 @@ function weatherCardHtml(){
   return '<section class="paper rail-card sky-card" aria-label="天气"><div class="sky-cover">'+skyHtml(key,w)
     +(w?"":'<div class="sky-copy">'+esc(weatherPlace)+' · 暂无今日预报</div>')+'</div>'
     +weatherRemindersHtml(key)
-    +'<div class="sky-foot"><button class="sky-calendar" type="button" data-act="calendar" data-key="'+key+'" aria-label="在日历中查看今日天气">'+icon("cal",15)+'日历</button>'+weatherCredit()+'</div></section>';
+    +'<div class="sky-foot"><button class="sky-calendar" type="button" data-act="calendar" data-key="'+key+'" aria-label="在日历中查看今日天气">'+icon("cal",15)+'日历</button></div></section>';
 }
 /** 显示当前快照的实际来源和日期，只有 Open-Meteo 的预报附上该站链接。 */
 function weatherCredit(){
   const when=forecastAt?new Date(forecastAt).toLocaleString("zh-CN",{timeZone:"Asia/Shanghai",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit"})+" 更新":forecast?.time?.length?monthDay(forecast.time[0])+" 数据":"等待更新";
   const source=weatherSource==="Open-Meteo" ? '<a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo</a>' : esc(weatherSource);
-  return '<span class="weather-credit">'+(source?source+' · ':"")+when+'</span><button class="weather-refresh-btn" type="button" data-act="refresh-weather">刷新天气</button><span data-weather-status role="status"></span>';
+  return '<span class="weather-credit">'+(source?source+' · ':"")+when+'</span>';
 }
 /** 日历格子的真实天气元素：数量克制，雨就稀稀落落几丝，不加模糊层和重色罩，
     格子保持本身底色，日期、农历和事件条始终在上层清晰可读。位置按日期定种子，不跳。 */
@@ -915,7 +915,7 @@ function calendarHtml(){
       +(dayInfo.text?'<span class="day-note'+tone+'">'+esc(dayInfo.text)+'</span>':"")+'</div>':"")
     + '<div class="cal-schedule">'+schedule+'</div>'
     + '<div class="cal-sections">'
-    + (settings.weather?calendarSectionHtml("weather","天气",calendarForecastText(),'<div class="cal-photo">'+weatherPhoto()+'</div><div class="cal-source cal-weather-source">'+weatherCredit()+'</div>'):"")
+    + (settings.weather?calendarSectionHtml("weather","天气",calendarForecastText(),'<div class="cal-photo">'+weatherPhoto()+'</div>'):"")
     + (!week && coming.length?calendarSectionHtml("upcoming","接下来",coming.length+" 项",coming.map(ev=>'<button class="cal-up" type="button" data-act="cal-date" data-key="'+ev.start+'"><span>'+monthDay(ev.start)+'</span><b>'+esc(ev.title)+'</b>'+icon("chevR",16)+'</button>').join("")):"")
     + (showCinema?calendarSectionHtml("cinema","影视",releaseToday.length?"当天 "+releaseToday.length+" 部":"",
       (releaseToday.length?'<h4 class="cal-release-title">当天上映</h4>'+releaseToday.map(f=>screenCard(f,false)).join(""):"")+cinemaHtml(films)):"")
@@ -1697,13 +1697,20 @@ function weatherSettingHtml(){
     + '<button type="button" class="btn'+(fixed?' active':'')+'" data-act="weather-city-open" aria-label="选择天气城市" aria-haspopup="dialog">'
     + (fixed ? '固定 · '+esc(current) : '选择城市')+icon("chevR",16)+'</button></div>'
     + (detail ? '<div class="settings-location-note"><p class="settings-note">'+esc(detail)+'</p>'
-      + '<button type="button" class="weather-refresh-btn" data-act="weather-locate">重新定位</button></div>' : '');
+      + '<button type="button" class="weather-refresh-btn" data-act="weather-locate">重新定位</button></div>' : '')
+    + '<h4 class="d-h">天气更新</h4>'
+    + '<div class="settings-location-note settings-weather-sync"><p class="settings-note">'+weatherCredit()+'</p>'
+      + '<button type="button" class="weather-refresh-btn" data-act="refresh-weather">刷新天气</button></div>'
+    + '<span data-weather-status role="status"></span>';
 }
 
 /** 只更新功能页的天气地点一栏，定位回包不会关闭城市选择弹窗。 */
 function updateWeatherSetting(){
   const row=$("[data-settings-weather]",modalWrap);
-  if(row) row.innerHTML=weatherSettingHtml();
+  if(!row) return;
+  const active=row.contains(document.activeElement) ? document.activeElement.getAttribute("data-act") : "";
+  row.innerHTML=weatherSettingHtml();
+  if(active) $('[data-act="'+active+'"]',row)?.focus({preventScroll:true});
 }
 
 /** 设置按功能、界面布局和色彩主题展示，沿用已保存的选项。 */
@@ -1968,7 +1975,7 @@ document.addEventListener("click", e => {
       if(weatherBusy) break;
       el.disabled=true;
       el.textContent="更新中…";
-      updateWeather(true);
+      updateWeather(true).finally(()=>{ if(el.isConnected){ el.disabled=false; el.textContent="刷新天气"; } });
       break;
     case "cal-edit": editEvent(id); break;
     case "start-review": {

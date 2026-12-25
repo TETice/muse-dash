@@ -337,8 +337,8 @@ button.pill:active{transform:translateY(1px)}
 .sky-reminders{padding:8px 0;border-bottom:1px solid var(--line);margin-bottom:5px;color:var(--ink2);overflow-wrap:anywhere}
 .sky-reminders h3{font-size:13px;margin:0 0 4px}
 .sky-reminders ul{display:grid;gap:4px;margin:0;padding-inline-start:1.2em;font-size:12.5px;line-height:1.5}
-.sky-foot,.cal-weather-source{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
-.weather-credit{order:-1;flex:1 1 126px;overflow-wrap:anywhere}
+.sky-foot{display:flex;align-items:center;gap:4px 9px;flex-wrap:wrap}
+.weather-credit{overflow-wrap:anywhere}
 .sky-calendar{display:inline-flex;align-items:center;gap:4px;min-height:36px;color:var(--brand);font-weight:650;white-space:nowrap}
 .cal-cell{isolation:isolate}
 /* 日历格子真实天气：慢慢飘的稀疏雨丝/雪花/光晕/柔云，无模糊底、无色罩，文字在上层。
@@ -804,7 +804,6 @@ body:has(.panel) .toast{top:12px;bottom:auto;width:max-content}
 .cal-section-meta{color:var(--muted);font-size:12px;overflow-wrap:anywhere;text-align:right;margin-left:auto}
 .cal-section>summary .cal-section-meta+svg{margin-left:0}
 .cal-section-body{padding:0 3px 8px}
-.cal-weather-source{margin-top:6px}
 .cal-release-title{margin:0 0 4px;font-size:14px}
 .cal-up{display:flex;width:100%;gap:12px;padding:12px 0;text-align:left;font-size:14px;align-items:center}
 .cal-up span{flex:none;color:var(--muted);font-size:13px}
@@ -919,6 +918,8 @@ body:has(#eventEditor[open]){overflow:hidden}
 .settings-location .btn:is(.active,[aria-pressed=true]){background:var(--brand-tint);color:var(--brand)}
 .settings-location-note{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .settings-location-note button{flex:none;min-height:36px}
+.settings-weather-sync{align-items:center}
+.settings-weather-sync .settings-note{margin:0}
 .settings-note{margin:8px 0 0;color:var(--muted);font-size:13px;line-height:1.5}
 .settings-note:empty,.city-results:empty{display:none}
 .city-field{display:grid;gap:5px;margin-top:14px;color:var(--muted);font-size:13px;font-weight:650}
@@ -991,7 +992,7 @@ body:has(#eventEditor[open]){overflow:hidden}
 /* 动态版补充：服务端天气刷新状态与加载状态，沿用原版视觉语言。 */
 .weather-refresh-btn{min-height:36px;padding:3px 8px;border-radius:8px;background:var(--brand-tint);color:var(--brand);font-weight:650;white-space:nowrap}
 .weather-refresh-btn:disabled{opacity:.55}
-[data-weather-status]{flex-basis:100%;color:var(--muted);line-height:1.4}
+[data-weather-status]{display:block;color:var(--muted);line-height:1.4;margin-top:4px}
 [data-weather-status]:empty{display:none}
 @media(max-width:760px){.weather-refresh-btn{min-height:44px}}
 .dash-loading{min-height:60vh;display:grid;place-items:center;color:var(--muted);font-size:15px}
