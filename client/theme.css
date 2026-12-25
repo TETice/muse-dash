@@ -749,7 +749,8 @@ body:has(.panel) .toast{top:12px;bottom:auto;width:max-content}
 .cal-back svg,.cal-prev svg{transform:rotate(180deg)}
 .calendar .view-seg{margin:0}
 .calendar .view-seg button{min-width:68px;justify-content:center}
-.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,26vw,350px);gap:18px;align-items:start}
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) clamp(310px,26vw,350px);gap:18px;align-items:start;perspective:1200px}
+.cal-paper,.cal-agenda{backface-visibility:hidden}
 .cal-paper{overflow:hidden}
 .cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--edge)}
 .cal-week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));background:var(--surface-2);font-size:13px;color:var(--muted);border-bottom:1px solid var(--edge)}
@@ -1562,6 +1563,133 @@ body:has(#eventEditor[open]){overflow:hidden}
 .led-pick-field .led-picker-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .led-remember{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
 .led-continue-review{margin:6px 0}
+
+/* ---------- 记账 · 视觉升级 ---------- */
+:root[data-ledger-theme="modern"] .led{--led-out:#c94f68;--led-in:#1f8a70;--led-blue:#4a6fd0;
+   --led-shadow:0 1px 2px rgba(37,32,74,.04),0 14px 34px -18px rgba(60,45,120,.22);gap:16px}
+:root[data-ledger-theme="modern"][data-dark="true"] .led{--led-out:#f18b9a;--led-in:#65c8a5;--led-blue:#95b9ef;
+   --led-shadow:0 1px 2px rgba(0,0,0,.35),0 16px 36px -18px rgba(0,0,0,.6)}
+:root[data-ledger-theme="modern"] .led-head{padding:2px 2px 0}
+:root[data-ledger-theme="modern"] .led-head h1{font-size:clamp(30px,4.4vw,40px);font-weight:820;line-height:1.1;letter-spacing:-.045em;
+   background:linear-gradient(115deg,var(--ink) 38%,var(--brand) 100%);-webkit-background-clip:text;background-clip:text;
+   -webkit-text-fill-color:transparent}
+:root[data-ledger-theme="modern"] .led-head-actions{gap:10px}
+:root[data-ledger-theme="modern"] .led-head-actions .led-quiet{min-height:40px;padding:0 15px;border-radius:12px;border:1px solid var(--line);background:var(--surface);
+   box-shadow:0 1px 2px rgba(37,32,74,.05);transition:border-color .15s,color .15s,background .15s}
+:root[data-ledger-theme="modern"] .led-head-actions .led-quiet:hover{border-color:color-mix(in srgb,var(--brand) 45%,var(--line));background:var(--brand-tint)}
+:root[data-ledger-theme="modern"] .led-head-actions .led-quiet:disabled{background:var(--surface-2);border-color:var(--line);box-shadow:none}
+:root[data-ledger-theme="modern"] .led-new{min-height:40px;padding:0 18px;border-radius:12px;font-weight:720;
+   box-shadow:0 6px 16px -8px color-mix(in srgb,var(--brand) 70%,transparent),inset 0 1px rgba(255,255,255,.25)}
+:root[data-ledger-theme="modern"] .led-summary{position:relative;overflow:hidden;padding:20px 22px 18px;border-radius:24px;
+   border:1px solid color-mix(in srgb,var(--brand) 16%,var(--line));
+   background:radial-gradient(110% 130% at 0% 0%,color-mix(in srgb,var(--brand) 15%,transparent),transparent 55%),
+     radial-gradient(90% 120% at 100% 100%,color-mix(in srgb,var(--led-blue) 12%,transparent),transparent 58%),var(--surface);
+   box-shadow:var(--led-shadow)}
+:root[data-ledger-theme="modern"] .led-summary::before{content:"";position:absolute;right:-70px;top:-120px;width:230px;height:230px;border-radius:50%;
+   background:radial-gradient(circle,color-mix(in srgb,var(--brand) 22%,transparent),transparent 68%);pointer-events:none}
+:root[data-ledger-theme="modern"] .led-summary>*{position:relative}
+:root[data-ledger-theme="modern"] .led-summary .led-card-head{margin-bottom:16px}
+:root[data-ledger-theme="modern"] .led-summary .led-card-head>div{display:flex;align-items:center;flex-wrap:wrap;gap:4px 10px}
+:root[data-ledger-theme="modern"] .led-summary .led-head-note{display:inline-flex;align-items:center;min-height:24px;padding:2px 10px;border-radius:99px;
+   background:color-mix(in srgb,var(--brand) 10%,var(--surface));color:var(--ink2);font-size:12px;font-weight:600}
+:root[data-ledger-theme="modern"] .led-balances{gap:12px}
+:root[data-ledger-theme="modern"] .led-balances .led-stat{--led-tone:var(--brand);position:relative;gap:11px;padding:14px 15px;border-radius:16px;
+   border:1px solid color-mix(in srgb,var(--led-tone) 16%,var(--line));
+   background:linear-gradient(155deg,color-mix(in srgb,var(--led-tone) 11%,var(--surface)),var(--surface) 68%);
+   box-shadow:0 1px 2px rgba(37,32,74,.04);transition:transform .18s ease,box-shadow .18s ease}
+:root[data-ledger-theme="modern"] .led-balances .led-stat:nth-child(1){--led-tone:var(--led-out)}
+:root[data-ledger-theme="modern"] .led-balances .led-stat:nth-child(2){--led-tone:var(--led-in)}
+:root[data-ledger-theme="modern"] .led-balances .led-stat:nth-child(3){--led-tone:var(--led-blue)}
+:root[data-ledger-theme="modern"] .led-balances .led-stat:hover{transform:translateY(-2px);box-shadow:0 12px 24px -16px color-mix(in srgb,var(--led-tone) 75%,transparent)}
+:root[data-ledger-theme="modern"] .led-stat .led-glyph{width:38px;height:38px;border-radius:12px;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 12%,transparent)}
+:root[data-ledger-theme="modern"] .led-stat .led-glyph svg{width:19px;height:19px}
+:root[data-ledger-theme="modern"] .led-stat small{font-size:12px;font-weight:650;letter-spacing:.03em}
+:root[data-ledger-theme="modern"] .led-stat strong{font-size:clamp(15px,1.5vw,20px);font-weight:800;line-height:1.25;letter-spacing:-.025em;white-space:nowrap}
+:root[data-ledger-theme="modern"] .led-summary-note{margin-top:10px;padding-top:9px;border-top:1px dashed var(--line)}
+:root[data-ledger-theme="modern"] .led-card{padding:20px 22px;border-radius:22px;box-shadow:var(--led-shadow)}
+:root[data-ledger-theme="modern"] .led-card-head{margin-bottom:14px}
+:root[data-ledger-theme="modern"] .led-card-head h2{display:flex;align-items:center;gap:9px;font-size:17px;font-weight:780;letter-spacing:-.01em}
+:root[data-ledger-theme="modern"] .led-card-head h2::before{content:"";flex:none;width:4px;height:16px;border-radius:4px;
+   background:linear-gradient(180deg,var(--brand),color-mix(in srgb,var(--brand) 35%,var(--led-blue)))}
+:root[data-ledger-theme="modern"] .led-glyph{width:36px;height:36px;border-radius:12px}
+:root[data-ledger-theme="modern"] .led-switch{gap:3px;padding:4px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+:root[data-ledger-theme="modern"] .led-switch button{min-height:34px;padding:5px 12px;border-radius:9px;font-weight:650;transition:color .15s,background .15s,box-shadow .15s}
+:root[data-ledger-theme="modern"] .led-switch button:hover{color:var(--ink)}
+:root[data-ledger-theme="modern"] .led-switch .active{color:var(--on-brand);font-weight:720;
+   background:linear-gradient(180deg,color-mix(in srgb,var(--brand) 86%,#fff),var(--brand));
+   box-shadow:0 5px 12px -6px color-mix(in srgb,var(--brand) 75%,transparent)}
+:root[data-ledger-theme="modern"] .led-form>.led-switch{justify-self:start}
+:root[data-ledger-theme="modern"] .led-budget{gap:12px}
+:root[data-ledger-theme="modern"] .led-budget-period{border-top:1px dashed var(--line);padding-top:10px}
+:root[data-ledger-theme="modern"] .led-budget-period b{font-size:15px;font-weight:750}
+:root[data-ledger-theme="modern"] .led-budget-daily{align-items:center;padding:14px 16px;border-radius:16px;
+   border:1px solid color-mix(in srgb,var(--brand) 16%,transparent);
+   background:linear-gradient(135deg,var(--brand-tint),color-mix(in srgb,var(--brand) 6%,var(--surface)))}
+:root[data-ledger-theme="modern"] .led-budget-daily strong{font-size:clamp(26px,4vw,36px);font-weight:820;letter-spacing:-.03em}
+:root[data-ledger-theme="modern"] .led-budget-totals{gap:10px}
+:root[data-ledger-theme="modern"] .led-budget-totals>div{padding:8px 11px;border-radius:12px;background:var(--surface-2)}
+:root[data-ledger-theme="modern"] .led-budget-totals dt{font-size:12px}
+:root[data-ledger-theme="modern"] .led-budget-totals dd{font-size:16px;font-weight:760}
+:root[data-ledger-theme="modern"] .led-budget progress{height:9px;border-radius:99px}
+:root[data-ledger-theme="modern"] .led-budget progress::-webkit-progress-value{border-radius:99px;
+   background:linear-gradient(90deg,var(--brand),color-mix(in srgb,var(--brand) 55%,var(--led-blue)))}
+:root[data-ledger-theme="modern"] .led-budget progress.over::-webkit-progress-value{
+   background:linear-gradient(90deg,var(--led-out),color-mix(in srgb,var(--led-out) 60%,var(--brand)))}
+:root[data-ledger-theme="modern"] .led-budget-footer small{font-size:12px}
+:root[data-ledger-theme="modern"] .led-donut{position:relative;filter:drop-shadow(0 12px 18px color-mix(in srgb,var(--brand) 18%,transparent))}
+:root[data-ledger-theme="modern"] .led-donut>div{box-shadow:inset 0 0 0 1px var(--line)}
+:root[data-ledger-theme="modern"] .led-donut b{font-weight:800;letter-spacing:-.02em}
+:root[data-ledger-theme="modern"] .led-category-row{border-bottom:0;border-radius:12px;padding:4px 8px;margin:1px 0;transition:background .15s}
+:root[data-ledger-theme="modern"] .led-category-row:hover{background:var(--surface-2)}
+:root[data-ledger-theme="modern"] .led-category-name i{box-shadow:0 0 0 3px var(--surface-2)}
+:root[data-ledger-theme="modern"] .led-cat-money{font-weight:750}
+:root[data-ledger-theme="modern"] .led-cat-money small{font-weight:500}
+:root[data-ledger-theme="modern"] .led-calendar-grid{gap:4px}
+:root[data-ledger-theme="modern"] .led-calendar-head button{width:38px;min-width:38px;height:38px;border-radius:50%;background:var(--surface-2);font-size:20px;
+   transition:background .15s,color .15s}
+:root[data-ledger-theme="modern"] .led-calendar-head button:hover:not(:disabled){background:var(--brand-tint)}
+:root[data-ledger-theme="modern"] .led-calendar-head .led-current-month{width:auto;min-width:0;height:32px;padding:0 11px;border-radius:99px;background:var(--brand-tint);
+   color:var(--brand);font-size:12px;font-weight:700}
+:root[data-ledger-theme="modern"] .led-calendar-day{min-height:56px;border-radius:12px;transition:background .15s,transform .15s}
+:root[data-ledger-theme="modern"] .led-calendar-day:hover:not(:disabled){transform:translateY(-1px)}
+:root[data-ledger-theme="modern"] .led-calendar-day.today{box-shadow:inset 0 0 0 1.5px var(--led-blue);background:color-mix(in srgb,var(--led-blue) 7%,transparent)}
+:root[data-ledger-theme="modern"] .led-calendar-day[aria-pressed=true]{background:color-mix(in srgb,var(--brand) 16%,var(--surface));box-shadow:inset 0 0 0 1.5px var(--brand)}
+:root[data-ledger-theme="modern"] .led-calendar-day[aria-pressed=true] b{color:var(--brand)}
+:root[data-ledger-theme="modern"] .led-cycle-cells{gap:12px}
+:root[data-ledger-theme="modern"] .led-cycle-cells>div{padding:13px 15px;border-radius:16px;border:1px solid var(--line);
+   background:linear-gradient(150deg,var(--surface-2),color-mix(in srgb,var(--brand) 6%,var(--surface-2)))}
+:root[data-ledger-theme="modern"] .led-cycle-cells strong{font-size:23px;font-weight:800;letter-spacing:-.03em}
+:root[data-ledger-theme="modern"] .led-search-box input,.led-form input,.led-form select,.led-refund-search input,.led-category-picker input{
+   border-radius:12px;transition:border-color .15s,box-shadow .15s,background .15s}
+:root[data-ledger-theme="modern"] .led-search-box input:focus,.led-form input:focus,.led-form select:focus,.led-refund-search input:focus,.led-category-picker input:focus{
+   outline:none;border-color:var(--brand);background:var(--surface);box-shadow:0 0 0 4px color-mix(in srgb,var(--brand) 15%,transparent)}
+:root[data-ledger-theme="modern"] .led-day{display:flex;align-items:center;gap:8px;margin:14px 0 4px;padding:7px 12px;border-radius:10px;font-size:12.5px;font-weight:700;
+   color:var(--ink2);background:color-mix(in srgb,var(--brand) 7%,var(--surface-2));
+   border:1px solid color-mix(in srgb,var(--brand) 9%,var(--line))}
+:root[data-ledger-theme="modern"] .led-day small{margin-left:auto;font-weight:600}
+:root[data-ledger-theme="modern"] .led-entry{gap:10px;min-height:58px;padding:4px 8px;margin:1px -8px;border-bottom:0;border-radius:14px;transition:background .15s}
+:root[data-ledger-theme="modern"] .led-entry:hover{background:var(--surface-2)}
+:root[data-ledger-theme="modern"] .led-entry-name{font-size:14.5px;font-weight:700}
+:root[data-ledger-theme="modern"] .led-tag-pill{padding:5px 10px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink2);
+   font-size:11.5px;font-weight:650;transition:border-color .15s,color .15s,background .15s}
+:root[data-ledger-theme="modern"] .led-tag:hover .led-tag-pill{border-color:color-mix(in srgb,var(--brand) 45%,var(--line));color:var(--brand);background:var(--brand-tint)}
+:root[data-ledger-theme="modern"] .led-entry-amount{font-size:15px;font-weight:780;letter-spacing:-.01em}
+:root[data-ledger-theme="modern"] .led-list-meta{border-top:0;padding-top:4px}
+:root[data-ledger-theme="modern"] .led-list-footer .led-quiet,.led-pager button{border:1px solid var(--line);background:var(--surface);border-radius:10px}
+:root[data-ledger-theme="modern"] .led-list-footer .led-quiet:hover:not(:disabled){border-color:color-mix(in srgb,var(--brand) 45%,var(--line));background:var(--brand-tint)}
+:root[data-ledger-theme="modern"] .led-list-footer .led-quiet:disabled{border-color:var(--line);background:var(--surface-2)}
+:root[data-ledger-theme="modern"] .led-quiet{border-radius:10px}
+:root[data-ledger-theme="modern"] .led-sheet{padding:20px;border:1px solid var(--line-2);border-radius:22px;
+   box-shadow:0 30px 80px -24px rgba(20,12,50,.5),0 0 0 1px color-mix(in srgb,var(--brand) 8%,transparent)}
+:root[data-ledger-theme="modern"] .led-sheet::backdrop{background:color-mix(in srgb,var(--scrim) 85%,transparent);backdrop-filter:blur(3px)}
+:root[data-ledger-theme="modern"] .led-sheet .led-card-head{padding-bottom:12px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+:root[data-ledger-theme="modern"] .led-record-edit,.led-record-static{border-radius:10px}
+:root[data-ledger-theme="modern"] .led-record-edit{transition:background .15s}
+:root[data-ledger-theme="modern"] .led-cand{padding:9px 12px;border-radius:12px;transition:border-color .15s,background .15s,transform .15s}
+:root[data-ledger-theme="modern"] .led-cand:hover{transform:translateY(-1px)}
+:root[data-ledger-theme="modern"] .led-pick,.led-category-level-button{border-radius:12px;transition:border-color .15s,background .15s}
+:root[data-ledger-theme="modern"] .led-pick-field,.led-pick-group{border-radius:12px}
+:root[data-ledger-theme="modern"] .led-icon-browser,.led-icon-choices button{border-radius:12px}
 @media(max-width:890px){
   .led-overview{grid-template-columns:1fr;gap:10px}
   .led-overview-side{display:contents}
@@ -1595,4 +1723,27 @@ body:has(#eventEditor[open]){overflow:hidden}
   .led-tag-pill{max-width:64px;font-size:11px}
   .led-entry-amount{font-size:13px}
   .led-cycle-cells>div{padding:8px}
+}
+@media(max-width:890px){
+  :root[data-ledger-theme="modern"] .led{gap:12px}
+  :root[data-ledger-theme="modern"] .led-summary{padding:16px 15px}
+  :root[data-ledger-theme="modern"] .led-card{padding:16px}
+  :root[data-ledger-theme="modern"] .led-card-head{margin-bottom:10px}
+  :root[data-ledger-theme="modern"] .led-overview-side{gap:12px}
+}
+@media(max-width:760px){
+  :root[data-ledger-theme="modern"] .led-sheet{padding:14px}
+}
+@media(max-width:390px){
+  :root[data-ledger-theme="modern"] .led-summary{padding:14px 12px;border-radius:20px}
+  :root[data-ledger-theme="modern"] .led-balances{gap:7px}
+  :root[data-ledger-theme="modern"] .led-balances .led-stat{padding:10px 9px;gap:6px;border-radius:14px}
+  :root[data-ledger-theme="modern"] .led-stat .led-glyph{width:22px;height:22px;border-radius:6px}
+  :root[data-ledger-theme="modern"] .led-stat .led-glyph svg{width:14px;height:14px}
+  :root[data-ledger-theme="modern"] .led-stat strong{font-size:12px;letter-spacing:-.02em}
+  :root[data-ledger-theme="modern"] .led-card-head h2{font-size:16px}
+  :root[data-ledger-theme="modern"] .led-entry{gap:5px}
+  :root[data-ledger-theme="modern"] .led-tag-pill{max-width:64px;font-size:11px}
+  :root[data-ledger-theme="modern"] .led-entry-amount{font-size:13px}
+  :root[data-ledger-theme="modern"] .led-cycle-cells>div{padding:8px}
 }

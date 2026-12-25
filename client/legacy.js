@@ -154,15 +154,17 @@ let settings = {
   aux:         oldSettings.aux     !== undefined ? !!oldSettings.aux     : (oldSettings.forYou !== false || oldSettings.shared !== false),
   doneExpanded: !!oldSettings.doneExpanded,
   calendarMotion: oldSettings.calendarMotion !== false,
-  cinemaGenres: normalizeCinemaGenres(oldSettings.cinemaGenres)
+  cinemaGenres: normalizeCinemaGenres(oldSettings.cinemaGenres),
+  ledgerTheme: oldSettings.ledgerTheme === "classic" ? "classic" : "modern"
 };
-const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false, calendarMotion:true, cinemaGenres:DEFAULT_CINEMA_GENRES.slice()};
+const DEFAULT_SETTINGS = {scheme:"catppuccin",mode:"auto",density:"comfortable", defaultView:"list", weather:true, agenda:true, aux:true, doneExpanded:false, calendarMotion:true, cinemaGenres:DEFAULT_CINEMA_GENRES.slice(), ledgerTheme:"modern"};
 /** 明暗模式与强调色独立选择，系统切换主题时保留用户指定的颜色。 */
 function applyTheme(){
   const root=document.documentElement;
   const dark=settings.mode==="auto"?systemDark.matches:settings.mode==="dark";
   root.dataset.dark=String(dark);
   root.dataset.scheme=settings.scheme;
+  root.dataset.ledgerTheme=settings.ledgerTheme === "classic" ? "classic" : "modern";
   const palette=schemes[settings.scheme];
   root.style.setProperty("--brand",palette[dark?2:1]);
   // 回到旧版纯强调色方案时，清空主题专属的底色与文字色。
@@ -202,6 +204,11 @@ const ledger = createLedger({
   deleteEntry: (args) => bridge.deleteLedgerEntry(args),
   linkRefund: (args) => bridge.linkRefund(args),
   exportCsv: (args) => bridge.exportLedgerCsv(args),
+  getLedgerTheme: () => settings.ledgerTheme,
+  setLedgerTheme: (theme) => {
+    settings.ledgerTheme = theme === "classic" ? "classic" : "modern";
+    applyTheme(); saveSettings();
+  },
   toast: (m) => toast(m),
 });
 const aquarium = createAquarium({ storeGet, storeSet, esc, toast: (m) => toast(m), rerender: () => render(true),
@@ -605,7 +612,7 @@ function shiftCalendar(step,control){
 }
 
 /**
- * 重绘日历后保留按钮焦点。跳转到某天的详情时，让手机滚动到详情位置。
+ * 只重绘日历区域，保留页面其余部分与滚动位置，避免整页重建造成抖动。
  *
  * @param control 触发重绘的按钮
  * @param revealDetails 是否跳到选中日的详情
@@ -613,15 +620,28 @@ function shiftCalendar(step,control){
 function renderCalendar(control,revealDetails=false){
   const {act,key}=control.dataset;
   const restoreFocus=document.activeElement===control;
-  render(!revealDetails);
-  if(settings.calendarMotion && act==="cal-shift" && key!=="0" && !reducedMotion()){
-    const calendar=$(".calendar",app);
-    const direction=Number(key)>0 ? 1 : -1;
-    calendar?.animate([
-      {opacity:.72,transform:`translateX(${direction*12}px)`},
-      {opacity:1,transform:"translateX(0)"}
-    ],{duration:180,easing:"cubic-bezier(.22,.61,.36,1)"});
+  const previous=$(".calendar",app);
+  let calendar=previous;
+  if(previous){
+    const scroll=$(".cal-agenda-scroll",previous)?.scrollTop||0;
+    const openSections=$$("[data-cal-section][open]",previous).map(section=>section.dataset.calSection);
+    const template=document.createElement("template");
+    template.innerHTML=calendarHtml();
+    const next=template.content.firstElementChild;
+    previous.replaceWith(next);
+    calendar=next;
+    paintCalendarWeather();
+    for(const name of openSections){
+      const section=$(`[data-cal-section="${name}"]`,calendar);
+      if(section) section.open=true;
+    }
+    const panel=$(".cal-agenda-scroll",calendar);
+    if(panel && scroll) panel.scrollTop=scroll;
+  }else{
+    render(!revealDetails);
+    calendar=$(".calendar",app);
   }
+  if(calendar && settings.calendarMotion && !reducedMotion()) animateCalendar(calendar,act,key);
   if(revealDetails){
     const cinema=act==="film-date"?$('[data-cal-section="cinema"]',app):null;
     if(cinema) cinema.open=true;
@@ -638,6 +658,42 @@ function renderCalendar(control,revealDetails=false){
       const next=$$(".calendar button[data-act]",app).find(el=>el.dataset.act===act && el.dataset.key===key);
       next?.focus({preventScroll:true});
     }
+  }
+}
+
+/**
+ * 翻页动画只作用于月历纸面和右侧日程，不移动整页，避免重排抖动。
+ * 前进从右侧翻入、后退从左侧翻入；切换视图或日期只做轻微淡入。
+ *
+ * @param calendar 新的日历区域
+ * @param act 触发重绘的动作
+ * @param key 按钮上的日期或方向键
+ */
+function animateCalendar(calendar,act,key){
+  const paper=$(".cal-paper",calendar);
+  const agenda=$(".cal-agenda-inner",calendar)||$(".cal-agenda",calendar);
+  const ease="cubic-bezier(.22,.68,.28,1)";
+  if(act==="cal-shift" && key!=="0"){
+    const direction=Number(key)>0?1:-1;
+    if(paper){
+      const origin=direction>0?"left center":"right center";
+      paper.animate([
+        {opacity:.35,transform:`translateX(${direction*20}px) rotateY(${-direction*8}deg)`,transformOrigin:origin},
+        {opacity:1,transform:"none",transformOrigin:origin}
+      ],{duration:240,easing:ease});
+    }
+    agenda?.animate([
+      {opacity:.35,transform:`translateX(${direction*10}px)`},
+      {opacity:1,transform:"none"}
+    ],{duration:240,easing:ease});
+    return;
+  }
+  if(act==="cal-mode"){
+    [paper,agenda].forEach(el=>el?.animate([{opacity:.5},{opacity:1}],{duration:180,easing:"ease-out"}));
+    return;
+  }
+  if(act==="cal-date"){
+    agenda?.animate([{opacity:.55},{opacity:1}],{duration:150,easing:"ease-out"});
   }
 }
 
@@ -1698,8 +1754,8 @@ function renderSettings(entering=false, focus='[data-act="close-modal"]'){
   const tabs=seg("settings-tab",settingsTab,[["features","功能"],["calendar","日历"],["appearance","外观"],["theme","主题"]]);
   const calendarPanel = '<h4 class="d-h">日历显示</h4>'
     + '<div class="switch-row"><span class="lbl">影视内容</span><label class="switch"><input type="checkbox" data-calendar-setting="showCinema"'+(showCinema?' checked':'')+' aria-label="影视内容"><span class="track"></span></label></div>'
-    + '<div class="switch-row"><span class="lbl">翻月轻量动画</span><label class="switch"><input type="checkbox" data-calendar-setting="calendarMotion"'+(settings.calendarMotion?' checked':'')+' aria-label="翻月轻量动画"><span class="track"></span></label></div>'
-    + '<p class="settings-note">关闭后切换月份只更新内容，不播放横向过渡。</p>'
+    + '<div class="switch-row"><span class="lbl">翻页动画</span><label class="switch"><input type="checkbox" data-calendar-setting="calendarMotion"'+(settings.calendarMotion?' checked':'')+' aria-label="翻页动画"><span class="track"></span></label></div>'
+    + '<p class="settings-note">关闭后切换日期只更新内容，不播放翻页过渡。</p>'
     + '<h4 class="d-h">影视偏好</h4><div class="calendar-genre-settings">'
     + CINEMA_GENRES.map(type=>'<label><input type="checkbox" data-calendar-genre="'+esc(type)+'"'+(settings.cinemaGenres.includes(type)?' checked':'')+'><span>'+esc(type)+'</span></label>').join("")
     + '</div><p class="settings-note">只显示已勾选的类别。欧美演唱会会优先读取服务端演出记录，也可以直接打开大麦查看。</p>';
@@ -1713,6 +1769,8 @@ function renderSettings(entering=false, focus='[data-act="close-modal"]'){
         + '<h4 class="d-h">配色方案</h4><details class="theme-picker"><summary>'+themeSample(settings.scheme)+icon("chevD",17)+'</summary>'
         + '<div class="swatches" role="group" aria-label="配色方案">'+Object.keys(schemes).map(key=>
           '<button type="button" data-act="scheme" data-key="'+key+'" aria-pressed="'+(settings.scheme===key)+'">'+themeSample(key)+icon("check",18,2)+'</button>').join("")+'</div></details>'
+        + '<h4 class="d-h">记账界面</h4>'+seg("ledger-theme",settings.ledgerTheme,[["modern","现代"],["classic","经典"]])
+        + '<p class="settings-note">只影响记账模块的卡片和列表样式，两套主题随时可切换。</p>'
       : '<div data-settings-weather>'+weatherSettingHtml()+'</div>'
         + '<h4 class="d-h">显示的模块</h4>'
         + sw("agenda","首页倒数日")+sw("weather","天气")+sw("aux","辅助信息");
@@ -2085,6 +2143,15 @@ document.addEventListener("click", e => {
         picker.open=false;
         summary.focus({preventScroll:true});
       }
+      break;
+    case "ledger-theme":
+      settings.ledgerTheme = key === "classic" ? "classic" : "modern";
+      applyTheme();
+      saveSettings();
+      $$('[data-act="ledger-theme"]',modalWrap).forEach(b=>{
+        b.classList.toggle("active",b.dataset.key===settings.ledgerTheme);
+        b.setAttribute("aria-pressed",String(b.dataset.key===settings.ledgerTheme));
+      });
       break;
     case "density":
       settings.density = key; saveSettings(); render(true);

@@ -90,7 +90,7 @@ function parseAmount(value, minimum = 1) {
   return amount >= minimum && amount <= 100000000 ? amount : null;
 }
 
-export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateCategory, saveCategory, saveExpense, deleteEntry, linkRefund, exportCsv, toast }) {
+export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateCategory, saveCategory, saveExpense, deleteEntry, linkRefund, exportCsv, getLedgerTheme, setLedgerTheme, toast }) {
   let data = null, loading = false, failed = false, request = 0;
   let scope = "month", basis = "net", categoryKind = "expense", calendarMonth = null;
   let detail = {}, query = "", offset = 0;
@@ -346,7 +346,7 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
 
   function switches(action, options, active) {
     const label = action === "led-budget-mode" ? "预算卡片显示" : action === "led-basis" ? "金额口径"
-      : action === "led-scope" ? "统计区间" : "收支类型";
+      : action === "led-scope" ? "统计区间" : action === "led-theme" ? "记账界面主题" : "收支类型";
     return '<div class="led-switch" role="group" aria-label="' + label + '">' + options.map(([key, label]) =>
       '<button type="button" class="' + (key === active ? "active" : "") + '" data-act="' + action + '" data-key="' + key
       + '" aria-pressed="' + (key === active) + '">' + label + '</button>').join("") + '</div>';
@@ -557,7 +557,12 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       + action + '" data-key="' + key + '" aria-haspopup="dialog"><strong>' + label + '</strong><span>' + esc(value) + '</span></button>';
     const custom = data.budget.custom;
     const disabled = loading || failed ? ' disabled' : '';
-    return '<section class="led-settings-section"><h3>预算与发薪</h3>'
+    const theme = getLedgerTheme?.() === "classic" ? "classic" : "modern";
+    return '<section class="led-settings-section"><h3>界面主题</h3>'
+      + '<div class="led-settings-choice"><strong>记账界面</strong>'
+      + switches("led-theme", [["modern", "现代"], ["classic", "经典"]], theme) + '</div>'
+      + '<p class="led-inline-note">现代使用渐变卡片和胶囊标签；经典保留原版记账样式，随时可切换。</p></section>'
+      + '<section class="led-settings-section"><h3>预算与发薪</h3>'
       + '<div class="led-settings-choice"><strong>预算卡片显示</strong>'
       + switches("led-budget-mode", [["salary", "按工资"], ["custom", "自定义"]], budgetMode) + '</div>'
       + row("led-payday-open", "每月发薪日", "每月 " + data.paydayDay + " 日")
@@ -1161,6 +1166,11 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       const day = Number(key);
       if (day === data.paydayDay) openSheet({ type: "settings" });
       else persist(() => savePayday(day), "发薪日已更新");
+    } else if (act === "led-theme") {
+      const theme = key === "classic" ? "classic" : "modern";
+      setLedgerTheme?.(theme);
+      renderPage();
+      renderDialog();
     } else if (act === "led-basis") {
       basis = key;
       try { localStorage.setItem("dash-ledger-basis", basis); } catch {}
