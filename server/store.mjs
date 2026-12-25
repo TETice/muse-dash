@@ -14,12 +14,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { config } from "./config.mjs";
 import { createSeedState } from "../seed/seed.mjs";
+import { migrateLedgerCategory } from "../client/ledger-categories.js";
 
 const DB_FILE = path.join(config.dataDir, "dash.json");
 const BLOB_DIR = path.join(config.dataDir, "blobs");
 
 const asDate = (value) => (value == null ? null : new Date(value));
 function revive(state) {
+  migrateLedgerCategory(state.ledger);
   state.core.updatedAt = asDate(state.core.updatedAt);
   if (state.weather) state.weather.fetchedAt = asDate(state.weather.fetchedAt);
   for (const row of Object.values(state.userState)) row.updatedAt = asDate(row.updatedAt);

@@ -69,7 +69,7 @@ try {
   // 写入一笔 + 指纹幂等
   const entry = {
     kind: "expense", txnAt: new Date().toISOString(), amountCents: 2600,
-    merchant: "青禾餐饮管理有限公司", category: "food", channel: "支付宝",
+    merchant: "青禾餐饮管理有限公司", category: "dining", channel: "支付宝",
     balanceCents: 123456, smsRaw: "您尾号0000的账户完成支付宝交易人民币26.00元。（冒烟测试）",
     fingerprint: "smoke-test-fingerprint-0001",
   };
@@ -82,8 +82,8 @@ try {
   await action("ingestledger", { reportOkEmpty: true });
 
   const someEntry = (await action("getledger", { limit: 5, offset: 0 })).entries.find((e) => e.merchant);
-  const recategorized = await action("updateentrycategory", { id: someEntry.id, category: "other", applyToMerchant: true });
-  check("updateentrycategory + 商家规则", recategorized.entry.category === "other" && recategorized.ruleApplied);
+  const recategorized = await action("updateentrycategory", { id: someEntry.id, category: "daily", applyToMerchant: true });
+  check("updateentrycategory + 商家规则", recategorized.entry.category === "daily" && recategorized.ruleApplied);
   check("updateentrycategory 恢复自动",
     (await action("updateentrycategory", { id: someEntry.id, revertToAuto: true })).entry.categoryOrigin === "auto");
 
@@ -121,7 +121,7 @@ try {
   // 短信入账（工资）记收入：与手工收入合并进总览/结余/分布，退款不算收入，指纹去重，分类须与 kind 对应
   const salaryEntry = {
     kind: "income", txnAt: new Date().toISOString(), amountCents: 700000,
-    merchant: "青禾科技有限公司", category: "salary",
+    merchant: "青禾科技有限公司", category: "income",
     smsRaw: "您尾号0000的账户完成工资转存交易人民币7000.00元。（冒烟测试）",
     fingerprint: "smoke-test-salary-0001",
   };
@@ -131,12 +131,12 @@ try {
   const salaryAgain = await action("ingestledger", { source: "sms_auto", entries: [salaryEntry] });
   let badCategory = false;
   try {
-    await action("ingestledger", { source: "sms_auto", entries: [{ ...salaryEntry, category: "food", fingerprint: "smoke-test-badcat-0003" }] });
+    await action("ingestledger", { source: "sms_auto", entries: [{ ...salaryEntry, category: "dining", fingerprint: "smoke-test-badcat-0003" }] });
   } catch { badCategory = true; }
   const ov2 = await action("getledger", { compact: true, limit: 5, offset: 0 });
   check("ingestledger 短信工资入账记收入", salary.incomeInserted === 1 && salaryAgain.inserted === 0 && badCategory
     && ov2.calendar.incomeCents === 1200000 && ov2.detailIncomeCents === 1200000
-    && ov2.calendar.incomeCategories.some((r) => r.category === "salary" && r.totalCents === 700000)
+    && ov2.calendar.incomeCategories.some((r) => r.category === "income" && r.totalCents === 700000)
     && ov2.recentOverview.incomeCents === 1200000 && ov2.cycleOverview.incomeCents >= 700000,
     `本月收入 ¥${(ov2.calendar.incomeCents / 100).toFixed(2)}（短信工资+手工，退款未计）`);
   const salaryBudget = ov2.budget.salary;
@@ -241,7 +241,7 @@ try {
   await action("saveledgerbudget", { custom: oneDay });
   const debit = { txnAt: custom.today + "T04:00:00Z", amountCents: 873, smsRaw: "预算退款测试扣款" };
   await action("ingestledger", { source: "sms_auto", entries: [
-    { ...debit, category: "food", merchant: "预算测试餐费", fingerprint: "smoke-budget-food" },
+    { ...debit, category: "dining", merchant: "预算测试餐费", fingerprint: "smoke-budget-food" },
     { ...debit, category: "shopping", merchant: "预算测试购物", fingerprint: "smoke-budget-shopping" },
   ] });
   const beforeRefund = (await action("getledger", { compact: true, basis: "gross" })).budget.custom;
@@ -344,46 +344,46 @@ try {
 
   const beforeHierarchy = await action("getledger");
   const catalog = Object.entries(beforeHierarchy.categoryCatalog);
-  check("全部内置大类各有至少 50 个唯一子分类", catalog.length === 17 && catalog.every(([parent, groups]) => {
+  check("全部内置大类各有唯一子分类", catalog.length === 17 && catalog.filter(([id]) => id !== "unknown").every(([parent, groups]) => {
     const names = groups.flatMap((group) => group.children);
-    return names.length >= 50 && new Set(names).size === names.length
+    return names.length >= 6 && new Set(names).size === names.length
       && names.every((name) => `${parent}:${name}`.length <= 40);
   }));
   const { entry: cafe } = await action("saveledgerexpense", {
-    kind: "expense", category: "food:咖啡", date: ledger.today, amountCents: 1950,
+    kind: "expense", category: "dining:咖啡", date: ledger.today, amountCents: 1950,
     note: "咖啡子分类测试", requestId: "hierarchy-coffee",
   });
   await action("saveledgerexpense", {
-    kind: "income", category: "salary:基本工资", date: ledger.today, amountCents: 10000,
+    kind: "income", category: "income:工资", date: ledger.today, amountCents: 10000,
     note: "工资子分类测试", requestId: "hierarchy-payroll",
   });
-  const exactCategory = await action("getledger", { category: "food:咖啡", limit: 50 });
-  const parentCategory = await action("getledger", { category: "food", limit: 50 });
-  const foodGroup = parentCategory.calendar.expenseCategoryGroups.find((row) => row.category === "food");
-  const previousFood = beforeHierarchy.calendar.expenseCategoryGroups.find((row) => row.category === "food");
+  const exactCategory = await action("getledger", { category: "dining:咖啡", limit: 50 });
+  const parentCategory = await action("getledger", { category: "dining", limit: 50 });
+  const foodGroup = parentCategory.calendar.expenseCategoryGroups.find((row) => row.category === "dining");
+  const previousFood = beforeHierarchy.calendar.expenseCategoryGroups.find((row) => row.category === "dining");
   check("大类筛选包含原账目与二级分类，子类只筛自身", exactCategory.entriesTotal === 1
     && exactCategory.entries[0].id === cafe.id && parentCategory.entries.some((row) => row.id === cafe.id)
-    && parentCategory.entries.some((row) => row.category === "food"));
+    && parentCategory.entries.some((row) => row.category === "dining"));
   check("二级分类汇入一级金额和工资预算", foodGroup.totalCents === previousFood.totalCents + 1950
-    && foodGroup.children.some((row) => row.category === "food:咖啡" && row.totalCents === 1950)
+    && foodGroup.children.some((row) => row.category === "dining:咖啡" && row.totalCents === 1950)
     && parentCategory.budget.salary.limitCents === (beforeHierarchy.budget.salary.limitCents ?? 0) + 10000);
   const { csv: hierarchyCsv } = await action("exportledgercsv", { scope: "all" });
-  check("导出显示一级与二级路径", hierarchyCsv.includes("餐饮 / 咖啡") && hierarchyCsv.includes("工资 / 基本工资"));
-  await action("updateentrycategory", { id: cafe.id, category: "food:奶茶" });
-  const movedCategory = await action("getledger", { category: "food:奶茶" });
+  check("导出显示一级与二级路径", hierarchyCsv.includes("餐饮 / 咖啡") && hierarchyCsv.includes("收入 / 工资"));
+  await action("updateentrycategory", { id: cafe.id, category: "dining:奶茶" });
+  const movedCategory = await action("getledger", { category: "dining:奶茶" });
   const invalidChild = await fetch(`${base}/api/actions/updateentrycategory`, {
     method: "POST", headers: { "content-type": "application/json" },
-    body: JSON.stringify({ id: cafe.id, category: "food:不存在的分类" }),
+    body: JSON.stringify({ id: cafe.id, category: "dining:不存在的分类" }),
   });
   check("可改为二级分类，虚假的子分类被拒绝", movedCategory.entries.some((row) => row.id === cafe.id)
     && invalidChild.status === 400);
 
-  const imported = { kind: "expense", amountCents: 19765, category: "other", txnAt: ledger.today + "T08:25:53+08:00",
+  const imported = { kind: "expense", amountCents: 19765, category: "daily", txnAt: ledger.today + "T08:25:53+08:00",
     merchant: "可编辑账单测试商家", channel: "银行卡", smsRaw: "测试专用银行短信原文", fingerprint: "smoke-edit-original-entry" };
   await action("ingestledger", { source: "backfill", entries: [imported] });
   const { entries: [original] } = await action("getledger", { period: "all", q: imported.merchant });
   const yesterday = new Date(Date.parse(ledger.today + "T00:00:00Z") - 86400000).toISOString().slice(0, 10);
-  const editedArgs = { id: original.id, kind: "income", amountCents: 23840, category: "other_income",
+  const editedArgs = { id: original.id, kind: "income", amountCents: 23840, category: "income",
     title: "更正后的账名", date: yesterday, time: "15:38", channel: "银行转账", note: "补充核对说明" };
   const { entry: corrected } = await action("saveledgerexpense", editedArgs);
   const rereadEdited = await action("getledger", { period: "all", q: editedArgs.title });
@@ -406,7 +406,7 @@ try {
   const refundRecord = { kind: "refund", amountCents: 1987654, txnAt: ledger.today + "T20:01:00+08:00",
     merchant: "删除关联退款样本", smsRaw: "回归核验凭据", fingerprint: "smoke-entry-delete-refund" };
   const refundableArgs = { requestId: "smoke-linked-deletion", title: "已关联退款手工账单", kind: "expense",
-    amountCents: 2238600, category: "other", date: ledger.today, time: "09:18" };
+    amountCents: 2238600, category: "daily", date: ledger.today, time: "09:18" };
   const { entry: refundable } = await action("saveledgerexpense", refundableArgs);
   await action("ingestledger", { source: "backfill", entries: [refundRecord] });
   const refundToRecheck = (await action("getledger")).pendingRefunds.find((item) => item.merchant === refundRecord.merchant);
@@ -431,8 +431,9 @@ try {
   check("发薪日和账本配置集中到记账设置", !legacy.includes('data-act="payday-open"')
     && ledgerSource.includes('data-act="led-settings"') && ledgerSource.includes('data-act="led-payday-pick"')
     && !ledgerSource.includes('data-act="led-more"'));
-  check("分类按层级逐步进入", ledgerSource.includes('data-act="led-category-parent"')
-    && ledgerSource.includes('data-act="led-category-group"') && ledgerSource.includes('data-act="led-category-back"')
+  check("分类按主题侧栏与图标网格选择", ledgerSource.includes('data-act="led-category-parent"')
+    && ledgerSource.includes('class="led-cat-panel"') && ledgerSource.includes('class="led-cat-grid"')
+    && ledgerSource.includes('class="led-cat-side"') && !ledgerSource.includes('data-act="led-category-group"')
     && !ledgerSource.includes('<details class="led-pick-group'));
   check("Muse Dash 返回每日待办首页", legacy.includes('data-act="home"') && legacy.includes('返回 Muse Dash 首页'));
   check("记账弹窗独立于整页重绘", page.includes('id="ledgerDialog"') && !ledgerSource.includes('<dialog'));

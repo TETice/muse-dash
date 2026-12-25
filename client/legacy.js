@@ -208,6 +208,7 @@ const ledger = createLedger({
     settings.ledgerTheme = theme === "classic" ? "classic" : "modern";
     applyTheme(); saveSettings();
   },
+  storeGet, storeSet,
   toast: (m) => toast(m),
 });
 const aquarium = createAquarium({ storeGet, storeSet, esc, toast: (m) => toast(m), rerender: () => render(true),

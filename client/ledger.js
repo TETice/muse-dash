@@ -1,66 +1,13 @@
 /*
  * 账本只呈现服务端的净额、分类和区间汇总。银行导入（含工资等入账）与手工记账共用一份明细。
  */
-const BUILTIN = {
-  food: ["餐饮", "#b75f42"], transport: ["交通", "#4c77b6"], shopping: ["购物", "#af7638"],
-  utilities: ["生活缴费", "#597e86"], medical: ["医疗健康", "#b75262"], entertainment: ["娱乐", "#8061a8"],
-  study: ["学习考试", "#39745d"], transfer: ["转账汇款", "#796b5b"], subscriptions: ["会员订阅", "#5267a3"],
-  other: ["其他", "#777886"], unknown: ["未知", "#969095"],
-  salary: ["工资", "#308d6a"], bonus: ["奖金", "#638944"], freelance: ["兼职", "#3c8295"],
-  investment: ["理财收益", "#7e76ae"], gift: ["红包礼金", "#c76a73"], other_income: ["其他收入", "#7e8893"],
-};
-const INCOME = new Set(["salary", "bonus", "freelance", "investment", "gift", "other_income"]);
-const ENTRY_FIELDS = { title: "账名", amount: "金额", when: "交易时间", kind: "收支类型", category: "分类", channel: "支付渠道", note: "备注" };
-const ICONS = {
-  wallet: ["钱包", "M4 6h14a2 2 0 0 1 2 2v11H4z M4 6l12-3v3 M20 11h-5a2 2 0 0 0 0 4h5"],
-  salary: ["工资", "M5 9h14v11H5z M9 9V5h6v4 M5 13h14 M10 13v2h4v-2"],
-  award: ["奖金", "M8 3h8l-1 7 M8 3l1 7 M12 10a5 5 0 1 0 .01 0 M10 15h4 M12 13v4"],
-  coins: ["理财", "M4 7c0-4 12-4 12 0s-12 4-12 0v5c0 4 12 4 12 0V7 M8 15v2c0 4 12 4 12 0v-5c0-1-2-2-4-2"],
-  gift: ["礼金", "M4 10h16v10H4z M3 7h18v3H3z M12 7v13 M12 7C6 7 6 3 8 3c2 0 4 4 4 4s2-4 4-4c2 0 2 4-4 4"],
-  food: ["正餐", "M5 3v6a3 3 0 0 0 6 0V3 M8 3v18 M18 3c-3 3-4 6-4 9h4 M18 3v18"],
-  coffee: ["咖啡", "M4 8h12v6a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z M16 9h2a2 2 0 1 1 0 4h-2 M3 21h16 M8 3v2 M12 3v2"],
-  snack: ["零食", "M4 6h16l-2 14H6z M4 6l1-3h14l1 3 M9 11h6 M9 15h6"],
-  basket: ["买菜", "M4 10h16l-2 10H6z M8 10l4-7 4 7 M10 13v4 M14 13v4"],
-  home: ["住房", "M3 10l9-7 9 7 M5 10v10h14V10 M10 20v-6h4v6"],
-  bolt: ["水电", "M13 2L5 13h6l-1 9 9-12h-6z"],
-  phone: ["通讯", "M7 3h10v18H7z M10 17h4"],
-  cart: ["购物", "M3 4h2l3 11h9l3-8H6 M9 19h.01 M17 19h.01"],
-  shirt: ["服饰", "M8 4l4 2 4-2 5 4-3 4-2-1v9H8v-9l-2 1-3-4z"],
-  box: ["网购", "M4 7l8-4 8 4v10l-8 4-8-4z M4 7l8 4 8-4 M12 11v10 M8 5l8 4"],
-  screen: ["数码", "M3 4h18v12H3z M12 16v4 M8 20h8"],
-  train: ["公交地铁", "M6 4h12v13H6z M6 10h12 M8 17l-2 4 M16 17l2 4 M9 14h.01 M15 14h.01"],
-  car: ["汽车", "M5 10l2-5h10l2 5 M4 10h16v7H4z M6 17v2 M18 17v2 M7 13h2 M15 13h2"],
-  plane: ["旅行", "M3 11l18-7-7 17-3-7z M11 14l5-5"],
-  health: ["医疗", "M4 7h16v13H4z M9 7V4h6v3 M9 13h6 M12 10v6"],
-  heart: ["护理", "M12 20l-8-8a4.5 4.5 0 0 1 8-4 4.5 4.5 0 0 1 8 4z"],
-  game: ["游戏", "M8 8h8c3 0 5 7 4 10-1 2-4-1-5-2H9c-1 1-4 4-5 2-1-3 1-10 4-10 M7 12h4 M9 10v4 M15 12h1 M18 12h.01"],
-  film: ["影视", "M4 5h16v14H4z M4 9h16 M8 5l3 4 M13 5l3 4 M10 12l4 2-4 2z"],
-  music: ["音乐", "M9 17V6l10-2v11 M9 17c0 4-6 4-6 1 0-2 3-3 6-1 M19 15c0 4-6 4-6 1 0-2 3-3 6-1"],
-  book: ["学习", "M3 5c4-1 6 0 9 2 3-2 5-3 9-2v13c-4-1-6 0-9 2-3-2-5-3-9-2z M12 7v13"],
-  sport: ["运动", "M4 10v4 M7 7v10 M7 12h10 M17 7v10 M20 10v4"],
-  pet: ["宠物", "M12 12c3 0 6 5 5 7-1 2-4 0-5 0s-4 2-5 0c-1-2 2-7 5-7z M6 7c-2 0-2 4 0 4s2-4 0-4 M10 4c-2 0-2 4 0 4s2-4 0-4 M14 4c-2 0-2 4 0 4s2-4 0-4 M18 7c-2 0-2 4 0 4s2-4 0-4"],
-  people: ["家庭", "M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6 M3 20v-3a5 5 0 0 1 10 0v3 M16 11a3 3 0 1 0 0-6 M15 14a5 5 0 0 1 6 5"],
-  transfer: ["转账", "M4 8h16l-4-4 M20 16H4l4 4"],
-  tag: ["其他", "M3 4h9l8 8-8 8-9-9z M7 8h.01"],
-};
-const ICON_GROUPS = {
-  收入: ["salary", "award", "coins", "gift", "wallet"],
-  餐饮: ["food", "coffee", "snack", "basket"],
-  日常: ["home", "bolt", "phone", "heart"], 购物: ["cart", "shirt", "box", "screen"],
-  出行: ["train", "car", "plane"], 娱乐: ["game", "film", "music", "sport", "book"],
-  生活: ["health", "people", "pet", "transfer", "tag"],
-};
-const MARKS = {
-  food: "food", transport: "train", shopping: "cart", utilities: "bolt", medical: "health", entertainment: "game",
-  study: "book", transfer: "transfer", subscriptions: "screen", salary: "salary", bonus: "award",
-  freelance: "wallet", investment: "coins", gift: "gift", other_income: "tag",
-};
-/** 使用自绘轮廓图标，图标编号仅从本地字典取路径。 */
-function glyph(id, tone = "") {
-  const [, d] = Object.hasOwn(ICONS, id) ? ICONS[id] : ICONS.tag;
-  return '<span class="led-glyph ' + tone + '" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="' + d + '"/></svg></span>';
-}
+import { LEDGER_CATEGORY_TREE, LEDGER_UNKNOWN_CATEGORY, LEDGER_ICON_THEMES } from "./ledger-categories.js";
+import { glyph, ledgerIconName, LEDGER_ICONS } from "./ledger-icons.js";
 
+const BUILTIN = Object.fromEntries([...LEDGER_CATEGORY_TREE, LEDGER_UNKNOWN_CATEGORY].map((item) => [item.id, [item.name, item.color, item.icon, item.kind]]));
+const INCOME = new Set(LEDGER_CATEGORY_TREE.filter((item) => item.kind === "income").map((item) => item.id));
+const ICON_GROUPS = Object.fromEntries(LEDGER_ICON_THEMES.map((theme) => [theme.name, theme.icons]));
+const CHILD_ICONS = Object.fromEntries(LEDGER_CATEGORY_TREE.map((item) => [item.id, Object.fromEntries(item.children.map((child) => [child.name, child.icon]))]));
 const CUSTOM_COLORS = ["#367e74", "#aa5364", "#8a713e", "#6b6ab2", "#4884a3", "#ac6344"];
 const currency = new Intl.NumberFormat("zh-CN", { style: "currency", currency: "CNY" });
 const shortCurrency = new Intl.NumberFormat("zh-CN", { notation: "compact", maximumFractionDigits: 1, useGrouping: false });
@@ -90,14 +37,145 @@ function parseAmount(value, minimum = 1) {
   return amount >= minimum && amount <= 100000000 ? amount : null;
 }
 
-export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateCategory, saveCategory, saveExpense, deleteEntry, linkRefund, exportCsv, getLedgerTheme, setLedgerTheme, toast }) {
+/* ============ 资产模块（本地存档 dash-assets-v1） ============ */
+const ASSET_KEY = "dash-assets-v1";
+const ASSET_GROUPS = [
+  { id: "funds", name: "资金账户", short: "资金" },
+  { id: "credit", name: "信用卡账户", short: "信用卡" },
+  { id: "prepaid", name: "充值账户", short: "充值" },
+  { id: "invest", name: "投资理财", short: "投资理财" },
+  { id: "social", name: "社会保障账户", short: "社会保障" },
+  { id: "debt", name: "债务", short: "债务" },
+];
+/** [编号, 名称, 分组, 图标底色, 图标内字符]，按截图中的分类顺序排列。 */
+const ASSET_CATEGORIES = [
+  ["cash", "现金", "funds", "#4f6ef7", "¥"], ["wechat", "微信", "funds", "#07c160", "微"],
+  ["wechat_change", "微信零钱通", "funds", "#f5b400", "零"], ["alipay", "支付宝", "funds", "#1677ff", "支"],
+  ["yuebao", "余额宝", "funds", "#ff5a1f", "余"], ["yulibao", "余利宝", "funds", "#2b8cff", "利"],
+  ["xiaohebao", "小荷包", "funds", "#ff8a3d", "荷"], ["unionpay", "云闪付", "funds", "#e63946", "闪"],
+  ["bankcard", "银行卡", "funds", "#3b82f6", "卡"], ["qq_wallet", "QQ钱包", "funds", "#29b6f6", "Q"],
+  ["jd_finance", "京东金融", "funds", "#e1251b", "JD"], ["e_cny", "数字人民币", "funds", "#d32f2f", "¥"],
+  ["huawei_wallet", "华为钱包", "funds", "#f4511e", "华"], ["duoduo_wallet", "多多钱包", "funds", "#e02e24", "多"],
+  ["paypal", "Paypal", "funds", "#0070ba", "P"], ["other_fund", "其它", "funds", "#7c4dff", "其"],
+  ["creditcard", "信用卡", "credit", "#ff7043", "卡"], ["huabei", "花呗", "credit", "#2f8cff", "花"],
+  ["jiebei", "借呗", "credit", "#3b82f6", "借"], ["baitiao", "京东白条", "credit", "#e1251b", "JD"],
+  ["meituan_pay", "美团月付", "credit", "#ffc300", "美"], ["douyin_pay", "抖音月付", "credit", "#00d2d3", "抖"],
+  ["wechat_fenfu", "微信分付", "credit", "#8bc34a", "分"], ["other_credit", "其它信用卡", "credit", "#7c4dff", "其"],
+  ["phonebill", "话费", "prepaid", "#ff6d3b", "话"], ["utilities", "水电", "prepaid", "#2f8f8a", "水"],
+  ["mealcard", "饭卡", "prepaid", "#ff8a3d", "饭"], ["deposit", "押金", "prepaid", "#2f7bf6", "押"],
+  ["buscard", "公交卡", "prepaid", "#5b6b7c", "公"], ["membercard", "会员卡", "prepaid", "#ff7043", "会"],
+  ["gascard", "加油卡", "prepaid", "#7c4dff", "油"], ["petro_wallet", "石化钱包", "prepaid", "#e53935", "石"],
+  ["apple", "Apple", "prepaid", "#1e88e5", "A"], ["other_prepaid", "其它充值卡", "prepaid", "#2f7bf6", "其"],
+  ["stock", "股票", "invest", "#ff7a1a", "股"], ["fund", "基金", "invest", "#ff8a1a", "基"],
+  ["gold", "黄金", "invest", "#f5b400", "金"], ["forex", "外汇", "invest", "#1677ff", "$"],
+  ["futures", "期货", "invest", "#ff5722", "期"], ["bond", "债券", "invest", "#2f7bf6", "债"],
+  ["fixed_income", "固定收益", "invest", "#5b6cff", "固"], ["crypto", "加密货币", "invest", "#ff9800", "₿"],
+  ["other_invest", "其它理财", "invest", "#2f7bf6", "其"],
+  ["provident_fund", "公积金", "social", "#7c4dff", "公"], ["pension_pool", "统筹养老保险", "social", "#ff7a1a", "养"],
+  ["pension_personal", "个人养老保险", "social", "#ff8a1a", "个"], ["medical_insurance", "医保", "social", "#5b6cff", "医"],
+  ["unemployment_insurance", "失业保险", "social", "#4f6ef7", "失"], ["injury_insurance", "工伤保险", "social", "#1677ff", "工"],
+  ["maternity_insurance", "生育保险", "social", "#ec5b8c", "生"], ["annuity", "企业年金", "social", "#334e8c", "企"],
+  ["lend_out", "借出", "debt", "#e53950", "↑"], ["borrow_in", "借入", "debt", "#1db954", "↓"],
+];
+const ASSET_CATEGORY_MAP = Object.fromEntries(ASSET_CATEGORIES.map((item) => [item[0], item]));
+const ASSET_GROUP_MAP = Object.fromEntries(ASSET_GROUPS.map((item) => [item.id, item]));
+/** 币种：[代码, 符号, 折算人民币汇率]。 */
+const ASSET_CURRENCIES = {
+  CNY: ["CNY", "¥", 1], MOP: ["MOP", "MOP$", 0.83], HKD: ["HKD", "HK$", 0.92],
+  USD: ["USD", "$", 7.2], EUR: ["EUR", "€", 7.8], JPY: ["JPY", "¥", 0.048],
+  GBP: ["GBP", "£", 9.1], TWD: ["TWD", "NT$", 0.23], KRW: ["KRW", "₩", 0.0053],
+};
+const assetIsLiability = (category) => category === "borrow_in" || ASSET_CATEGORY_MAP[category]?.[2] === "credit";
+const assetAmount = (cents, currency = "CNY") => {
+  const cur = ASSET_CURRENCIES[currency] ?? ASSET_CURRENCIES.CNY;
+  return (cents < 0 ? "-" : "") + cur[1] + (Math.abs(cents) / 100).toFixed(2);
+};
+const assetToCny = (cents, currency) => Math.round(cents * (ASSET_CURRENCIES[currency]?.[2] ?? 1));
+const shanghaiToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
+
+/** 资产余额允许负数（例如透支或欠款账户），最多两位小数。 */
+function parseAssetAmount(value) {
+  value = String(value ?? "").normalize("NFKC").trim().replace(/,/g, "");
+  if (!/^-?(?:\d{1,9}(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
+  const negative = value.startsWith("-");
+  const [yuan, cents = ""] = value.replace("-", "").split(".");
+  const amount = Number(yuan || 0) * 100 + Number(cents.padEnd(2, "0"));
+  if (!Number.isFinite(amount) || amount > 100000000000) return null;
+  return negative ? -amount : amount;
+}
+
+function normalizeAssetState(raw) {
+  const base = { accounts: [], hiddenGroups: [], debtEnabled: true, installmentInLiabilities: true,
+    hideAmounts: false, snapshots: [] };
+  if (!raw || typeof raw !== "object") return base;
+  const accounts = Array.isArray(raw.accounts) ? raw.accounts.filter((item) => item && ASSET_CATEGORY_MAP[item.category])
+    .map((item, index) => ({
+      id: Number.isInteger(item.id) && item.id > 0 ? item.id : index + 1,
+      category: item.category,
+      name: typeof item.name === "string" && item.name.trim() ? item.name.slice(0, 40) : ASSET_CATEGORY_MAP[item.category][1],
+      balanceCents: Number.isFinite(item.balanceCents) ? Math.trunc(item.balanceCents) : 0,
+      currency: Object.hasOwn(ASSET_CURRENCIES, item.currency) ? item.currency : "CNY",
+      includeInTotal: item.includeInTotal !== false,
+      note: typeof item.note === "string" ? item.note.slice(0, 200) : "",
+      hidden: !!item.hidden,
+      createdAt: item.createdAt ?? null,
+      updatedAt: item.updatedAt ?? null,
+    })) : [];
+  const hiddenGroups = Array.isArray(raw.hiddenGroups)
+    ? raw.hiddenGroups.filter((id) => ASSET_GROUP_MAP[id] && id !== "debt") : [];
+  const snapshots = Array.isArray(raw.snapshots) ? raw.snapshots.filter((item) => item && typeof item.date === "string"
+    && Number.isFinite(item.net)).map((item) => ({ date: item.date, net: Math.trunc(item.net),
+    assets: Math.trunc(item.assets ?? 0), liabilities: Math.trunc(item.liabilities ?? 0) })).slice(-60) : [];
+  return { accounts, hiddenGroups, debtEnabled: raw.debtEnabled !== false,
+    installmentInLiabilities: raw.installmentInLiabilities !== false,
+    hideAmounts: !!raw.hideAmounts, snapshots };
+}
+
+/** 按当前开关计算净资产、总资产、总负债和借入借出，金额统一折算为人民币分。 */
+function assetSummary(state) {
+  let totalAssets = 0, totalLiabilities = 0, lendOut = 0, borrowIn = 0, assetCount = 0, liabilityCount = 0;
+  for (const account of state.accounts) {
+    if (account.hidden) continue;
+    const group = ASSET_CATEGORY_MAP[account.category]?.[2];
+    if (!group || state.hiddenGroups.includes(group)) continue;
+    if (group === "debt" && !state.debtEnabled) continue;
+    const cny = assetToCny(account.balanceCents, account.currency);
+    const liability = assetIsLiability(account.category);
+    if (account.category === "lend_out") lendOut += Math.max(0, cny);
+    if (account.category === "borrow_in") borrowIn += Math.max(0, Math.abs(cny));
+    if (liability) {
+      liabilityCount += 1;
+      if (account.includeInTotal === false) continue;
+      if (group === "credit" && !state.installmentInLiabilities) continue;
+      totalLiabilities += Math.abs(cny);
+    } else {
+      assetCount += 1;
+      if (account.includeInTotal !== false) totalAssets += cny;
+    }
+  }
+  return { totalAssets, totalLiabilities, net: totalAssets - totalLiabilities, lendOut, borrowIn, assetCount, liabilityCount };
+}
+
+/** 每次资产变动记录当日快照，供趋势图使用。 */
+function recordAssetSnapshot(state) {
+  const summary = assetSummary(state);
+  const today = shanghaiToday();
+  const snapshots = (state.snapshots ?? []).filter((item) => item.date !== today);
+  snapshots.push({ date: today, net: summary.net, assets: summary.totalAssets, liabilities: summary.totalLiabilities });
+  snapshots.sort((a, b) => a.date.localeCompare(b.date));
+  return { ...state, snapshots: snapshots.slice(-60) };
+}
+
+export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateCategory, saveCategory, saveExpense, deleteEntry, linkRefund, exportCsv, getLedgerTheme, setLedgerTheme, storeGet, storeSet, toast }) {
   let data = null, loading = false, failed = false, request = 0;
   let scope = "month", basis = "net", categoryKind = "expense", calendarMonth = null;
   let detail = {}, query = "", offset = 0;
   let chartDate = null, allCategories = false;
-  let detailOnly = false, continueReview = false, overviewScroll = 0;
+  let tab = "bills", continueReview = false, overviewScroll = 0;
   let sheet = null, saving = false, issue = "", searchTimer, composing = false, dialogTrigger;
   let budgetMode = "salary";
+  let assetState = normalizeAssetState(storeGet?.(ASSET_KEY));
+  const assetCollapsed = new Set();
   try {
     if (localStorage.getItem("dash-ledger-basis") === "gross") basis = "gross";
     if (localStorage.getItem("dash-ledger-budget-mode") === "custom") budgetMode = "custom";
@@ -105,10 +183,9 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
 
   /** 二级分类沿用一级的图标和收支类型，自定义分类用独立编号保留原显示。 */
   function categories() {
-    const builtins = Object.entries(BUILTIN).flatMap(([id, [name, color]]) => {
-      const icon = MARKS[id] || "tag", kind = INCOME.has(id) ? "income" : "expense";
+    const builtins = Object.entries(BUILTIN).flatMap(([id, [name, color, icon, kind]]) => {
       const children = (data?.categoryCatalog?.[id] ?? []).flatMap((group) => group.children.map((label) =>
-        [id + ":" + label, [label, color, icon, kind, id]]));
+        [id + ":" + label, [label, color, CHILD_ICONS[id]?.[label] ?? icon, kind, id]]));
       return [[id, [name, color, icon, kind]], ...children];
     });
     const custom = (data?.customCategories ?? []).map((item, i) => [item.id, [item.name, CUSTOM_COLORS[i % CUSTOM_COLORS.length], item.icon ?? "tag", item.kind ?? "expense"]]);
@@ -177,12 +254,14 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     const next = template.content.firstElementChild;
     const openGroup = page.querySelector("[data-led-category][open]");
     if (openGroup) next.querySelector('[data-led-category="' + CSS.escape(openGroup.dataset.ledCategory) + '"]')?.setAttribute("open", "");
-    if (page.dataset.ledView === next.dataset.ledView && page.querySelector("#ledgerRows")) {
+    if (page.dataset.ledView === next.dataset.ledView && page.dataset.ledTab === next.dataset.ledTab) {
       for (const region of next.querySelectorAll("[data-led-region]")) {
         const current = page.querySelector('[data-led-region="' + region.dataset.ledRegion + '"]');
-        if (!current.isEqualNode(region)) current.replaceWith(region);
+        if (current && !current.isEqualNode(region)) current.replaceWith(region);
       }
-      updateEntryRows(page.querySelector("#ledgerRows"), next.querySelector("#ledgerRows"));
+      const currentRows = page.querySelector("#ledgerRows"), nextRows = next.querySelector("#ledgerRows");
+      if (currentRows && nextRows) updateEntryRows(currentRows, nextRows);
+      else if (currentRows || nextRows) page.replaceWith(next);
     } else {
       page.replaceWith(next);
     }
@@ -194,18 +273,15 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     if (Math.abs(scroller.scrollTop - top) > 0.5) scroller.scrollTo({ top, behavior: "instant" });
   }
 
-  /** 切换明细和总览，保留筛选条件，并在返回总览时回到进入前的位置。 */
-  function showDetailView(only) {
-    const page = document.getElementById("ledgerPage");
-    const scroller = ledgerScroller(page);
-    const search = page.querySelector("#ledgerSearch").value;
-    if (only) overviewScroll = scroller.scrollTop;
-    detailOnly = only;
+  /** 切换记账子模块，整页重建后把焦点还给对应标签。 */
+  function switchTab(next, { scroll = false } = {}) {
+    if (!["bills", "stats", "assets", "mine"].includes(next)) return;
+    tab = next;
     renderPage(false);
-    document.getElementById("ledgerSearch").value = search;
-    if (only) document.getElementById("ledgerPage").scrollIntoView({ block: "start", behavior: "instant" });
-    else scroller.scrollTo({ top: overviewScroll, behavior: "instant" });
-    document.querySelector(only ? '[data-act="led-overview"]' : '[data-act="led-details"]')?.focus({ preventScroll: true });
+    const page = document.getElementById("ledgerPage");
+    if (!page) return;
+    if (scroll) page.scrollIntoView({ block: "start", behavior: "instant" });
+    document.querySelector('[data-act="led-tab"][data-key="' + next + '"]')?.focus({ preventScroll: true });
   }
 
   /** 读取当前筛选页，迟到的请求不会覆盖较新的筛选。 */
@@ -236,9 +312,12 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     if (scroll && !failed) document.getElementById("ledgerEntries")?.scrollIntoView({ block: "start" });
   }
 
-  /** 切换明细日期或类别后回到第一页。 */
+  /** 切换明细日期或类别后回到第一页，并停在账单子模块。 */
   function openDetails(next, scroll = false) {
     detail = next; offset = 0;
+    const changed = tab !== "bills";
+    tab = "bills";
+    if (changed) renderPage(false);
     load({ scroll });
   }
 
@@ -280,8 +359,8 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       document.getElementById("ledgerIconChoices").innerHTML = iconChoices();
     }
     const id = e.target.form?.id;
-    if (sheet && e.target.name && (id === "ledgerExpenseForm" || id === "ledgerEntryFieldForm" || id === "ledgerCategoryForm" || id === "ledgerFilterForm" || id === "ledgerBudgetForm")) {
-      sheet[e.target.name] = e.target.value;
+    if (sheet && e.target.name && (id === "ledgerExpenseForm" || id === "ledgerEntryFieldForm" || id === "ledgerCategoryForm" || id === "ledgerFilterForm" || id === "ledgerBudgetForm" || id === "ledgerAssetForm")) {
+      sheet[e.target.name] = e.target.type === "checkbox" ? e.target.checked : e.target.value;
       if (id === "ledgerBudgetForm" && (e.target.name === "from" || e.target.name === "to")) {
         document.getElementById("ledgerBudgetDays").textContent = budgetDaysLabel(sheet.from, sheet.to);
       }
@@ -292,13 +371,20 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     e.preventDefault();
     if (saving) return;
     if (e.target.id === "ledgerFieldDialog") cancelEntryField();
-    else if (sheet.fromSettings) openSheet({ type: "settings" });
+    else if (sheet.fromSettings) backToMine();
     else if (sheet.returnEntry) openSheet({ type: "entry", entry: sheet.returnEntry });
     else closeSheet();
   }, true);
   document.addEventListener("keydown", (e) => {
     if (e.target.id === "ledgerCategorySearch" && e.key === "Enter" && !e.isComposing) e.preventDefault();
   });
+
+  /** 关闭弹窗并回到「我的」子模块。 */
+  function backToMine() {
+    sheet = null; tab = "mine";
+    renderDialog();
+    renderPage(false);
+  }
 
   /** 打开记账弹窗，保留页面上的账目和滚动位置。 */
   function openSheet(next) { sheet = next; issue = ""; renderDialog(true); }
@@ -327,7 +413,9 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     }
     if (!afterReload) {
       saving = false;
-      sheet = sheet?.fromSettings ? { type: "settings" } : null;
+      const fromSettings = sheet?.fromSettings;
+      sheet = null;
+      if (fromSettings) { tab = "mine"; renderPage(false); }
     }
     after?.(result);
     if (!sheet) renderDialog();
@@ -612,14 +700,14 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     const filterButton = '<button type="button" class="led-quiet" data-act="led-filter" aria-haspopup="dialog">筛选'
       + (filterCount ? ' · ' + filterCount : '') + '</button>';
     return '<section class="paper led-card" id="ledgerEntries" aria-label="账单明细"' + (loading ? ' aria-busy="true"' : '') + '>'
-      + (detailOnly ? '' : '<div class="led-card-head" data-led-region="entries-head"><h2>明细</h2>' + filterButton + '</div>')
+      + '<div class="led-card-head" data-led-region="entries-head"><h2>明细</h2>' + filterButton + '</div>'
       + '<div class="led-search"><label class="led-search-box"><input id="ledgerSearch" type="search" maxlength="80" value="' + esc(query)
       + '" placeholder="搜商家、渠道或备注" aria-label="搜索明细" autocomplete="off"></label></div>'
       + '<div data-led-region="entry-filters"><div class="led-filter-bar">'
       + switches("led-filter-kind", [["all","全部"],["expense","支出"],["income","收入"]], detail.kind ?? "all")
       + '<div class="led-head-actions">'
-      + (detailOnly ? '<button type="button" class="led-quiet led-review-filter" data-act="led-review-filter" aria-pressed="'
-        + (detail.category === "unknown") + '">待分类</button>' + filterButton : '')
+      + '<button type="button" class="led-quiet led-review-filter" data-act="led-review-filter" aria-pressed="'
+        + (detail.category === "unknown") + '">待分类</button>'
       + (pending ? '<button type="button" class="led-quiet led-refund-action" data-act="led-refunds" aria-haspopup="dialog">退款待核对 · ' + pending + '</button>' : '')
       + '</div></div>'
       + '<div class="led-detail-range"><span>' + esc(description) + '</span>'
@@ -756,13 +844,15 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     renderDialog();
   }
 
-  /** 分类图标支持按主题浏览；输入关键字时跨主题搜索。 */
+  /** 分类图标按参考应用的主题分组浏览；输入关键字时跨主题搜索。 */
   function iconChoices() {
     const query = (sheet.iconQuery ?? "").trim().toLowerCase();
-    const options = query ? Object.keys(ICONS).filter((id) => (ICONS[id][0] + " " + id).toLowerCase().includes(query))
-      : ICON_GROUPS[sheet.iconGroup ?? "餐饮"];
+    const themes = Object.entries(ICON_GROUPS);
+    const options = query
+      ? [...new Set(themes.flatMap(([, ids]) => ids))].filter((id) => (ledgerIconName(id) + " " + id).toLowerCase().includes(query))
+      : (ICON_GROUPS[sheet.iconGroup] ?? themes[0]?.[1] ?? []);
     return options.map((id) => '<button type="button" data-act="led-icon" data-key="' + id + '" aria-pressed="' + (sheet.icon === id) + '">'
-      + glyph(id) + '<span>' + ICONS[id][0] + '</span></button>').join("") || '<p class="led-none">未找到图标。</p>';
+      + glyph(id) + '<span>' + esc(ledgerIconName(id)) + '</span></button>').join("") || '<p class="led-none">未找到图标。</p>';
   }
 
   /** 以当前范围和选项打开明细筛选，取消时保留原筛选。 */
@@ -775,73 +865,65 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       max: detail.maxCents == null ? "" : (detail.maxCents / 100).toFixed(2) });
   }
 
-  /** 按层级绘制分类选择器，每次只显示当前层，避免子分类向下堆叠。 */
+  /** 分类选择器：左侧一级主题，右侧该主题下的图标条目网格；搜索时跨主题查找。 */
   function categoryChoices(kind) {
     const map = categories();
     const terms = (sheet.categoryQuery ?? "").normalize("NFKC").toLowerCase().trim().split(/\s+/).filter(Boolean);
     const matches = (...labels) => terms.every((term) => labels.join(" ").normalize("NFKC").toLowerCase().includes(term));
-    const option = (id, text, detail = "") => {
+    const roots = Object.keys(BUILTIN).filter((id) => id !== "unknown" && (!kind || map[id][3] === kind));
+    const custom = (data.customCategories ?? []).filter((item) => !kind || map[item.id][3] === kind);
+    const tile = (id, text, detail = "") => {
       const selected = sheet.category === id;
-      return '<button type="button" class="led-pick' + (selected ? ' current' : '') + '" data-act="led-pick" data-key="'
-        + esc(id) + '" aria-pressed="' + selected + '"><span>' + esc(text) + '</span>'
+      const icon = map[id]?.[2] ?? "tag";
+      return '<button type="button" class="led-cat-tile' + (selected ? ' current' : '') + '" data-act="led-pick" data-key="'
+        + esc(id) + '" aria-pressed="' + selected + '">' + glyph(icon) + '<span>' + esc(text) + '</span>'
         + (detail ? '<small>' + esc(detail) + '</small>' : '') + '</button>';
     };
-    const back = (key, label) => '<button type="button" class="led-category-back" data-act="led-category-back" data-key="'
-      + esc(key) + '">‹ ' + esc(label) + '</button>';
-    const roots = Object.keys(BUILTIN).filter((id) => !kind || map[id][3] === kind);
-    const custom = (data.customCategories ?? []).filter((item) => !kind || map[item.id][3] === kind);
-    const parentId = sheet.categoryParent ?? "";
-    const groupIndex = sheet.categoryGroup == null ? "" : String(sheet.categoryGroup);
-
+    const customTiles = custom.map((item) => tile(item.id, item.name, "自定义分类"));
     if (terms.length) {
       const results = [];
       roots.forEach((id) => {
         const [label] = map[id];
-        if (matches(label)) results.push(option(id, (sheet.type === "filter" ? "全部" : "只选") + label, "一级分类"));
-        (data.categoryCatalog?.[id] ?? []).forEach(({ name, children }) => children.forEach((child) => {
-          if (matches(label, name, child)) results.push(option(id + ":" + child, child, label + " / " + name));
+        if (matches(label)) results.push(tile(id, (sheet.type === "filter" ? "全部" : "只选") + label, "一级分类"));
+        (data?.categoryCatalog?.[id] ?? []).forEach(({ children }) => children.forEach((child) => {
+          if (matches(label, child)) results.push(tile(id + ":" + child, child, label));
         }));
       });
-      custom.forEach((item) => { if (matches("自定义分类", item.name)) results.push(option(item.id, item.name, "自定义分类")); });
-      return results.length ? '<div class="led-category-level"><p class="led-category-hint">搜索结果</p>' + results.join("") + '</div>'
+      custom.forEach((item) => { if (matches("自定义分类", item.name)) results.push(tile(item.id, item.name, "自定义分类")); });
+      return results.length ? '<div class="led-cat-results"><p class="led-category-hint">搜索结果</p><div class="led-cat-grid">' + results.join("") + '</div></div>'
         : '<p class="led-none">没有找到分类，请换个关键词。</p>';
     }
-
-    if (!parentId) {
-      const rootButtons = roots.map((id) => {
-        const [label, , icon, tone] = map[id];
-        const count = (data.categoryCatalog?.[id] ?? []).reduce((sum, group) => sum + group.children.length, 0);
-        return '<button type="button" class="led-category-level-button" data-act="led-category-parent" data-key="' + esc(id) + '">'
-          + glyph(icon, tone) + '<span><b>' + esc(label) + '</b><small>' + count + ' 个子分类</small></span><i>›</i></button>';
-      }).join("");
-      const customButtons = custom.map((item) => option(item.id, item.name, "自定义分类")).join("");
-      return '<div class="led-category-level"><p class="led-category-hint">先选择一级分类</p>'
-        + (sheet.type === "filter" ? option("", "全部分类", "不限定分类") : "") + rootButtons
-        + (customButtons ? '<p class="led-category-hint">自定义分类</p>' + customButtons : "") + '</div>';
+    const selectedParent = sheet.category
+      ? (map[sheet.category]?.[4] ?? (custom.some((item) => item.id === sheet.category) ? "__custom__" : sheet.category)) : "";
+    const active = sheet.categoryParent === "__custom__" || sheet.categoryParent === undefined
+      ? (selectedParent === "__custom__" && custom.length ? "__custom__" : roots.includes(sheet.categoryParent) ? sheet.categoryParent : roots.includes(selectedParent) ? selectedParent : roots[0] ?? "")
+      : roots.includes(sheet.categoryParent) ? sheet.categoryParent : roots[0] ?? "";
+    const side = roots.map((id) => {
+      const [label] = map[id];
+      return '<button type="button" class="led-cat-side-button' + (id === active ? ' active' : '') + '" data-act="led-category-parent" data-key="'
+        + esc(id) + '" aria-pressed="' + (id === active) + '">' + esc(label) + '</button>';
+    }).join("") + (custom.length ? '<button type="button" class="led-cat-side-button' + (active === "__custom__" ? ' active' : '')
+      + '" data-act="led-category-parent" data-key="__custom__" aria-pressed="' + (active === "__custom__") + '">自定义</button>' : "");
+    if (active === "__custom__") {
+      return '<div class="led-cat-panel"><nav class="led-cat-side" aria-label="分类主题">' + side + '</nav>'
+        + '<div class="led-cat-main"><div class="led-cat-grid" role="group" aria-label="自定义分类">'
+        + (sheet.type === "filter" ? tile("", "全部分类", "不限定分类") : "") + customTiles.join("") + '</div></div></div>';
     }
-
-    const [parentLabel, , parentIcon, parentTone] = map[parentId] ?? BUILTIN.unknown;
-    const groups = data.categoryCatalog?.[parentId] ?? [];
-    if (groupIndex === "") {
-      const groupButtons = groups.map((group, index) => '<button type="button" class="led-category-level-button" data-act="led-category-group" data-key="'
-        + esc(parentId + "|" + index) + '">' + glyph(parentIcon, parentTone) + '<span><b>' + esc(group.name)
-        + '</b><small>' + group.children.length + ' 个子分类</small></span><i>›</i></button>').join("");
-      return '<div class="led-category-level">' + back("", "全部一级分类")
-        + '<div class="led-category-level-title">' + glyph(parentIcon, parentTone) + '<b>' + esc(parentLabel) + '</b></div>'
-        + option(parentId, (sheet.type === "filter" ? "全部" : "只选") + parentLabel, "使用一级分类") + groupButtons + '</div>';
-    }
-
-    const group = groups[Number(groupIndex)];
-    if (!group) return '<p class="led-none">这个分类暂时没有子分类。</p>';
-    return '<div class="led-category-level">' + back(parentId, parentLabel)
-      + '<div class="led-category-level-title"><b>' + esc(parentLabel) + '</b><span>/ ' + esc(group.name) + '</span></div>'
-      + group.children.map((child) => option(parentId + ":" + child, child)).join("") + '</div>';
+    const [rootLabel] = map[active] ?? BUILTIN.unknown;
+    const children = (data?.categoryCatalog?.[active] ?? []).flatMap((group) => group.children);
+    const tiles = [
+      ...(sheet.type === "filter" ? [tile("", "全部分类", "不限定分类")] : []),
+      tile(active, (sheet.type === "filter" ? "全部" : "只选") + rootLabel, "一级分类"),
+      ...children.map((child) => tile(active + ":" + child, child)),
+    ].join("");
+    return '<div class="led-cat-panel"><nav class="led-cat-side" aria-label="分类主题">' + side + '</nav>'
+      + '<div class="led-cat-main"><div class="led-cat-grid" role="group" aria-label="' + esc(rootLabel) + '分类">' + tiles + '</div></div></div>';
   }
 
   /** 修改分类时直接显示选择器，填写表单时把同一选择器折叠在分类字段里。 */
   function categoryPicker(kind, expanded = false) {
     const choices = '<div class="led-category-picker"><input type="search" id="ledgerCategorySearch" aria-label="搜索分类"'
-      + ' placeholder="搜索分类，如 咖啡、网约车" value="' + esc(sheet.categoryQuery ?? "") + '">'
+      + ' placeholder="搜索分类，如 咖啡、奶茶" value="' + esc(sheet.categoryQuery ?? "") + '">'
       + '<div class="led-picker-scroll" id="ledgerCategoryResults" data-kind="' + kind + '">' + categoryChoices(kind) + '</div></div>';
     if (sheet.type === "pick" || sheet.editField === "category") return choices;
     const label = sheet.category ? categoryPath(categories(), sheet.category)
@@ -857,7 +939,6 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     sheet.category = id;
     sheet.categoryQuery = "";
     sheet.categoryParent = "";
-    sheet.categoryGroup = "";
     const field = document.getElementById("ledgerCategoryField");
     if (!field) {
       renderDialog();
@@ -873,13 +954,301 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     field.querySelector("summary").focus({ preventScroll: true });
   }
 
+  /* ---------- 资产模块 ---------- */
+  function assetIcon(category) {
+    const cat = ASSET_CATEGORY_MAP[category] ?? ASSET_CATEGORY_MAP.other_fund;
+    return '<span class="asset-ic" style="--asset-color:' + cat[3] + '" aria-hidden="true"><b>' + esc(cat[4]) + '</b></span>';
+  }
+
+  const UI_ICON_PATHS = {
+    chevD: "M6 9l6 6 6-6", chevR: "M9 6l6 6-6 6", eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z",
+    eyeOff: "M3 3l18 18 M10 5a10 10 0 0 1 12 7 18 18 0 0 1-3 4 M6 7a18 18 0 0 0-4 5s4 7 10 7c2 0 4-1 5-2",
+    dots: "M5 12h.01 M12 12h.01 M19 12h.01", plus: "M12 5v14 M5 12h14",
+  };
+  function iconSvg(id) {
+    return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'
+      + (UI_ICON_PATHS[id] ?? LEDGER_ICONS[id]?.[1] ?? LEDGER_ICONS.tag[1]) + '"/></svg>';
+  }
+
+  function saveAssetState(next, message) {
+    assetState = recordAssetSnapshot(normalizeAssetState(next));
+    storeSet?.(ASSET_KEY, assetState);
+    if (message) toast(message);
+    renderPage();
+  }
+
+  function openAssetForm(account = null, category = null) {
+    const cat = category || account?.category || "cash";
+    openSheet({
+      type: "asset-form", id: account?.id ?? null, category: cat,
+      name: account?.name ?? ASSET_CATEGORY_MAP[cat][1],
+      amount: account ? (account.balanceCents / 100).toFixed(2) : "",
+      currency: account?.currency ?? "CNY", includeInTotal: account?.includeInTotal !== false,
+      note: account?.note ?? "", hidden: !!account?.hidden, confirmDelete: false,
+    });
+  }
+
+  function assetTrendSvg() {
+    const snapshots = assetState.snapshots.length ? assetState.snapshots.slice(-14)
+      : [{ date: shanghaiToday(), net: assetSummary(assetState).net }];
+    const values = snapshots.map((item) => item.net);
+    const min = Math.min(...values), max = Math.max(...values), span = max - min || 1;
+    const width = 300, height = 64, pad = 7;
+    const points = values.map((value, index) => [
+      values.length === 1 ? width / 2 : pad + ((width - pad * 2) * index) / (values.length - 1),
+      height - pad - ((height - pad * 2) * (value - min)) / span,
+    ]);
+    const line = points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+    const area = points.length > 1
+      ? 'M' + points[0][0].toFixed(1) + ',' + height + ' L' + points.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' L')
+        + ' L' + points[points.length - 1][0].toFixed(1) + ',' + height + ' Z' : '';
+    return '<svg class="asset-spark" viewBox="0 0 ' + width + ' ' + height + '" preserveAspectRatio="none" role="img" aria-label="资产趋势">'
+      + '<defs><linearGradient id="assetSparkFill" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="currentColor" stop-opacity=".28"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>'
+      + (area ? '<path d="' + area + '" fill="url(#assetSparkFill)"/>' : '')
+      + '<polyline points="' + line + '" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
+      + (points.length === 1 ? '<circle cx="' + points[0][0] + '" cy="' + points[0][1] + '" r="4" fill="currentColor"/>' : '')
+      + '</svg>';
+  }
+
+  /** 资产总览：净资产、趋势、借入借出和按分组折叠的账户列表。 */
+  function assetViewHtml() {
+    const state = assetState, summary = assetSummary(state), hide = state.hideAmounts;
+    const shown = (cents) => hide ? "••••" : assetAmount(cents, "CNY");
+    const accounts = state.accounts.filter((account) => !account.hidden
+      && !state.hiddenGroups.includes(ASSET_CATEGORY_MAP[account.category]?.[2])
+      && (state.debtEnabled || ASSET_CATEGORY_MAP[account.category]?.[2] !== "debt"));
+    const groups = ASSET_GROUPS.filter((group) => !state.hiddenGroups.includes(group.id)
+      && (state.debtEnabled || group.id !== "debt"))
+      .map((group) => ({ group, accounts: accounts.filter((account) => ASSET_CATEGORY_MAP[account.category][2] === group.id) }))
+      .filter((item) => item.accounts.length);
+    const groupHtml = groups.map(({ group, accounts: rows }) => {
+      const total = rows.reduce((sum, account) => sum + (assetIsLiability(account.category)
+        ? -Math.abs(assetToCny(account.balanceCents, account.currency)) : assetToCny(account.balanceCents, account.currency)), 0);
+      const collapsed = assetCollapsed.has(group.id);
+      return '<section class="asset-group-card">'
+        + '<button type="button" class="asset-group-head" data-act="led-asset-group-toggle" data-key="' + group.id
+        + '" aria-expanded="' + (!collapsed) + '"><span class="asset-group-name">' + esc(group.short)
+        + '</span><span class="asset-group-total">' + shown(total) + '</span>'
+        + '<span class="asset-chev' + (collapsed ? '' : ' open') + '">' + iconSvg('chevD') + '</span></button>'
+        + (collapsed ? '' : '<div class="asset-rows">' + rows.map((account) => {
+          const liability = assetIsLiability(account.category);
+          const display = liability ? -Math.abs(account.balanceCents) : account.balanceCents;
+          return '<button type="button" class="asset-row" data-act="led-asset-open" data-key="' + account.id + '">'
+            + assetIcon(account.category) + '<span class="asset-row-name">' + esc(account.name) + '</span>'
+            + '<span class="asset-row-amount' + (liability ? ' is-liability' : '') + '">' + (hide ? "••••" : assetAmount(display, account.currency)) + '</span>'
+            + '</button>';
+        }).join('') + '</div>') + '</section>';
+    }).join('');
+    const hiddenCount = state.accounts.filter((account) => account.hidden).length;
+    const rate = summary.totalAssets > 0 ? (summary.totalLiabilities / summary.totalAssets * 100).toFixed(2) : "0.00";
+    return '<div class="asset-view" data-led-region="asset-view">'
+      + '<section class="asset-hero">'
+      + '<div class="asset-net-label"><span>净资产</span><button type="button" class="asset-eye" data-act="led-asset-eye" aria-label="'
+      + (hide ? "显示金额" : "隐藏金额") + '" aria-pressed="' + hide + '">' + iconSvg(hide ? "eyeOff" : "eye") + '</button></div>'
+      + '<div class="asset-net-value">' + shown(summary.net) + '</div>'
+      + '<div class="asset-net-split"><div><small>总资产</small><b>' + shown(summary.totalAssets) + '</b></div>'
+      + '<div><small>总负债</small><b>' + (summary.totalLiabilities ? shown(summary.totalLiabilities) : "无") + '</b></div></div>'
+      + '</section>'
+      + '<section class="asset-card asset-trend"><div class="asset-card-head"><h2>资产趋势</h2>'
+      + '<button type="button" class="asset-dots" data-act="led-asset-more" aria-label="更多">' + iconSvg('dots') + '</button></div>'
+      + '<div class="asset-spark-wrap' + (hide ? ' is-hidden' : '') + '">' + assetTrendSvg() + '</div>'
+      + '<div class="asset-trend-meta"><span>' + summary.assetCount + ' 项资产 <i>|</i> ' + summary.liabilityCount + ' 项负债</span>'
+      + '<span>负债率 <b>' + rate + '%</b></span></div></section>'
+      + (state.debtEnabled ? '<section class="asset-card asset-loans">'
+        + '<div class="asset-loan"><span class="asset-loan-ic">↓</span><div><small>总借入</small><b>' + shown(summary.borrowIn) + '</b></div></div>'
+        + '<i class="asset-loan-divider"></i>'
+        + '<div class="asset-loan"><span class="asset-loan-ic out">↑</span><div><small>总借出</small><b>' + shown(summary.lendOut) + '</b></div></div>'
+        + '</section>' : '')
+      + (groupHtml || '<section class="asset-card asset-empty"><div class="asset-empty-icon">' + iconSvg('wallet') + '</div>'
+        + '<h3>还没有资产账户</h3><p>添加现金、银行卡或投资账户，开始记录你的资产。</p>'
+        + '<button type="button" class="btn primary" data-act="led-asset-add">添加资产</button></section>')
+      + (hiddenCount ? '<button type="button" class="asset-hidden-hint" data-act="led-asset-more-hidden">已隐藏 ' + hiddenCount + ' 项资产</button>' : '')
+      + '</div>';
+  }
+
+  function assetPickHtml() {
+    const groups = ASSET_GROUPS.filter((group) => group.id !== "debt" || assetState.debtEnabled);
+    return '<div class="asset-pick">' + groups.map((group) => {
+      const cats = ASSET_CATEGORIES.filter((cat) => cat[2] === group.id);
+      return '<section class="asset-pick-section"><h3>' + esc(group.name) + '</h3><div class="asset-pick-grid">'
+        + cats.map((cat) => '<button type="button" class="asset-pick-item' + (sheet.category === cat[0] ? ' current' : '')
+          + '" data-act="led-asset-pick" data-key="' + cat[0] + '" aria-pressed="' + (sheet.category === cat[0]) + '">'
+          + assetIcon(cat[0]) + '<span>' + esc(cat[1]) + '</span></button>').join('')
+        + '</div></section>';
+    }).join('') + '</div>';
+  }
+
+  function assetFormHtml() {
+    const cat = ASSET_CATEGORY_MAP[sheet.category] ?? ASSET_CATEGORY_MAP.cash;
+    const liability = assetIsLiability(sheet.category);
+    const options = Object.entries(ASSET_CURRENCIES).map(([code, cur]) => '<option value="' + code + '"'
+      + (sheet.currency === code ? ' selected' : '') + '>' + code + ' · ' + cur[1] + '</option>').join('');
+    return '<form class="led-form asset-form" id="ledgerAssetForm">'
+      + '<button type="button" class="asset-type-row" data-act="led-asset-type"><span>账户类型</span>'
+      + '<span class="asset-type-value">' + assetIcon(sheet.category) + '<b>' + esc(cat[1]) + '</b>' + iconSvg('chevR') + '</span></button>'
+      + '<label>账户名称<input name="name" maxlength="40" required value="' + esc(sheet.name ?? cat[1]) + '"></label>'
+      + '<label>' + (liability ? "欠款金额" : "账户余额") + '<input name="amount" inputmode="decimal" autocomplete="off" maxlength="16" placeholder="'
+      + (liability ? "输入欠款金额" : "输入余额，可为负数") + '" value="' + esc(sheet.amount ?? "") + '"></label>'
+      + '<label>币种<select name="currency">' + options + '</select></label>'
+      + '<div class="asset-switch-row"><span><b>计入总' + (liability ? "负债" : "资产") + '</b><small>'
+      + (liability ? "开启后，该账户欠款会计入总负债" : "开启后，该账户金额会计入总资产") + '</small></span>'
+      + '<label class="switch"><input type="checkbox" name="includeInTotal"' + (sheet.includeInTotal !== false ? ' checked' : '')
+      + ' aria-label="计入总' + (liability ? "负债" : "资产") + '"><span class="track"></span></label></div>'
+      + '<label>备注<input name="note" maxlength="200" value="' + esc(sheet.note ?? "") + '" placeholder="备注（可选）"></label>'
+      + (sheet.id ? '<label class="led-remember"><input type="checkbox" name="hidden"' + (sheet.hidden ? ' checked' : '') + '>在资产列表中隐藏</label>' : '')
+      + (issue ? '<p class="led-form-error" role="alert">' + esc(issue) + '</p>' : "")
+      + '<div class="led-form-actions">'
+      + (sheet.id ? '<button type="button" class="led-quiet led-destructive" data-act="led-asset-delete">' + (sheet.confirmDelete ? "确认删除" : "删除") + '</button>' : '')
+      + '<button class="btn primary" type="submit">保存</button></div></form>';
+  }
+
+  function assetMoreHtml() {
+    const row = (act, label, hint = "") => '<button type="button" class="settings-row" data-act="' + act + '"><strong>' + label
+      + '</strong><span>' + esc(hint) + '</span></button>';
+    const toggle = (act, label, on) => '<button type="button" class="asset-toggle-row" data-act="' + act + '" role="switch" aria-checked="'
+      + on + '"><strong>' + label + '</strong><span class="asset-toggle' + (on ? ' on' : '') + '"><i></i></span></button>';
+    const hiddenCount = assetState.accounts.filter((account) => account.hidden).length;
+    return '<section class="led-settings-section asset-more">'
+      + row("led-asset-more-groups", "资产分组管理", "")
+      + row("led-asset-more-hidden", "隐藏的资产", hiddenCount ? hiddenCount + " 项" : "")
+      + '</section><section class="led-settings-section asset-more">'
+      + toggle("led-asset-toggle-debt", "开启债务", assetState.debtEnabled)
+      + toggle("led-asset-toggle-installment", "分期计入负债", assetState.installmentInLiabilities)
+      + '</section><section class="led-settings-section asset-more">'
+      + row("led-asset-more-glossary", "名词解释", "") + '</section>';
+  }
+
+  function assetGroupsHtml() {
+    return '<div class="asset-manage-list">' + ASSET_GROUPS.map((group) => {
+      const isDebt = group.id === "debt";
+      const hidden = isDebt ? !assetState.debtEnabled : assetState.hiddenGroups.includes(group.id);
+      const count = assetState.accounts.filter((account) => ASSET_CATEGORY_MAP[account.category]?.[2] === group.id && !account.hidden).length;
+      return '<div class="asset-manage-row"><span><b>' + esc(group.name) + '</b><small>' + count + ' 个账户</small></span>'
+        + '<button type="button" class="asset-mini-btn' + (hidden ? ' off' : '') + '" data-act="'
+        + (isDebt ? "led-asset-toggle-debt" : "led-asset-group-visibility") + '" data-key="' + group.id + '" aria-pressed="' + hidden + '">'
+        + (hidden ? "已隐藏" : "显示中") + '</button></div>';
+    }).join('') + '</div><p class="led-inline-note">隐藏分组后，该分组账户不再显示，也不计入资产统计。</p>';
+  }
+
+  function assetHiddenHtml() {
+    const hidden = assetState.accounts.filter((account) => account.hidden);
+    return hidden.length ? '<div class="asset-manage-list">' + hidden.map((account) =>
+      '<div class="asset-manage-row">' + assetIcon(account.category) + '<span><b>' + esc(account.name) + '</b><small>'
+      + esc(ASSET_CATEGORY_MAP[account.category][1]) + ' · ' + assetAmount(account.balanceCents, account.currency) + '</small></span>'
+      + '<button type="button" class="asset-mini-btn" data-act="led-asset-restore" data-key="' + account.id + '">恢复</button></div>').join('')
+      + '</div>' : '<p class="led-none">暂无隐藏的资产。</p>';
+  }
+
+  function assetGlossaryHtml() {
+    const items = [
+      ["净资产", "总资产减去总负债后的金额。"],
+      ["总资产", "所有未隐藏且计入总资产的账户余额之和，外币按参考汇率折算为人民币。"],
+      ["总负债", "信用卡、花呗及借入等欠款账户的合计。"],
+      ["负债率", "总负债 ÷ 总资产。"],
+      ["总借入 / 总借出", "债务分类中「借入」与「借出」账户的金额合计。"],
+      ["分期计入负债", "关闭后，信用卡账户不计入总负债。"],
+    ];
+    return '<dl class="asset-glossary">' + items.map(([term, text]) =>
+      '<div><dt>' + term + '</dt><dd>' + text + '</dd></div>').join('') + '</dl>';
+  }
+
+  /** 处理资产模块的交互，资产数据独立于账本接口，加载账本前也可以使用。 */
+  function handleAssetAction(act, key) {
+    if (act === "led-asset-add") { openSheet({ type: "asset-pick" }); return; }
+    if (act === "led-asset-more") { openSheet({ type: "asset-more" }); return; }
+    if (act === "led-asset-eye") {
+      assetState = { ...assetState, hideAmounts: !assetState.hideAmounts };
+      storeSet?.(ASSET_KEY, assetState);
+      renderPage();
+      return;
+    }
+    if (act === "led-asset-group-toggle") {
+      if (assetCollapsed.has(key)) assetCollapsed.delete(key); else assetCollapsed.add(key);
+      renderPage();
+      return;
+    }
+    if (act === "led-asset-open") {
+      const account = assetState.accounts.find((item) => item.id === Number(key));
+      if (account) openAssetForm(account);
+      return;
+    }
+    if (act === "led-asset-pick") {
+      if (!ASSET_CATEGORY_MAP[key]) return;
+      if (sheet?.type === "asset-pick" && sheet.target === "form") {
+        const draft = sheet.draft || {};
+        const oldName = draft.category ? ASSET_CATEGORY_MAP[draft.category]?.[1] : "";
+        const name = !draft.name || draft.name === oldName ? ASSET_CATEGORY_MAP[key][1] : draft.name;
+        openSheet({ ...draft, type: "asset-form", category: key, name });
+      } else openAssetForm(null, key);
+      return;
+    }
+    if (act === "led-asset-type") {
+      if (sheet?.type !== "asset-form") return;
+      openSheet({ type: "asset-pick", target: "form", category: sheet.category, draft: { ...sheet } });
+      return;
+    }
+    if (act === "led-asset-delete") {
+      if (sheet?.type !== "asset-form" || !sheet.id) return;
+      if (!sheet.confirmDelete) { sheet.confirmDelete = true; renderDialog(); return; }
+      const id = sheet.id;
+      closeSheet();
+      saveAssetState({ ...assetState, accounts: assetState.accounts.filter((account) => account.id !== id) }, "资产已删除");
+      return;
+    }
+    if (act === "led-asset-more-groups") { openSheet({ type: "asset-groups" }); return; }
+    if (act === "led-asset-more-hidden") { openSheet({ type: "asset-hidden" }); return; }
+    if (act === "led-asset-more-glossary") { openSheet({ type: "asset-glossary" }); return; }
+    if (act === "led-asset-group-visibility") {
+      const hidden = assetState.hiddenGroups.includes(key);
+      const hiddenGroups = hidden ? assetState.hiddenGroups.filter((id) => id !== key) : [...assetState.hiddenGroups, key];
+      saveAssetState({ ...assetState, hiddenGroups }, "分组显示已更新");
+      renderDialog();
+      return;
+    }
+    if (act === "led-asset-restore") {
+      const accounts = assetState.accounts.map((account) => account.id === Number(key) ? { ...account, hidden: false } : account);
+      saveAssetState({ ...assetState, accounts }, "资产已恢复显示");
+      renderDialog();
+      return;
+    }
+    if (act === "led-asset-toggle-debt") {
+      saveAssetState({ ...assetState, debtEnabled: !assetState.debtEnabled }, assetState.debtEnabled ? "已关闭债务" : "已开启债务");
+      renderDialog();
+      return;
+    }
+    if (act === "led-asset-toggle-installment") {
+      saveAssetState({ ...assetState, installmentInLiabilities: !assetState.installmentInLiabilities }, "负债口径已更新");
+      renderDialog();
+    }
+  }
+
   /** 绘制记账设置及各项编辑弹窗。 */
   function sheetHtml() {
     if (!sheet) return "";
     const map = categories();
     const alert = issue ? '<p class="led-form-error" role="alert">' + esc(issue) + '</p>' : "";
     let title, body;
-    if (sheet.type === "settings") {
+    if (sheet.type === "asset-pick") {
+      title = sheet.target === "form" ? "选择账户类型" : "选择资产分类";
+      body = assetPickHtml();
+    } else if (sheet.type === "asset-form") {
+      const cat = ASSET_CATEGORY_MAP[sheet.category] ?? ASSET_CATEGORY_MAP.cash;
+      title = (sheet.id ? "编辑" : "添加") + cat[1] + "账户";
+      body = assetFormHtml();
+    } else if (sheet.type === "asset-more") {
+      title = "更多";
+      body = assetMoreHtml();
+    } else if (sheet.type === "asset-groups") {
+      title = "资产分组管理";
+      body = assetGroupsHtml();
+    } else if (sheet.type === "asset-hidden") {
+      title = "隐藏的资产";
+      body = assetHiddenHtml();
+    } else if (sheet.type === "asset-glossary") {
+      title = "名词解释";
+      body = assetGlossaryHtml();
+    } else if (sheet.type === "settings") {
       title = "记账设置";
       body = settingsHtml();
     } else if (sheet.type === "payday") {
@@ -928,16 +1297,19 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
         + '<label>最高<input name="max" inputmode="decimal" maxlength="10" value="' + esc(sheet.max) + '"></label></fieldset>'
         + alert + '<div class="led-form-actions"><button class="btn primary" type="submit">应用筛选</button></div></form>';
     } else if (sheet.type === "manage") {
-      title = "管理自定义分类";
-      body = '<form class="led-form" id="ledgerCategoryForm">'
+      const iconGroup = sheet.iconGroup ?? (sheet.kind === "income" ? "收入" : "餐饮");
+      sheet.iconGroup = iconGroup;
+      title = sheet.id ? "编辑分类" : "添加一级分类";
+      body = '<form class="led-form led-manage-form" id="ledgerCategoryForm">'
+        + '<label class="led-manage-name">分类名称<input name="name" maxlength="20" required value="'
+        + esc(sheet.name ?? "") + '" placeholder="如 工作餐、宠物用品"></label>'
         + (sheet.id ? '<p class="led-inline-note">正在编辑' + (sheet.kind === "income" ? '收入' : '支出') + '分类</p>'
           : switches("led-manage-kind", [["expense","支出分类"],["income","收入分类"]], sheet.kind))
-        + '<label>分类名称<input name="name" maxlength="20" required value="'
-        + esc(sheet.name ?? "") + '" placeholder="如 工作餐、宠物用品"></label>'
-        + '<div class="led-icon-head"><b>分类图标</b>' + glyph(sheet.icon, sheet.kind)
-        + '<input type="search" id="ledgerIconSearch" placeholder="搜图标，例如咖啡" aria-label="搜索分类图标" value="' + esc(sheet.iconQuery ?? "") + '"></div>'
+        + '<div class="led-icon-head"><b>分类图标</b><span class="led-icon-current">' + glyph(sheet.icon, sheet.kind) + '<em>'
+        + esc(ledgerIconName(sheet.icon)) + '</em></span>'
+        + '<input type="search" id="ledgerIconSearch" placeholder="搜索分类图标" aria-label="搜索分类图标" value="' + esc(sheet.iconQuery ?? "") + '"></div>'
         + '<div class="led-icon-browser"><nav aria-label="图标主题">' + Object.keys(ICON_GROUPS).map(group =>
-          '<button type="button" data-act="led-icon-group" data-key="' + group + '" aria-pressed="' + (sheet.iconGroup === group) + '">' + group + '</button>').join("")
+          '<button type="button" data-act="led-icon-group" data-key="' + group + '" aria-pressed="' + (iconGroup === group) + '">' + group + '</button>').join("")
         + '</nav><div class="led-icon-choices" id="ledgerIconChoices">' + iconChoices() + '</div></div>' + alert
         + '<div class="led-form-actions"><button type="submit" class="btn primary"' + (saving ? ' disabled' : '') + '>'
         + (sheet.id ? '保存分类' : '添加分类') + '</button>' + (sheet.id ? '<button type="button" class="led-quiet" data-act="led-manage">取消编辑</button>' : '') + '</div></form>'
@@ -966,7 +1338,7 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       title = "修改分类";
       const entry = sheet.entry;
       body = '<p class="led-inline-note">' + esc(nameOf(entry)) + ' · ' + money(entry.amountCents) + '</p>' + alert
-        + (detailOnly ? '<label class="led-remember led-continue-review"><input id="led-continue-review" type="checkbox"'
+        + (tab === "bills" ? '<label class="led-remember led-continue-review"><input id="led-continue-review" type="checkbox"'
           + (continueReview ? ' checked' : '') + '>保存后打开下一笔</label>' : '')
         + categoryPicker(entry.kind ?? "expense")
         + (entry.merchant ? '<label class="led-remember"><input id="led-remember" type="checkbox"' + (sheet.remember ? ' checked' : '') + '>该商家的其他自动分类也用此分类</label>' : '')
@@ -1008,7 +1380,8 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       const open = new Map(keepPosition ? [...dialog.querySelectorAll("[data-led-dialog-section]")]
         .map((section) => [section.dataset.ledDialogSection, section.open]) : []);
       dialog.dataset.sheet = view;
-      dialog.classList.toggle("led-sheet-catalog", sheet.type === "manage" || sheet.type === "pick");
+      dialog.classList.toggle("led-sheet-catalog", sheet.type === "manage" || sheet.type === "pick" || sheet.type === "asset-pick");
+      dialog.classList.toggle("led-sheet-asset", ["asset-form", "asset-more", "asset-groups", "asset-hidden", "asset-glossary"].includes(sheet.type));
       dialog.innerHTML = editing ? entryFieldHtml() : sheetHtml();
       for (const section of dialog.querySelectorAll("[data-led-dialog-section]")) {
         if (open.has(section.dataset.ledDialogSection)) section.open = open.get(section.dataset.ledDialogSection);
@@ -1041,7 +1414,7 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
   /** 保存本笔分类，开启连续处理时从服务端刷新后的当前页接着打开下一笔。 */
   function saveClassification(args, entryId) {
     const index = data.entries.findIndex(({ id }) => id === entryId);
-    const following = detailOnly && continueReview && index >= 0 ? data.entries.slice(index + 1).map(({ id }) => id) : [];
+    const following = tab === "bills" && continueReview && index >= 0 ? data.entries.slice(index + 1).map(({ id }) => id) : [];
     persist(() => updateCategory(args), "分类已更新", null, following.length ? () => {
       const entry = !failed && data.entries.find(({ id }) => following.includes(id));
       if (!entry) { closeSheet(); return; }
@@ -1054,10 +1427,32 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
 
   document.addEventListener("submit", (event) => {
     const form = event.target;
-    if (!sheet || !["ledgerExpenseForm", "ledgerEntryFieldForm", "ledgerCategoryForm", "ledgerFilterForm", "ledgerRefundSearch", "ledgerBudgetForm"].includes(form.id)) return;
+    if (!sheet || !["ledgerExpenseForm", "ledgerEntryFieldForm", "ledgerCategoryForm", "ledgerFilterForm", "ledgerRefundSearch", "ledgerBudgetForm", "ledgerAssetForm"].includes(form.id)) return;
     event.preventDefault();
     if (saving) return;
     const fields = Object.fromEntries(new FormData(form));
+    if (form.id === "ledgerAssetForm") {
+      const name = String(fields.name ?? "").trim();
+      if (!name) { issue = "请输入账户名称"; renderDialog(); return; }
+      const cents = parseAssetAmount(fields.amount);
+      if (cents === null) { issue = "请输入有效金额，最多两位小数"; renderDialog(); return; }
+      const category = sheet.category, liability = assetIsLiability(category), now = new Date().toISOString();
+      const editing = !!sheet.id;
+      const account = {
+        id: sheet.id ?? (Math.max(0, ...assetState.accounts.map((item) => item.id)) + 1),
+        category, name, balanceCents: liability ? Math.abs(cents) : cents,
+        currency: Object.hasOwn(ASSET_CURRENCIES, fields.currency) ? fields.currency : "CNY",
+        includeInTotal: form.elements.includeInTotal?.checked !== false,
+        note: String(fields.note ?? "").trim(), hidden: !!form.elements.hidden?.checked,
+        createdAt: editing ? (assetState.accounts.find((item) => item.id === sheet.id)?.createdAt ?? now) : now,
+        updatedAt: now,
+      };
+      const accounts = editing ? assetState.accounts.map((item) => item.id === sheet.id ? account : item)
+        : [...assetState.accounts, account];
+      closeSheet();
+      saveAssetState({ ...assetState, accounts }, editing ? "资产已更新" : "资产已添加");
+      return;
+    }
     if (form.id === "ledgerRefundSearch") {
       sheet.refundQuery = fields.query.trim();
       findRefundExpenses();
@@ -1115,8 +1510,8 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
   document.addEventListener("change", (event) => {
     if (sheet?.type === "pick" && event.target.id === "led-remember") sheet.remember = event.target.checked;
     if (sheet?.type === "pick" && event.target.id === "led-continue-review") continueReview = event.target.checked;
-    if (sheet && (event.target.form?.id === "ledgerExpenseForm" || event.target.form?.id === "ledgerEntryFieldForm") && event.target.name) {
-      sheet[event.target.name] = event.target.value;
+    if (sheet && (event.target.form?.id === "ledgerExpenseForm" || event.target.form?.id === "ledgerEntryFieldForm" || event.target.form?.id === "ledgerAssetForm") && event.target.name) {
+      sheet[event.target.name] = event.target.type === "checkbox" ? event.target.checked : event.target.value;
     }
     if (sheet?.type === "filter" && event.target.form?.id === "ledgerFilterForm" && event.target.name === "period") {
       sheet.period = event.target.value;
@@ -1125,46 +1520,124 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     }
   });
 
-  /** 渲染总览或独立明细。切换视图时重建布局，同一视图内按区域更新。 */
+  /** 账单子模块：本月收入支出、收支总览图和明细列表。 */
+  function billsViewHtml() {
+    const view = data.calendar;
+    const trend = data.dailyTrend ?? [];
+    const max = Math.max(1, ...trend.map((item) => item.totalCents));
+    const bars = trend.map((item) => '<i class="' + (item.date === data.today ? "today" : "") + '" style="height:'
+      + Math.max(3, Math.round((item.totalCents / max) * 100)) + '%" title="' + esc(item.date) + ' ' + money(item.totalCents) + '"></i>').join('');
+    const total = Math.max(1, view.incomeCents + view.expenseCents);
+    const incomeWidth = view.incomeCents ? Math.max(2, Math.round((view.incomeCents / total) * 100)) : 0;
+    const expenseWidth = view.expenseCents ? Math.max(2, Math.round((view.expenseCents / total) * 100)) : 0;
+    const summary = '<section class="paper led-card led-bills-summary" data-led-region="bills-summary">'
+      + '<div class="led-card-head"><div><h2>本月收支</h2><span class="led-head-note">' + rangeLabel(view.from, view.to) + '</span></div></div>'
+      + '<div class="led-bills-metrics">'
+      + '<div class="led-bill-metric income"><small>收入</small><b>' + money(view.incomeCents) + '</b></div>'
+      + '<div class="led-bill-metric expense"><small>支出</small><b>' + money(view.expenseCents) + '</b></div>'
+      + '<div class="led-bill-metric balance"><small>结余</small><b>' + money(view.balanceCents ?? view.incomeCents - view.expenseCents) + '</b></div>'
+      + '</div><div class="led-ratio">'
+      + '<div class="led-ratio-row"><span>收入</span><div class="led-ratio-track"><i class="income" style="width:' + incomeWidth + '%"></i></div><b>' + money(view.incomeCents) + '</b></div>'
+      + '<div class="led-ratio-row"><span>支出</span><div class="led-ratio-track"><i class="expense" style="width:' + expenseWidth + '%"></i></div><b>' + money(view.expenseCents) + '</b></div>'
+      + '</div></section>';
+    const chart = '<section class="paper led-card led-bills-trend" data-led-region="bills-trend">'
+      + '<div class="led-card-head"><div><h2>近 30 天支出趋势</h2><span class="led-head-note">日均 ' + money(data.trendDailyAvgCents ?? 0) + '</span></div></div>'
+      + '<div class="led-trend-bars" role="img" aria-label="近 30 天每日支出">' + bars + '</div>'
+      + '<div class="led-trend-axis"><span>' + esc(trend[0]?.date?.slice(5) ?? "") + '</span><span>' + esc(trend[trend.length - 1]?.date?.slice(5) ?? "") + '</span></div>'
+      + '</section>';
+    return '<div class="led-bills-view"><div class="led-bills-top">' + summary + chart + '</div>' + entriesHtml() + '</div>';
+  }
+
+  /** 统计子模块：收支总览、花销预算、分类、工资周期总结和月历。 */
+  function statsViewHtml() {
+    return '<div class="led-overview led-stats"><div class="led-overview-side">' + balancesHtml()
+      + budgetHtml() + categoryHtml() + cycleHtml() + '</div><div class="led-overview-side">' + calendarHtml() + '</div></div>';
+  }
+
+  /** 我的子模块：集中放置记账设置、预算、分类、主题和导出。 */
+  function mineViewHtml() {
+    return '<div class="led-mine-view">'
+      + '<section class="paper led-card led-mine-profile" data-led-region="mine-profile">'
+      + '<div class="led-mine-avatar">' + iconSvg('wallet') + '</div>'
+      + '<div class="led-mine-copy"><h2>我的记账</h2><p>预算、分类、金额口径和界面主题都集中在这里管理。</p></div>'
+      + '<div class="led-mine-stats"><div><small>本月笔数</small><b>' + (data.monthMetric?.count ?? 0) + '</b></div>'
+      + '<div><small>自定义分类</small><b>' + (data.customCategories?.length ?? 0) + '</b></div>'
+      + '<div><small>发薪日</small><b>每月 ' + data.paydayDay + ' 日</b></div></div></section>'
+      + '<section class="paper led-card led-mine-settings" data-led-region="mine-settings">'
+      + '<div class="led-card-head"><h2>记账设置</h2></div>' + settingsHtml() + '</section></div>';
+  }
+
+  function ledgerTabsHtml() {
+    const tabs = [["bills", "账单", "bill"], ["stats", "统计", "chart"], ["assets", "资产", "wallet"], ["mine", "我的", "user"]];
+    return '<nav class="led-tabs" aria-label="记账子模块">' + tabs.map(([key, label, ic]) =>
+      '<button type="button" class="' + (tab === key ? "active" : "") + '" data-act="led-tab" data-key="' + key
+      + '" aria-pressed="' + (tab === key) + '">' + iconSvg(ic) + '<span>' + label + '</span></button>').join('') + '</nav>';
+  }
+
+  function ledgerMobileNavHtml() {
+    const item = ([key, label, ic]) => '<button type="button" class="' + (tab === key ? "active" : "") + '" data-act="led-tab" data-key="' + key
+      + '" aria-current="' + (tab === key ? "page" : "false") + '">' + iconSvg(ic) + '<span>' + label + '</span></button>';
+    const addAct = tab === "assets" ? "led-asset-add" : "led-expense";
+    return '<nav class="led-mobile-nav" aria-label="记账子模块">'
+      + item(["bills", "账单", "bill"]) + item(["stats", "统计", "chart"])
+      + '<button type="button" class="led-mobile-add" data-act="' + addAct + '" aria-label="' + (tab === "assets" ? "添加资产" : "记一笔") + '">' + iconSvg('plus') + '</button>'
+      + item(["assets", "资产", "wallet"]) + item(["mine", "我的", "user"]) + '</nav>';
+  }
+
+  /** 渲染当前记账子模块；切换子模块时整页重建，同一子模块内按区域更新。 */
   function pageHtml() {
-    const view = detailOnly ? "details" : data?.hasData ? "overview" : data ? "empty" : "loading";
-    const shell = '<div class="led' + (detailOnly ? ' led-details-view' : '') + '" id="ledgerPage" data-led-view="' + view + '">';
+    const view = tab + "-" + (data ? "ready" : "loading");
+    const shell = '<div class="led led-app" id="ledgerPage" data-led-view="' + view + '" data-led-tab="' + tab + '">';
     const add = '<button type="button" class="btn primary led-new" data-act="led-expense">＋ 记一笔</button>';
-    const head = detailOnly
-      ? '<div class="led-head" data-led-region="head"><h1>账单明细</h1><div class="led-head-actions">'
-        + '<button type="button" class="led-quiet" data-act="led-overview">返回总览</button>' + add + '</div></div>'
-      : '<div class="led-head" data-led-region="head"><h1>记账</h1><div class="led-head-actions">'
-      + '<button type="button" class="led-quiet" data-act="led-settings" aria-haspopup="dialog"'
-      + (data ? '' : ' disabled') + '>记账设置</button>' + (data?.hasData
-        ? '<button type="button" class="led-quiet" data-act="led-details">查看明细</button>' + add : '') + '</div></div>';
     const status = failed ? '<p class="led-inline-note" role="alert">账本加载失败。<button type="button" class="led-quiet" data-act="led-retry">重试</button></p>'
       : '<p class="led-none" role="status">正在读取账本…</p>';
-    if (!data) return shell + head + status + '</div>';
+    let head;
+    if (tab === "assets") {
+      head = '<div class="led-head asset-head" data-led-region="head"><h1>资产</h1><div class="asset-top-actions">'
+        + '<button type="button" class="asset-round" data-act="led-asset-add" aria-label="添加资产">' + iconSvg('plus') + '</button>'
+        + '<button type="button" class="asset-round" data-act="led-asset-more" aria-label="更多">' + iconSvg('dots') + '</button></div></div>';
+    } else if (tab === "mine") {
+      head = '<div class="led-head" data-led-region="head"><h1>我的</h1><div class="led-head-actions">' + add + '</div></div>';
+    } else {
+      head = '<div class="led-head" data-led-region="head"><h1>' + (tab === "stats" ? "统计" : "账单")
+        + '</h1><div class="led-head-actions">' + (data?.hasData ? add : '') + '</div></div>';
+    }
     const sync = data?.sync?.consecutiveFailures >= 2
       ? '<p class="led-inline-note" role="status">近期同步未成功，当前显示已收到的账目。'
         + (data.sync.lastSyncedAt ? '上次成功同步为 ' + new Date(data.sync.lastSyncedAt)
           .toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", month: "long", day: "numeric" }) + '。' : '') + '</p>' : '';
-    const content = detailOnly ? entriesHtml() : data.hasData ? '<div class="led-overview"><div class="led-overview-side">' + balancesHtml()
-      + budgetHtml() + categoryHtml() + cycleHtml() + '</div><div class="led-overview-side">' + calendarHtml() + entriesHtml()
-      + '</div></div>' : '<section class="paper led-card led-empty"><h2>还没有账目</h2>'
-        + '<div class="led-head-actions">' + add
-        + (data.pendingRefunds?.length ? '<button type="button" class="led-quiet" data-act="led-refunds">退款待核对</button>' : '')
-        + '</div>' + (failed ? status : "") + '</section><div class="led-empty">' + budgetHtml() + '</div>';
-    return shell + head + '<div class="led-sync" data-led-region="sync">' + sync + '</div>' + content + '</div>';
+    let content;
+    if (tab === "assets") content = assetViewHtml();
+    else if (!data) content = status;
+    else if (tab === "mine") content = mineViewHtml();
+    else if (!data.hasData) content = '<section class="paper led-card led-empty"><h2>还没有账目</h2>'
+      + '<div class="led-head-actions">' + add
+      + (data.pendingRefunds?.length ? '<button type="button" class="led-quiet" data-act="led-refunds">退款待核对</button>' : '')
+      + '</div>' + (failed ? status : "") + '</section><div class="led-empty">' + budgetHtml() + '</div>';
+    else content = tab === "stats" ? statsViewHtml() : billsViewHtml();
+    return shell + head + ledgerTabsHtml() + '<div class="led-sync" data-led-region="sync">' + sync + '</div>'
+      + content + ledgerMobileNavHtml() + '</div>';
   }
 
   /** 处理记账页和记账设置中的操作。 */
   function handle(act, key, element) {
     if (!act.startsWith("led-")) return false;
     if (act === "led-retry") { load(); return true; }
+    if (act === "led-tab") {
+      if (key === tab) return true;
+      switchTab(key, { scroll: true });
+      if (!data && ["bills", "stats", "mine"].includes(key)) load();
+      return true;
+    }
+    if (act.startsWith("led-asset-")) { handleAssetAction(act, key); return true; }
     if (!data || saving) return true;
     if (act === "led-settings") {
-      openSheet({ type: "settings" });
+      backToMine();
     } else if (act === "led-payday-open") {
       openSheet({ type: "payday", fromSettings: true });
     } else if (act === "led-payday-pick") {
       const day = Number(key);
-      if (day === data.paydayDay) openSheet({ type: "settings" });
+      if (day === data.paydayDay) backToMine();
       else persist(() => savePayday(day), "发薪日已更新");
     } else if (act === "led-theme") {
       const theme = key === "classic" ? "classic" : "modern";
@@ -1221,9 +1694,9 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       scope = "month"; chartDate = null; allCategories = false;
       openDetails({ kind, category, minCents, maxCents });
     } else if (act === "led-details") {
-      showDetailView(true);
+      switchTab("bills", { scroll: true });
     } else if (act === "led-overview") {
-      showDetailView(false);
+      switchTab("stats", { scroll: true });
     } else if (act === "led-review-filter") {
       openDetails(detail.category === "unknown" ? { ...detail, category: undefined }
         : { ...detail, kind: detail.kind === "income" ? undefined : detail.kind, category: "unknown" });
@@ -1255,7 +1728,7 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
     else if (act === "led-rename") {
       const category = data.customCategories.find((item) => item.id === key);
       if (category) openSheet({ type: "manage", fromSettings: true, id: category.id, name: category.name, kind: category.kind ?? "expense",
-        icon: category.icon ?? "tag", iconGroup: Object.keys(ICON_GROUPS).find((group) => ICON_GROUPS[group].includes(category.icon)) ?? "生活" });
+        icon: category.icon ?? "tag", iconGroup: Object.keys(ICON_GROUPS).find((group) => ICON_GROUPS[group].includes(category.icon)) ?? (category.kind === "income" ? "收入" : "餐饮") });
     } else if (act === "led-manage-kind") {
       sheet.kind = key; sheet.iconGroup = key === "income" ? "收入" : "餐饮"; renderDialog();
     } else if (act === "led-icon-group") {
@@ -1277,18 +1750,6 @@ export function createLedger({ esc, fetchLedger, saveBudget, savePayday, updateC
       cancelEntryField();
     } else if (act === "led-category-parent") {
       sheet.categoryParent = key;
-      sheet.categoryGroup = "";
-      sheet.categoryQuery = "";
-      renderDialog();
-    } else if (act === "led-category-group") {
-      const [parent, index] = key.split("|");
-      sheet.categoryParent = parent;
-      sheet.categoryGroup = index;
-      sheet.categoryQuery = "";
-      renderDialog();
-    } else if (act === "led-category-back") {
-      if (sheet.categoryGroup != null && sheet.categoryGroup !== "") sheet.categoryGroup = "";
-      else sheet.categoryParent = "";
       sheet.categoryQuery = "";
       renderDialog();
     } else if (act === "led-expense") expenseSheet();

@@ -10,6 +10,17 @@ import { config } from "./config.mjs";
 import { getState, putBlob } from "./store.mjs";
 import { validate } from "./validate.mjs";
 import { weatherCities } from "../client/weather-cities.js";
+import {
+    LEDGER_CATEGORY_TREE,
+    LEDGER_CATEGORY_LABELS,
+    LEDGER_INCOME_LABELS,
+    ledgerCategoryCatalog,
+    ledgerCategoryParent as sharedCategoryParent,
+    ledgerCategoryKind as sharedCategoryKind,
+    ledgerCategoryLabel as sharedCategoryLabel,
+    migrateLedgerCategory,
+    normalizeLedgerCategoryId,
+} from "../client/ledger-categories.js";
 const TIME_ZONE = "Asia/Shanghai";
 // 天气地点：默认跟随手机定位（打开 Dash 时请求一次，坐标只存小数点后 2 位），
 // 没有可用位置时用默认城市。定位被拒后优先保留上次天气，等待用户重新定位或选城。
@@ -228,160 +239,19 @@ async function presentAquariumAlbum(value) {
         return ALBUM_KEY_RE.test(key) ? "/blobs/" + key : image;
     });
 }
-const LEDGER_CATEGORY_LABELS = {
-    food: "餐饮", transport: "交通", shopping: "购物", utilities: "生活缴费",
-    medical: "医疗健康", entertainment: "娱乐", study: "学习考试",
-    transfer: "转账汇款", subscriptions: "会员订阅", other: "其他", unknown: "未知",
-};
-const LEDGER_INCOME_LABELS = { salary: "工资", bonus: "奖金", freelance: "兼职", investment: "理财收益", gift: "红包礼金", other_income: "其他收入" };
-// 每行是一组便于查找的二级分类。以「一级编号:二级名称」作为存档编号，增补和调整顺序不会改变已有编号。
-const LEDGER_CATEGORY_GROUPS = {
-    food: {
-        日常用餐: "早餐|午餐|晚餐|夜宵|工作餐|食堂餐|便利店便当|外卖正餐|路边小吃|早午餐",
-        买菜做饭: "蔬菜|水果|猪肉|牛羊肉|禽肉|鱼虾海鲜|蛋奶|米面杂粮|调味品|冻品半成品",
-        饮料点心: "咖啡|奶茶|现榨果汁|瓶装饮料|茶饮|冰淇淋|蛋糕|面包糕点|坚果零食|地方特产零食",
-        聚餐请客: "朋友聚餐|家庭聚餐|同事聚餐|请客吃饭|约会用餐|生日宴|节日聚餐|社团聚餐|同学聚会餐|自助餐",
-        特色餐食: "火锅|烧烤|中式快餐|西式快餐|日料|韩餐|东南亚菜|西餐|轻食沙拉|卤味熟食",
-    },
-    transport: {
-        公共交通: "公交|地铁|有轨电车|市郊铁路|轮渡|机场大巴|城际巴士|公交卡工本费|通勤班车|景区接驳车",
-        打车骑行: "出租车|网约车|顺风车|拼车分摊|共享单车|共享电单车|代驾|同城包车|摩托载客|租自行车",
-        私家车: "汽油|柴油|车辆充电|停车费|高速通行费|洗车|车辆保养|车辆维修|汽车年检|车辆保险",
-        长途出行: "高铁票|动车票|普速火车票|长途汽车票|国内机票|国际机票|船票|火车卧铺|行李托运|交通改签费",
-        车辆与服务: "租车|租车附加保障|过桥费|驾照换证|驾驶培训|车辆上牌|道路救援|充电车位服务费|摩托车保养|电动车换电",
-    },
-    shopping: {
-        服装配饰: "上衣|裤装|裙装|外套|内衣|袜子|鞋靴|背包|眼镜配饰|首饰",
-        个护美妆: "洗发护发|沐浴用品|口腔护理|洗面奶|护肤品|防晒用品|彩妆|香水|剃须用品|生理护理用品",
-        家居日用: "清洁用品|纸品湿巾|床上用品|家具|厨具|餐具|收纳用具|家纺窗帘|五金工具|装饰摆件",
-        数码家电: "手机|电脑|平板|相机|耳机音箱|手机配件|电脑外设|数据线充电器|厨房电器|大型家电",
-        专项用品: "宠物食品|宠物用品|母婴用品|玩具模型|办公文具|运动装备|露营装备|鲜花绿植|送人礼品|二手商品",
-    },
-    utilities: {
-        住房物业: "房租|物业费|房屋维修|家政保洁|公共区域维护|门禁卡|房屋中介费|租房换锁|储藏间租金|工作间租金",
-        水电能源: "自来水费|饮用水配送|污水处理费|居民电费|公共电费|管道燃气费|瓶装燃气|集中供暖费|热水费|垃圾处理费",
-        通讯网络: "手机话费|流量加油包|手机宽带融合账单|家庭宽带|宽带安装|宽带移机|固定电话|电视收视费|境外漫游|副卡月费",
-        家庭服务: "空调清洗|油烟机清洗|家电安装|管道疏通|防水修漏|家具维修|搬家服务|灭虫服务|上门开锁|智能门锁维护",
-        居住运营: "长租车位租金|社区服务费|房贷利息|住宅保险|燃气设备安检|集中供冷费|家庭安防服务|活动室场地费|电梯使用分摊|水质检测",
-    },
-    medical: {
-        看诊挂号: "普通门诊|专家门诊|急诊|复诊|口腔门诊|眼科门诊|耳鼻喉门诊|皮肤科门诊|儿科门诊|线上问诊",
-        检验检查: "血常规|尿常规|肝肾功能|血糖检测|核磁共振|CT检查|超声检查|心电图|听力检查|视力检查",
-        用药防护: "处方药|非处方药|慢病用药|外用药|疫苗|敷料与绷带|口罩与消毒|家用检测耗材|隐形眼镜护理|家庭药箱耗材",
-        治疗康复: "住院费|手术费|门诊治疗|补牙洗牙|牙齿矫正|心理咨询|康复训练|物理治疗|营养咨询|助听器验配",
-        保健与保障: "综合体检|入职体检|个人医保缴费|商业医疗险|重疾险|意外险|健康管理服务|家用医疗器械|养老护理|医疗陪诊",
-    },
-    entertainment: {
-        影视演出: "电影票|剧场门票|音乐节门票|演唱会门票|相声脱口秀|舞蹈演出|展览门票|话剧门票|电竞观赛|体育赛事门票",
-        游戏娱乐: "买断游戏|手游充值|游戏点卡|游戏资料片|游戏道具|桌游店|剧本杀|密室逃脱|电玩城|网吧上网",
-        休闲聚会: "KTV|足浴按摩|棋牌室|茶馆包间|酒吧演出|聚会场地|团建活动|亲子乐园|主题公园|轰趴馆",
-        旅行游览: "酒店住宿|民宿住宿|青年旅舍|景区门票|博物馆讲解|跟团游|度假营地|旅行摄影|旅游签证|旅行保险",
-        运动爱好: "健身入场|游泳|羽毛球|篮球场|网球场|滑雪|攀岩|钓鱼|手作体验|摄影活动",
-    },
-    study: {
-        学校教育: "学费|学校住宿费|课本费|校园资料费|学校校服|学生活动费|实习培训费|实验材料|答辩印刷|论文查重",
-        书籍资料: "教材|教辅练习|真题试卷|专业书籍|工具书|外语读物|电子书|研报资料|复印打印|文献购买",
-        课程培训: "线上课程|线下课程|语言培训|编程培训|职业技能培训|艺术课程|体育课程|一对一家教|录播题库|考前集训",
-        报名考试: "考研报名|公考报名|事业编报名|教师资格考试|职业资格考试|会计考试|语言等级考试|计算机等级考试|成人高考|自考报名",
-        申请进修: "学校申请费|成绩单开具|证书补办|学历认证|档案寄送|考试交通|考试住宿|留学材料翻译|学术会议注册|交换项目服务费",
-    },
-    transfer: {
-        社交分摊: "聚餐AA|旅行分摊|同城拼车分摊|活动费用分摊|合租账单分摊|采购代付还款|团购分摊|合送礼物|朋友代垫报销|同事代垫报销",
-        人情往来: "日常红包|春节红包|生日红包|婚礼随礼|满月随礼|乔迁随礼|节日礼金|同事离职礼|探病慰问金|亲友帮扶",
-        家庭支持: "父母生活费|子女生活费|家庭共同开支|赡养费|子女教育支持|家人医疗支持|家人租房支持|家人旅行支持|长辈慰问|亲属代采购",
-        账户往来: "本人账户转入他行|提现到银行卡|平台余额充值|信用卡还款|花呗还款|白条还款|借款归还|借给他人|外币汇款|跨行转账手续费",
-        组织与公益: "公益捐款|助学捐助|灾害捐助|动物救助|社区互助|业委会代收|协会会费分摊|集体活动代收|志愿活动代垫|筹款转付",
-    },
-    subscriptions: {
-        AI与软件: "AI对话会员|AI编码会员|AI绘图会员|AI视频会员|AI语音会员|AI翻译会员|办公软件订阅|设计软件订阅|笔记软件订阅|密码管理器会员",
-        视频与阅读: "长视频会员|短剧会员|音乐会员|有声书会员|播客订阅|电子书会员|漫画会员|新闻订阅|杂志订阅|体育直播会员",
-        购物与生活: "电商会员|商超会员|外卖会员|咖啡月卡|生鲜会员|洗衣会员|鲜花订阅|宠物用品订阅|出行会员|酒店会员",
-        云端与工具: "个人网盘会员|照片备份会员|邮箱高级版|手机云空间|域名续订|主机续订|代码托管会员|在线存储订阅|网页工具会员|安全软件订阅",
-        兴趣与服务: "游戏会员|游戏季票|云游戏会员|健身月卡|游泳月卡|线上课程会员|题库会员|社区平台会员|论坛会员|家庭综合会员",
-    },
-    other: {
-        办事服务: "证件照|公证费|认证费|证件工本费|护照费用|行政规费|资料邮寄|上门代办|档案保管|专业咨询",
-        物流寄送: "同城跑腿|普通快递|加急快递|跨境快递|快递包装|冷链配送|物流保价|寄存行李|大件托运|退货运费",
-        个人服务: "理发|烫染|美甲|美容护理|眼镜维修|衣物修改|干洗|鞋包护理|摄影冲印|个人定制",
-        宠物与家庭: "宠物寄养|宠物洗护|宠物疫苗|宠物体检|宠物治疗|宠物登记|家族纪念活动|婚礼服务|丧葬服务|家中钟点帮工",
-        税费与损失: "个人补税|印花税|财产税费|汇兑手续费|逾期费用|违约赔付|罚款|遗失补办|押金损失|其他明确用途",
-    },
-    unknown: {
-        按支付渠道待核对: "微信扣款待核对|支付宝扣款待核对|银联扣款待核对|云闪付扣款待核对|京东支付待核对|银行快捷支付待核对|POS刷卡待核对|信用卡扣款待核对|网银扣款待核对|现金支出待核对",
-        按交易特征待核对: "自动扣款待核对|免密支付待核对|预授权待核对|代扣方不明|代付款待核对|扫码支付待核对|分期扣款待核对|境外扣款待核对|重复扣款待核对|小额扣款待核对",
-        按缺失信息待核对: "缺少商户全名|缺少交易时间|缺少支付凭证|缺少订单号|缺少用途备注|缺少收款方信息|缺少账单原文|缺少交易地点|商户信息被截断|支付信息相互矛盾",
-        按核对来源整理: "待找微信账单|待找支付宝账单|待找银行账单|待找银行卡签购单|待找电商订单|待找电子发票|待找纸质小票|待找转账回单|待问代付人|待问收款商户",
-        按核对进度整理: "订单尚未同步|账单日期待对齐|商户别名待确认|交易金额待对齐|支付渠道待确认|收款账户待确认|退款关系待确认|同笔拆单待确认|疑似家庭共付|历史账单待补录",
-    },
-    salary: {
-        固定工资: "基本工资|月度固定薪资|时薪工资|计件工资|日薪|周薪|双周薪|试用期工资|转正工资|补发固定工资",
-        工资发放: "本月实发工资|上月补发工资|税后工资到账|预发工资|发薪尾款|离职当月工资|入职首月工资|续约工资|跨期工资差额|欠薪补发",
-        班次工时: "平日加班工资|周末加班工资|法定节日加班工资|夜班工资|倒班工资|延时工时补发|值班工资|待命工时工资|调班工时工资|轮岗期间工资",
-        岗位与薪级: "岗位工资|技能工资|职级工资|职称工资|职务工资|工龄工资|岗位调整补差|晋级工资补差|跨地区调动工资|驻外岗位工资",
-        工资性津贴: "艰苦岗位津贴|高温津贴|低温津贴|井下津贴|高空津贴|夜班津贴|驻外津贴|海上作业津贴|偏远地区工资津贴|岗位责任津贴",
-    },
-    bonus: {
-        定期奖金: "月度绩效奖|季度绩效奖|半年度绩效奖|年度绩效奖|年终奖|十三薪|十四薪|季度达标奖|半年达标奖|年度留任奖",
-        项目销售: "项目成功奖|项目提前交付奖|项目质量奖|项目回款奖|项目结项奖|销售提成|续约提成|渠道拓展奖|新客户签约奖|市场活动奖金",
-        公司激励: "入职签约奖|转正激励奖|绩效进步奖|出勤奖|岗位竞赛奖|内部推荐奖|导师带教奖|部门贡献奖|优秀员工奖|团队协作奖",
-        专项奖励: "发明奖励|专利奖励|成果转化奖|技术创新奖|安全生产奖|成本优化奖|客户服务奖|流程改善奖|系统稳定性奖|客户满意度奖",
-        其他奖金: "比赛奖金|竞赛名次奖|作品征集奖金|征文比赛奖金|行业表彰奖金|创业赛事奖励|校园挑战赛奖金|体育赛事奖金|抽奖奖金|举报奖励",
-    },
-    freelance: {
-        技术与设计: "程序开发|测试服务|上线部署服务|数据分析服务|网站维护|平面设计|UI设计|插画委托|三维建模|设计审稿",
-        写作多媒体: "写作稿费|编辑校对|翻译口译|配音制作|照片拍摄|视频拍摄|视频剪辑|字幕制作|直播协助|播客制作",
-        教学咨询: "家教课时费|语言陪练费|在线答疑费|课程录制费|企业培训课酬|讲座出场费|行业咨询费|职业辅导费|乐器陪练费|运动陪练费",
-        劳务服务: "展会兼职|促销兼职|问卷调研酬劳|活动主持费|演出劳务费|代驾收入|配送收入|家政钟点费|宠物看护收入|现场布置劳务",
-        内容经营: "广告合作收入|平台创作激励|文章分成|短视频分成|直播分成|付费问答收入|自媒体赞助|电子课程分成|模板销售收入|作品许可费",
-    },
-    investment: {
-        存款与现金: "活期利息|定期存款利息|大额存单利息|通知存款利息|结构性存款收益|协议存款利息|现金管理收益|货币基金收益|零钱理财收益|外币存款利息",
-        基金与证券: "股票分红|港股股息|美股股息|指数基金分红|债券基金分红|混合基金分红|ETF分红|场外基金赎回收益|股票卖出收益|ETF卖出收益",
-        固收与债券: "国债利息|地方债利息|企业债利息|信用债利息|可转债收益|国债逆回购收益|债券卖出收益|固定收益理财收益|净值型理财收益|理财到期利息",
-        权益与经营: "公司利润分配|合伙分红|股权转让收益|私募基金分配|REITs分红|信托投资收益|员工持股收益|股权退出收益|长期投资分配|境外基金分配",
-        实物与保障: "出租房租金|停车位租金|设备租金|场地租金|黄金投资收益|外汇兑换收益|保险分红|年金险收益|收藏品转售收益|农地租赁收益",
-    },
-    gift: {
-        节日红包: "春节红包|元宵红包|清明节礼金|端午红包|七夕红包|中秋红包|国庆礼金|重阳礼金|元旦红包|节日团聚红包",
-        家庭喜事: "生日礼金|婚礼礼金|订婚礼金|回门礼金|满月礼金|百日礼金|周岁礼金|乔迁礼金|周年纪念礼金|新家庭贺礼",
-        亲友支持: "父母赠与|祖辈赠与|兄弟姐妹赠与|亲戚赠与|朋友赠与|同事赠与|长辈日常关怀金|配偶赠与|子女孝亲金|亲友临时支援",
-        人生节点: "升学礼金|毕业礼金|成人礼金|入职贺礼|升职贺礼|晋级贺礼|退休纪念礼金|出国贺礼|归国礼金|开业礼金",
-        慰问与活动: "生病慰问金|住院慰问金|产后慰问金|困难慰问金|社区关怀金|婚礼伴手礼红包|聚会红包|群聊红包|年会红包|敬老慰问金",
-    },
-    other_income: {
-        报销与补贴: "差旅报销|医疗报销|交通报销|餐费报销|通讯报销|培训报销|团建报销|办公支出报销|住房补贴|人才安居补贴",
-        保障与赔付: "失业保险金|养老金|生育津贴|工伤待遇|伤残补助|保险理赔金|事故赔偿|劳动赔偿|租赁违约赔偿|平台赔付",
-        闲置与回收: "出售二手电子产品|出售二手服饰|出售二手书籍|出售二手家具|出售二手运动装备|出售二手乐器|出售二手家电|废品回收|车辆出售款|旧物以旧换新补贴",
-        补助与助学: "奖学金|助学金|科研补助|学业资助|就业补贴|困难补助|低保补助|育儿补贴|稳岗补贴|公益项目补助",
-        往来与杂项: "返还押金|个税退税|医保账户转入|报废补贴|银行活动返现|购物返现|他人归还借款|借入款|自有账户转入|其他可说明的入账",
-    },
-};
-const ledgerCategoryCatalog = Object.fromEntries(Object.entries(LEDGER_CATEGORY_GROUPS).map(([parent, groups]) => [
-    parent, Object.entries(groups).map(([name, labels]) => ({ name, children: labels.split("|") })),
-]));
-const ledgerSubcategoryParents = new Map(Object.entries(ledgerCategoryCatalog).flatMap(([parent, groups]) =>
-    groups.flatMap(({ children }) => children.map((name) => [`${parent}:${name}`, parent]))));
-
-/** 将子分类归到一级分类，旧账本中的一级编号和自定义编号可直接使用。 */
+/** 分类树、校验与显示名称统一来自 client/ledger-categories.js。 */
 function ledgerCategoryParent(id) {
-    return ledgerSubcategoryParents.get(id) ?? id;
+    return sharedCategoryParent(id);
 }
-
-/** 读取内置与自定义分类，用稳定编号引用账目和商家规则。 */
 function ledgerCategoryKind(ledger, id) {
-    if (typeof id !== "string") return null;
-    const parent = ledgerCategoryParent(id);
-    if (Object.hasOwn(LEDGER_CATEGORY_LABELS, parent)) return "expense";
-    if (Object.hasOwn(LEDGER_INCOME_LABELS, parent)) return "income";
-    const item = ledger.customCategories?.find((category) => category.id === id);
-    return item ? item.kind ?? "expense" : null;
+    return sharedCategoryKind(ledger, id);
 }
-
-/** 明细、提示和 CSV 使用完整分类名称，区分不同大类下的同名子分类。 */
 function ledgerCategoryLabel(id, customCategories = []) {
-    const parent = ledgerCategoryParent(id);
-    const name = LEDGER_CATEGORY_LABELS[parent] ?? LEDGER_INCOME_LABELS[parent] ?? customCategories.find((item) => item.id === id)?.name;
-    return parent === id ? name ?? "未知" : name + " / " + id.slice(parent.length + 1);
+    return sharedCategoryLabel(id, customCategories);
+}
+/** 写入前把旧分类编号或二级分类校验成当前编号；不合法时返回 null。 */
+function strictCategoryId(ledger, id) {
+    return normalizeLedgerCategoryId(id, { strict: true, customCategories: ledger.customCategories ?? [] });
 }
 const SHANGHAI_OFFSET_MS = 8 * 60 * 60 * 1000;
 /** 上海墙钟日期键（YYYY-MM-DD）；上海无夏令时，固定 UTC+8。 */
@@ -978,17 +848,19 @@ export const Actions = {
         if (!args.entries || !args.source)
             throw new Error("写入账目要同时传 source 和 entries（1–500 条）");
         const ledger = getState().ledger;
+        migrateLedgerCategory(ledger);
         // 整批先校验，任一条非法整批拒绝，不写半批账。扣款/入账必须带对应收支的分类，退款不用。
         const parsed = args.entries.map((entry, index) => {
             const txnAt = new Date(entry.txnAt);
             if (Number.isNaN(txnAt.getTime()))
                 throw new Error(`第 ${index + 1} 条 txnAt 解析不了：${entry.txnAt}`);
             const kind = entry.kind ?? "expense";
-            const categoryKind = ledgerCategoryKind(ledger, entry.category);
-            if (kind === "refund" ? entry.category !== undefined && !categoryKind : kind !== categoryKind) {
+            const category = entry.category === undefined ? undefined : strictCategoryId(ledger, entry.category);
+            const categoryKind = category ? ledgerCategoryKind(ledger, category) : null;
+            if (kind === "refund" ? entry.category !== undefined && !categoryKind : !category || kind !== categoryKind) {
                 throw new Error(`第 ${index + 1} 条必须使用对应收支类型的有效分类`);
             }
-            return { entry, txnAt };
+            return { entry: category === entry.category ? entry : { ...entry, category }, txnAt };
         });
         const unique = new Map();
         for (const item of parsed) {
@@ -1121,10 +993,12 @@ export const Actions = {
     /** 新增手工账目或更正已有账目，保留导入来源、短信和去重标识。 */
     async saveLedgerExpense(args) {
         const ledger = getState().ledger;
+        migrateLedgerCategory(ledger);
         const row = args.id === undefined ? null : ledger.entries.find((entry) => entry.id === args.id);
         if (args.id !== undefined && !row) throw new Error("这笔账不存在或已删除");
         const kind = args.kind ?? row?.kind ?? "expense";
-        if (ledgerCategoryKind(ledger, args.category) !== kind) throw new Error("请选择对应收支类型的分类");
+        const category = strictCategoryId(ledger, args.category);
+        if (!category || ledgerCategoryKind(ledger, category) !== kind) throw new Error("请选择对应收支类型的分类");
         const now = new Date(), today = shanghaiKey(now);
         if (args.date > today) throw new Error("交易日期不能晚于今天");
         const title = (args.title ?? row?.title ?? "").trim();
@@ -1133,13 +1007,13 @@ export const Actions = {
         const txnAt = row && args.date === shanghaiKey(row.txnAt) && (args.time === undefined || args.time === shanghaiTime(row.txnAt))
             ? row.txnAt : args.time ? new Date(args.date + "T" + args.time + ":00+08:00")
             : !row && args.date === today ? now : shanghaiMidnight(args.date);
-        const fields = { txnAt, title, note, channel, kind, category: args.category, amountCents: args.amountCents };
+        const fields = { txnAt, title, note, channel, kind, category, amountCents: args.amountCents };
         if (row) {
             const refunds = ledger.refunds.filter((item) => item.matchStatus === "matched" && item.matchedEntryId === row.id);
             if (refunds.length && (args.amountCents !== row.amountCents || txnAt.getTime() !== row.txnAt.getTime() || kind === "income"))
                 throw new Error("这笔支出已关联退款，请先在账单详情解除配对，再修改金额、时间或收支类型");
-            if (row.category !== args.category || (row.kind ?? "expense") !== kind) row.categoryOrigin = "manual";
-            if (row.source === "manual") row.autoCategory = args.category;
+            if (row.category !== category || (row.kind ?? "expense") !== kind) row.categoryOrigin = "manual";
+            if (row.source === "manual") row.autoCategory = category;
             Object.assign(row, fields);
             const aliases = new Map(ledger.aliases.map((item) => [normalizeMerchant(item.merchant), item.displayName]));
             return { entry: presentLedgerEntry(row, refunds, aliases) };
@@ -1149,7 +1023,7 @@ export const Actions = {
         if (deleted.some((entry) => entry.smsFingerprint === smsFingerprint)) throw new Error("这笔账已删除，请重新记一笔");
         const duplicate = ledger.entries.find((row) => row.source === "manual" && row.smsFingerprint === smsFingerprint);
         if (duplicate) {
-            if (duplicate.amountCents !== args.amountCents || (duplicate.kind ?? "expense") !== kind || duplicate.category !== args.category
+            if (duplicate.amountCents !== args.amountCents || (duplicate.kind ?? "expense") !== kind || duplicate.category !== category
                 || (duplicate.title ?? "") !== title || (duplicate.note ?? "") !== note || (duplicate.channel ?? "") !== (channel ?? "")
                 || shanghaiKey(duplicate.txnAt) !== args.date || (args.time !== undefined && shanghaiTime(duplicate.txnAt) !== args.time))
                 throw new Error("这笔账已经保存，请到明细中编辑");
@@ -1157,7 +1031,7 @@ export const Actions = {
         }
         const entry = {
             ...fields, id: nextId(ledger.entries.concat(deleted)), merchant: null,
-            categoryOrigin: "manual", autoCategory: args.category, balanceCents: null,
+            categoryOrigin: "manual", autoCategory: category, balanceCents: null,
             smsFingerprint, smsRaw: "", source: "manual", createdAt: now,
         };
         ledger.entries.push(entry);
@@ -1188,8 +1062,10 @@ export const Actions = {
         const compact = args.compact === true;
         const net = basis === "net";
         const ledger = getState().ledger;
+        migrateLedgerCategory(ledger);
+        const filterCategory = args.category ? strictCategoryId(ledger, args.category) : undefined;
         if (args.category) {
-            const categoryKind = ledgerCategoryKind(ledger, args.category);
+            const categoryKind = filterCategory ? ledgerCategoryKind(ledger, filterCategory) : null;
             if (!categoryKind) throw new Error("请选择有效的分类");
             if (args.kind && args.kind !== categoryKind) throw new Error("请选择对应收支类型的分类");
         }
@@ -1260,7 +1136,7 @@ export const Actions = {
         const salaryFrom = salaryPeriod === "cycle" ? cycleStart : monthStart;
         const salaryTo = salaryPeriod === "cycle" ? cycleLastDay : monthLastDay;
         const salaryRows = inRange(income, shanghaiMidnight(salaryFrom), untilTomorrow)
-            .filter((row) => ledgerCategoryParent(row.category) === "salary");
+            .filter((row) => row.category === "income" || row.category === "income:工资");
         const salaryBudget = budgetSummary({ today, from: salaryFrom, to: salaryTo,
             limitCents: salaryRows.length ? sumCents(salaryRows) : null, rows, refunded });
         const customBudget = ledger.budget?.custom
@@ -1471,7 +1347,7 @@ export const Actions = {
             // 查找原扣款时先筛掉退款后发生或已抵扣完的交易，再计算总数和分页。
             .filter((row) => !reviewRefund || (row.kind !== "income" && row.txnAt <= reviewRefund.txnAt
                 && row.amountCents > (refunded.get(row.id) ?? 0)))
-            .filter((row) => !args.category || row.category === args.category || ledgerCategoryParent(row.category) === args.category)
+            .filter((row) => !filterCategory || row.category === filterCategory || ledgerCategoryParent(row.category) === filterCategory)
             .filter((row) => args.minCents == null || row.amountCents >= args.minCents)
             .filter((row) => args.maxCents == null || row.amountCents <= args.maxCents)
             .filter((row) => {
@@ -1573,26 +1449,28 @@ export const Actions = {
     },
     async updateEntryCategory(args) {
         const ledger = getState().ledger;
+        migrateLedgerCategory(ledger);
         if (args.revertToAuto && (args.category !== undefined || args.applyToMerchant)) {
             throw new Error("invalid_request：恢复自动分类不能同时传 category / applyToMerchant");
         }
         const row = ledger.entries.find((r) => r.id === args.id);
         if (!row)
             throw new Error("entry_not_found：这笔账不存在");
-        if (!args.revertToAuto && ledgerCategoryKind(ledger, args.category) !== (row.kind ?? "expense"))
+        const next = args.revertToAuto ? null : strictCategoryId(ledger, args.category);
+        if (!args.revertToAuto && (!next || ledgerCategoryKind(ledger, next) !== (row.kind ?? "expense")))
             throw new Error("invalid_category：请选择对应收支类型的分类");
         const entryRefunds = ledger.refunds.filter((r) => r.matchedEntryId === row.id);
         const aliases = new Map(ledger.aliases.map((a) => [normalizeMerchant(a.merchant), a.displayName]));
         if (args.revertToAuto) {
             if (row.source === "manual") throw new Error("手工支出没有自动分类");
-            if (ledgerCategoryKind(ledger, row.autoCategory) !== (row.kind ?? "expense"))
+            const autoCategory = strictCategoryId(ledger, row.autoCategory);
+            if (!autoCategory || ledgerCategoryKind(ledger, autoCategory) !== (row.kind ?? "expense"))
                 throw new Error("原自动分类不适用于当前收支类型");
             // 恢复自动只针对这一笔，不删商家规则（规则是独立意愿）。
-            row.category = row.autoCategory;
+            row.category = autoCategory;
             row.categoryOrigin = "auto";
             return { entry: presentLedgerEntry(row, entryRefunds, aliases), ruleApplied: false, syncedCount: 0 };
         }
-        const next = args.category;
         if (args.applyToMerchant && !row.merchant) {
             throw new Error("merchant_required：无商家名的账目不能记商家规则");
         }
@@ -1699,6 +1577,7 @@ export const Actions = {
     },
     async exportLedgerCsv(args) {
         const ledger = getState().ledger;
+        migrateLedgerCategory(ledger);
         const rows = ledger.entries, refunds = ledger.refunds, aliasRows = ledger.aliases;
         const aliases = new Map(aliasRows.map((a) => [normalizeMerchant(a.merchant), a.displayName]));
         const month = args.month ?? shanghaiKey(new Date()).slice(0, 7);

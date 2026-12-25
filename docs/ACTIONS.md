@@ -49,13 +49,14 @@
   "name": "示例城市", "cityId"?: "3301", "updatedAt": "2026-01-01T01:00:00.000Z" }   // lat/lon/name/updatedAt 可为 null
 
 // 记账分类
-"category": "food" | "transport" | "shopping" | "utilities" | "medical"
-          | "entertainment" | "study" | "transfer" | "other" | "unknown"
+"category": "income" | "finance" | "dining" | "daily" | "shopping" | "clothing"
+          | "beauty" | "digital" | "ai" | "brand" | "ecommerce" | "entertainment"
+          | "sports" | "hobbies" | "family" | "parenting" | "unknown"
 
 // LedgerEntry —— 前端拿到的一笔扣款（钱已算好）
 { "id": 1, "txnAt": "2026-01-01T04:30:00.000Z", "date": "2026-01-01", "amountCents": 2600,
   "merchant": "青禾餐饮管理有限公司", "displayMerchant": "青禾面馆",   // 无商家名两者都为 null
-  "category": "food", "categoryOrigin": "auto" | "rule" | "manual", "autoCategory": "food",
+  "category": "dining", "categoryOrigin": "auto" | "rule" | "manual", "autoCategory": "dining",
   "balanceCents": 123456, "smsRaw": "短信原文原样", "source": "sms_auto" | "backfill",
   "channel": "支付宝",                       // 提取不到为 null，不猜
   "refundedCents": 0, "netCents": 2600,
@@ -163,7 +164,7 @@
       "txnAt": "2026-01-01T12:30:00+08:00",    // 带时区
       "amountCents": 2600,                     // 正整数分
       "merchant": "青禾餐饮管理有限公司",        // 扣款填商家名、入账填转入方，无则 null
-      "category": "food:咖啡",                  // 扣款和入账填对应收支分类的编号，一级编号仍有效，退款不用填
+      "category": "dining:咖啡",                  // 扣款和入账填对应收支分类的编号，一级编号仍有效，退款不用填
       "channel": "支付宝",                      // 可空，服务端会从原文提取
       "balanceCents": 123456,                  // 可空
       "smsRaw": "短信原文原样",
@@ -188,7 +189,7 @@
   "from": "2026-01-01", "to": "2026-01-20", // 可选闭区间，优先于 period
   "kind": "expense" | "income",   // 不传时同时显示收支
   "refundId": 12,                 // 查找该退款之前尚有可抵扣余额的原扣款
-  "category": "food",            // 一级分类包含所有下属明细，传 food:咖啡 则只查该子类
+  "category": "dining",          // 一级分类包含所有下属明细，传 dining:咖啡 则只查该子类
   "basis": "net" | "gross",
   "q": "面馆 微信",               // 空格分隔关键词，匹配商家原名、显示名、渠道或备注
   "minCents": 5000, "maxCents": 20000,   // 按账目原额，单位为分
@@ -210,7 +211,7 @@
   "budget": { "salaryPeriod": "month" | "cycle", "salary": { /* BudgetPlan */, "salaryCount": 1 },
               "custom": null /* 或 BudgetPlan */ },
 
-  "categorySummary": { "month": [ { "category": "food", "totalCents": 0, "count": 0, "share": 0.3 } ],
+  "categorySummary": { "month": [ { "category": "dining", "totalCents": 0, "count": 0, "share": 0.3 } ],
                        "cycle": [ /* 同上 */ ] },
   // 待确认退款在分类里的挂账（正数，界面作减项）：分类合计 − 它 = 净额总额
   "categoryPendingRefunds": { "month": { "totalCents": 0, "count": 0 }, "cycle": { "totalCents": 0, "count": 0 } },
@@ -259,7 +260,7 @@
 
 ### `saveLedgerBudget`（saveledgerbudget）
 
-保存工资预算区间或一份自定义预算。只传要修改的设置，另一项会保留。工资预算默认取当前自然月，可切换到当前发薪周期。工资总额只统计所选区间截至今天、收入分类为 `salary` 的已记账入账。
+保存工资预算区间或一份自定义预算。只传要修改的设置，另一项会保留。工资预算默认取当前自然月，可切换到当前发薪周期。工资总额只统计所选区间截至今天、收入分类为 `income`（或 `income:工资`）的已记账入账。
 
 - 请求格式为 `{ salaryPeriod?: "month" | "cycle", custom?: { from, to, limitCents } }`，至少传一项。自定义日期使用 `YYYY-MM-DD`，首尾两天都计入，金额为整数分。
 - 响应格式为 `{ ok: true }`。重新请求 `getLedger` 取得计算结果。

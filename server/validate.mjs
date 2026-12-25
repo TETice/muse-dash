@@ -6,7 +6,7 @@
  */
 const STATUSES = ["needs_you", "in_progress", "watching", "waiting", "done"];
 const USER_STATE_KEYS = ["dash-task-status-v1", "dash-settings-v1", "muse-dash-events-v1",
-  "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-aquarium-v2"];
+  "dash-cinema-v1", "dash-cinema-visible", "dash-payday-v1", "dash-aquarium-v2", "dash-assets-v1"];
 
 const bad = (message) => { throw Object.assign(new Error(message), { status: 400 }); };
 const isObj = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -188,7 +188,7 @@ const CHECKS = {
     str(args.name, "name", { min: 1, max: 20 });
     if (args.id !== undefined) str(args.id, "id", { min: 1, max: 40 });
     if (args.kind !== undefined) oneOf(args.kind, ["expense", "income"], "kind");
-    if (args.icon !== undefined) oneOf(args.icon, ["wallet","salary","award","coins","gift","food","coffee","snack","basket","home","bolt","phone","cart","shirt","box","screen","train","car","plane","health","heart","game","film","music","book","sport","pet","people","transfer","tag"], "icon");
+    if (args.icon !== undefined && !/^[a-z0-9_]{1,40}$/.test(args.icon)) bad("icon 格式不正确");
     return args;
   },
   saveLedgerExpense(args) {
