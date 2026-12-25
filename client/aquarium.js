@@ -967,8 +967,6 @@ function weekStart(){
 }
 const weeklyTasks=[
  ['展馆人气','累计接待游客',35,45,'人'],
- ['海洋相册','在不同日期拍出三星照片',3,40,'天'],
- ['航海日志','领取不同海域的返航奖励',3,45,'处'],
  ['口碑鱼铺','售出不同品种的成鱼',2,55,'种']
 ];
 function weeklyReport(){
@@ -987,7 +985,7 @@ function addWeekly(type,value){
  if(type==='guests')report.guests+=value;
  else if(!report[type].includes(value))report[type].push(value)
 }
-function weeklyProgress(r){return [r.guests,r.photos.length,r.voyages.length,r.sales.length]}
+function weeklyProgress(r){return [r.guests,r.sales.length]}
 function weeklyClaimable(){
  const r=weeklyReport(),progress=weeklyProgress(r);
  return r.claimed.length<2&&weeklyTasks.some((task,i)=>!r.claimed.includes(i)&&progress[i]>=task[2])
@@ -995,7 +993,7 @@ function weeklyClaimable(){
 function weeklyPanel(){
  const r=weeklyReport(),progress=weeklyProgress(r);
  const monday=new Date(r.week).toISOString().slice(5,10),sunday=new Date(r.week+6*day).toISOString().slice(5,10);
- openPanel('每周经营任务','<div class="opsRow"><button id="weeklyBack">‹ 返回经营</button><small>'+monday+' 至 '+sunday+'</small></div><p id="weeklyTip">四项进度同时累计 · 本周已领 '+r.claimed.length+' / 2 · 周一 00:00 更新</p>');
+ openPanel('每周经营任务','<div class="opsRow"><button id="weeklyBack">‹ 返回经营</button><small>'+monday+' 至 '+sunday+'</small></div><p id="weeklyTip">两项进度同时累计 · 本周已领 '+r.claimed.length+' / 2 · 周一 00:00 更新</p>');
  $('#weeklyBack').onclick=business;
  weeklyTasks.forEach(([name,description,target,reward,unit],i)=>{
   const card=document.createElement('section');
@@ -1089,16 +1087,15 @@ function sponsorPanel(){
 }
 const officeTabs=['今日','活动','管理'];
 let officeTab='今日';
-/** 优先显示已可领取的考察，其次照料鱼儿和开馆。次级入口按用途归入活动和管理。 */
+/** 优先显示照料鱼儿、水质和开馆，次级入口按用途归入活动和管理。 */
 function business(tab=officeTab){
  if(officeTabs.includes(tab))officeTab=tab;
  data.fish.forEach(f=>{update(f);recordFish(f)});
  settleExhibition();
- const today=accountDate(),g=gallery(),rank=galleryRank(),order=dailyOrders(),photoStars=photoRecord().stars;
+ const today=accountDate(),g=gallery(),rank=galleryRank(),order=dailyOrders();
  const home=data.fish.filter(f=>!inHall(f)&&hungry(f)).length;
  const display=data.fish.filter(f=>inHall(f)&&hungry(f)).length;
- const hasFish=data.fish.length>0,opened=exhibitionState().active,voyageTime=voyageLeft(voyage()),landed=voyageTime===0,waterIssue=waterAlert();
- const stamp=partnerships().day!==today&&partnerReady().some(Boolean);
+ const hasFish=data.fish.length>0,opened=exhibitionState().active,waterIssue=waterAlert();
  const weekly=weeklyClaimable(),adults=data.fish.some(canSell);
  const sponsors=data.fish.some(f=>{const s=sponsorship(f);return s?.hours===0&&s.meals>=2});
  const collection=milestones.some(([n])=>n>(data.claimedKinds||0)&&n<=adultKinds());
@@ -1109,10 +1106,7 @@ function business(tab=officeTab){
   training:['成鱼培养','让留养成鱼获得特展专长',()=>openCareList(true,'成鱼')],
   orders:['每日订单','今日照料 '+order.meals+' / 2 餐'+(order.meals===0?' · 首餐 +'+firstCareReward:order.meals===1?' · 下餐 +'+(careReward()-order.paid):' · 已赚 '+order.paid)+' 金币'+(order.done?' · 已交付':adults?' · 有成鱼可交付':''),ordersPanel],
   expo:[opened?'展览运行中':'展览馆',opened?'08:00–17:00 自动售票 · '+exhibitionState().todayIncome+' 金币':hasFish?'选择成年鱼并开始挂机':'养第一条鱼后可开馆',exhibition],
-  voyage:['海域考察',voyageLabel(),surveyPanel],
-  photo:['摄影委托',photoStars?'今日最高 '+photoStars+' 星':'拍照最多赚 12 金币',()=>hasFish?cameraMode(true):addFish()],
-  partner:['长期合作',stamp?'今日有印章可盖':partnerships().day===today?'今日已盖章':'集章解锁摆件',partnerPanel],
-  weekly:['每周任务',weekly?'有奖励可领取':'查看本周来客、拍照、出航与出售进度',weeklyPanel],
+  weekly:['每周任务',weekly?'有奖励可领取':'查看本周来客与出售进度',weeklyPanel],
   sponsor:['成鱼认养',sponsors?'有认养金可领取':'照料成年鱼，领取认养金',sponsorPanel],
   facility:['设施升级','查看育苗、饲喂、特展与出售设施',upgradesPanel],
   plan:['采购清单','查看已关注的鱼种',shoppingPlan],
@@ -1132,7 +1126,7 @@ function business(tab=officeTab){
  const menu=(...ids)=>'<div class="officeLinks">'+ids.map(id=>button(id,'',true)).join('')+'</div>';
  let page;
  if(officeTab==='活动'){
-  page='<section class="officeGroup"><h3>展厅与考察</h3>'+menu('expo','voyage','photo')+'</section><section class="officeGroup"><h3>合作与任务</h3>'+menu('orders','partner','weekly','sponsor')+'</section>';
+  page='<section class="officeGroup"><h3>展厅与考察</h3>'+menu('expo')+'</section><section class="officeGroup"><h3>合作与任务</h3>'+menu('orders','weekly','sponsor')+'</section>';
  }else if(officeTab==='管理'){
   page='<section class="officeGroup"><h3>鱼群与设施</h3>'+menu('care','water','training','facility','plan')+'</section><section class="officeGroup"><h3>收藏与收支</h3>'+menu('collection','album','books')+'</section>';
  }else{
@@ -1140,8 +1134,7 @@ function business(tab=officeTab){
   const earlyGame=data.fish.length===1&&g.visits<ranks[1][1]&&stage(data.fish[0])<3;
   const secondFishShortage=minFishPrice-data.coins;
   const firstShow=earlyGame&&secondFishShortage>0?'。离下一条入门鱼还差 '+secondFishShortage+' 金币。':'，每天 08:00–17:00 自动赚门票。';
-  const next=landed?['voyage','考察船已返航','领取金币和本次带回的标本。','领取考察奖励']:
-   !hasFish?['shop','先养第一条鱼','买入鱼苗后就能投喂、办展和出航。','去鱼店']:
+  const next=!hasFish?['shop','先养第一条鱼','买入鱼苗后就能投喂和办展。','去鱼店']:
    waterIssue?['water','水质需要维护',waterIssue+'。先换水，避免生命值和成长继续下降。','打开水质管理']:
    home+display?['feed',(home+display)+' 条鱼可投喂',[home&&'养鱼区 '+home+' 条',display&&'展厅 '+display+' 条'].filter(Boolean).join(' · ')+(order.meals===0?'。今天首餐奖励 '+firstCareReward+' 金币。':data.feeder===true?'。可使用定量饲喂器。':'。投喂 3 颗记一餐。'),'去投喂']:
    earlyGame&&secondFishShortage<=0?['shop','可以养第二条鱼了','现有余额已够买一条入门鱼苗。','挑鱼苗']:
@@ -1149,11 +1142,9 @@ function business(tab=officeTab){
    sponsors?['sponsor','认养金可以领取','已有认养鱼达到照料与时长要求。','查看认养']:
    collection?['collection','有养成奖励可领取','在图鉴领取成鱼品种奖励。','查看图鉴']:
    weekly?['weekly','周任务有奖励','查看已完成的任务并选择要领取的奖励。','查看周任务']:
-   earlyGame&&photoStars<3?['photo','拍照可以赚金币','离下一条入门鱼还差 '+secondFishShortage+' 金币，今天拍照最多还能赚 '+(3-photoStars)*4+' 金币。','去拍鱼']:
-   stamp?['partner','今天可以盖章','选一家已完成委托的合作方，累计三枚印章结算奖励。','去盖章']:
    ['expo','展览运行中','鱼儿当前无需管理，门票会在营业时间自动结算。','查看展览馆'];
   const [id,title,description,label]=next;
-  const shortcuts=[voyageTime>0&&'voyage',sponsors&&'sponsor',collection&&'collection',weekly&&'weekly',stamp&&'partner',waterIssue&&'water',hasFish&&'orders',hasFish&&'expo',hasFish&&'care'].filter(key=>key&&key!==id).slice(0,3);
+  const shortcuts=[sponsors&&'sponsor',collection&&'collection',weekly&&'weekly',waterIssue&&'water',hasFish&&'orders',hasFish&&'expo',hasFish&&'care'].filter(key=>key&&key!==id).slice(0,3);
   page='<section class="officeHero"><small>现在可以做</small><h3>'+title+'</h3><p>'+description+'</p>'+button(id,label)+'</section>'+(shortcuts.length?menu(...shortcuts):'');
  }
  openPanel('水族馆经营','<div class="aquariumOffice"><div class="officeBar"><span>'+ranks[rank][0]+' · '+g.visits+' 人次'+(nextRank?' · 距升级 '+(nextRank[1]-g.visits):'')+'</span><b class="wallet">'+data.coins+' 金币</b></div><div class="officeTabs" role="group" aria-label="经营分类">'+officeTabs.map(name=>'<button aria-pressed="'+(name===officeTab)+'">'+name+'</button>').join('')+'</div>'+page+'</div>');
@@ -2780,7 +2771,7 @@ function addFish(preselect,affordableOnly=false){
     $('#buy').disabled=shortage>0;
     $('#buy').textContent=shortage>0?'还差 '+shortage+' 币':'购买 · '+cost+' 币';
     $('#trait').textContent=tier+' · '+name+' · '+marine[i].layer+(marine[i].school?'群游':'活动')+' · 成鱼基础卖价 '+sale+' 币';
-    $('#tradeNote').textContent=shortage>0?'可以通过特展、摄影或海域考察攒金币。':'养成后基础收益 +'+(sale-cost)+' 币，订单和市场加价另算。';
+    $('#tradeNote').textContent=shortage>0?'可以通过特展或出售成鱼攒金币。':'养成后基础收益 +'+(sale-cost)+' 币，订单和市场加价另算。';
     showBatchQuantity();
    }
   });
@@ -2844,10 +2835,10 @@ function addFish(preselect,affordableOnly=false){
 $('#add').onclick=()=>addFish();
 // 图鉴奖励按养至成年的不同鱼种数计算，同一档只领取一次。
 const milestones=[[1,30],[3,60],[6,100],[12,150],[24,250],[36,400],[52,800]];
-/** 委托可盖章、考察返航或达成图鉴奖励时亮起角标。 */
+/** 认养金、周任务或图鉴奖励可领取时亮起角标。 */
 function updateRewardBadge(){
  const count=adultKinds();
- const available=data.fish.some(f=>{const s=sponsorship(f);return s?.hours===0&&s.meals>=2})||weeklyClaimable()||(partnerships().day!==accountDate()&&partnerReady().some(Boolean))||voyageLeft(voyage())===0||milestones.some(([n])=>n>(data.claimedKinds||0)&&n<=count);
+ const available=data.fish.some(f=>{const s=sponsorship(f);return s?.hours===0&&s.meals>=2})||weeklyClaimable()||milestones.some(([n])=>n>(data.claimedKinds||0)&&n<=count);
  $('#business').classList.toggle('reward',available);
  $('#business').setAttribute('aria-label',available?'经营，有奖励可领取':'经营')
 }
