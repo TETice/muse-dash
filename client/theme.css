@@ -1032,6 +1032,15 @@ body:has(#eventEditor[open]){overflow:hidden}
 .aq2 canvas{image-rendering:pixelated}
 .aq2 #sea{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:default}
 .aq2 #sea.feeding{cursor:crosshair}
+.aq2 #seaLitter{position:fixed;inset:0;pointer-events:none}
+.aq2 #seaLitter button{position:absolute;transform:translate(-50%,-50%);width:44px;height:44px;padding:0;background:none;box-shadow:none;pointer-events:auto;touch-action:manipulation;cursor:pointer}
+.aq2 #seaLitter canvas{width:38px;height:38px;filter:drop-shadow(0 2px 2px #072a3da6)}
+.aq2 #seaLitter button:hover canvas,.aq2 #seaLitter button:focus-visible canvas{filter:drop-shadow(0 0 3px #fff9cf)}
+.aq2 #trashPile{position:fixed;left:max(12px,3vw);bottom:calc(153px + var(--bottom-padding,0px));gap:6px;padding:5px 9px;font-size:12px}
+.aq2 #trashPile canvas{width:42px;height:auto}
+.aq2 #trashPile.full{background:#f8d99b;color:#503c29}
+.aq2.hide #seaLitter,.aq2.hide #trashPile,.aq2.shooting #seaLitter,.aq2.shooting #trashPile,.aq2:has(#sea.feeding) #seaLitter,.aq2:has(#sea.feeding) #trashPile{display:none}
+@media(max-height:530px){.aq2 #trashPile{bottom:calc(108px + var(--bottom-padding,0px))}}
 .aq2 .glass,.aq2 dialog{background:linear-gradient(130deg,#faf7ffed,#e5dbffcf);border:1px solid #ffffffab;box-shadow:0 8px 34px #2920582b,inset 0 1px #fff8;backdrop-filter:blur(16px)}
 .aq2 header{position:fixed;top:max(22px,env(safe-area-inset-top));left:3%;right:3%;display:flex;align-items:center;gap:10px;pointer-events:none}
 .aq2 header button,.aq2 nav button{pointer-events:auto}
@@ -1265,6 +1274,8 @@ body:has(#eventEditor[open]){overflow:hidden}
 .aq2 .facilityItem p{font-size:13px;margin:7px 0;color:#375863}
 .aq2 .facilityItem button{padding:8px 11px;font-size:13px}
 .aq2 .facilityItem .facilityTag{margin:0;color:#166259;font-weight:700}
+.aq2 .trashDepot{display:grid;grid-template-columns:minmax(65px,28%) minmax(0,1fr);gap:12px;align-items:center;background:#e6f0ed}
+.aq2 .trashDepot canvas{width:100%;border-radius:9px;background:linear-gradient(#cfdfda,#b8d0c7)}
 .aq2 .facilityHead{display:flex;align-items:center;gap:11px}
 .aq2 .facilityHead h3{flex:1;min-width:0}
 .aq2 .facilityIcon{display:grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid #cfe4e6;border-radius:15px;background:linear-gradient(145deg,#f4fcfc,#d7edef);color:#186575;box-shadow:inset 0 1px 0 #fff,0 2px 5px #1643520d}
