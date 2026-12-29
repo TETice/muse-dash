@@ -13,6 +13,7 @@
  */
 import { createAquarium } from "./aquarium.js";
 import { createLedger } from "./ledger.js?v=2";
+import { HEALTH_CALENDAR } from "./health-calendar.js";
 
 export function mountDash(bridge) {
 
@@ -1261,25 +1262,44 @@ function photoFor(key){
 }
 
 /** 以选中的日期为中心放大日号，周围按每行七天排布。 */
-function dailyArt(){
-  const key=calendarToday(), d=asDay(key);
+function dateLensHtml(key){
+  const d=asDay(key);
   const cells=Array.from({length:21},(_,i)=>'<span>'+((i>=9 && i<=11)?"":Number(addDays(key,i-10).slice(8)))+'</span>').join("");
-  return '<img class="landscape" alt="" src="'+photoFor(key)+'">'
-    + '<button class="date-lens" data-act="calendar" data-key="'+key+'" aria-label="打开今天的日历">'
+  return '<button class="date-lens" data-act="calendar" data-key="'+key+'" aria-label="打开今天的日历">'
     + '<span class="lens-grid" aria-hidden="true">'+cells+'</span><span class="lens-face">'
     + '<small>'+(d.getUTCMonth()+1)+'月</small><b>'+d.getUTCDate()+'</b><small>星期'+WEEK[(d.getUTCDay()+6)%7]+'</small>'
     + (lunarDate(key)?'<small class="lunar-label">'+esc(lunarDate(key))+'</small>':"")+'</span></button>';
 }
 
+/** 按资料顺序展示题图、解释图或选项图，较宽的文字图片独占一行。 */
+function healthImagesHtml(images){
+  if(!images?.length) return "";
+  return '<div class="health-images">'+images.map(({file,width,height,alt})=>
+    '<img'+(width>=500 && width/height>=2.25 ? ' class="health-wide"' : '')
+    +' src="/assets/health-calendar/'+encodeURIComponent(file)+'" width="'+width+'" height="'+height
+    +'" alt="'+esc(alt)+'" loading="lazy">').join("")+'</div>';
+}
+
+/** 显示首页日期对应的健康内容，资料未覆盖当天时不展示卡片。 */
+function healthReminderHtml(today){
+  const entry=HEALTH_CALENDAR[today];
+  if(!entry) return "";
+  return '<article class="health-reminder">'
+    + (entry.title ? '<h2>'+esc(entry.title)+'</h2>' : '')
+    + (entry.body ? '<p>'+esc(entry.body)+'</p>' : '')
+    + healthImagesHtml(entry.images)+healthImagesHtml(entry.options)+'</article>';
+}
+
 /** 开始处理只打开待处理队列，不替用户确认完成。 */
 function greetHtml(){
   const c = counts();
+  const today=calendarToday();
   const start = c.needs_you ? '<button class="flow-start" type="button" data-act="start-review">逐项处理'+icon("start",16,2)+'</button>' : "";
   const summary = c.needs_you ? '有 <b>'+c.needs_you+'</b> 件事等你处理' : c.all === c.done && c.all ? "所有任务已完成" : "当前没有待处理的事";
-  return '<section class="greet">' + dailyArt()
+  return '<section class="greet"><img class="landscape" alt="" src="'+photoFor(today)+'">'
     + '<div class="greet-main"><div class="welcome"><h1>'+greetingWord()+'，'+esc(DATA.profile.firstName||"")+'</h1>'
     + '<div class="greet-sub">'+summary+(c.in_progress ? '<span> · '+c.in_progress+' 项进行中</span>' : '')+'</div></div>'
-    + start + '</div></section>';
+    + start + '</div>' + dateLensHtml(today) + healthReminderHtml(today) + '</section>';
 }
 
 /* ============ 桌面 / 手机布局 ============ */
@@ -2164,10 +2184,10 @@ document.addEventListener("keydown", e => {
 });
 mqMobile.addEventListener("change", () => { closeMenu(); render(false); });
 
+let shownDay=calendarToday();
 render(false);
 locateWeather();
-// 页面跨过当地午夜后，刷新倒数日和首页照片。
-let shownDay=calendarToday();
+/** 首次检测到当地日期变化时，刷新倒数日、首页照片和健康提醒。 */
 function refreshDate(){
   const day=calendarToday();
   if(!document.hidden) updateWeather();
